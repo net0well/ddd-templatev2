@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/IntegrationHub.Api/IntegrationHub.Api.csproj" />
+    <Project Path="src/IntegrationHub.AppHost/IntegrationHub.AppHost.csproj" />
     <Project Path="src/IntegrationHub.Application/IntegrationHub.Application.csproj" />
     <Project Path="src/IntegrationHub.Domain/IntegrationHub.Domain.csproj" />
     <Project Path="src/IntegrationHub.Infrastructure/IntegrationHub.Infrastructure.csproj" />
