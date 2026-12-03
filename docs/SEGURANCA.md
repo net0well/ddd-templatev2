@@ -1,0 +1,142 @@
+# Segurança
+
+Sem gateway: autenticação, autorização, rate limit e CORS ficam na Api ([ADR-0015](adr/0015-keycloak-oidc.md),
+[ADR-0016](adr/0016-sem-gateway.md)).
+
+## 1. Keycloak
+
+| Item | Valor no dev |
+|---|---|
+| Realm | `integrationhub`, importado de `src/IntegrationHub.AppHost/Realms/integrationhub-realm.json` |
+| Clients | `integrationhub-web` (público, PKCE) · `integrationhub-api` (audience) · `integrationhub-dev` (só dev, Direct Access Grants) |
+| Usuários de teste | `consulta.teste` (só `crm.leitura`) e `admin.teste` (todos os papéis) |
+| Audience | *Client scope* com Audience Mapper incluindo `integrationhub-api` no token |
+
+| Papel | Permite |
+|---|---|
+| `crm.leitura` | Consultar contas, contatos, oportunidades, leads, casos e produtos (inclui dados pessoais de contatos e leads) |
+| `crm.atualizacao` | Atualizar registros no Salesforce (imediata e em lote) e acompanhar os lotes |
+| `crm.sincronizacao` | Disparar sincronismos (incremental e completa) e acompanhar as execuções |
+| `crm.exportacao` | Gerar e baixar exportações em CSV (cópia em massa de dados, inclusive pessoais) |
+
+## 2. Validação do token e autorização
+
+```csharp
+services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.Authority = configuracao["Autenticacao:Authority"];
+        options.Audience = configuracao["Autenticacao:Audience"];
+        options.RequireHttpsMetadata = !ambiente.IsDevelopment();
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters.NameClaimType = "preferred_username";
+        options.TokenValidationParameters.RoleClaimType = "role";
+    });
+```
+
+- **Papéis:** o `KeycloakRolesClaimsTransformation` (marcado com `IInjectTransient`) transforma `realm_access.roles` em
+  claims `role`.
+- **Policies:** as constantes ficam em `Api/Authorization/Politicas.cs` (`CrmLeitura`, `CrmAtualizacao`,
+  `CrmSincronizacao`, `CrmExportacao`); cada policy exige o papel de mesmo nome, e toda action declara a sua.
+- **Rotas novas nascem protegidas:** a `FallbackPolicy` exige usuário autenticado. Com ela ligada, os health checks
+  precisam ser mapeados com `AllowAnonymous()`; são as únicas rotas anônimas.
+- **Quem pediu:** a `AtualizacaoEmLote` guarda o `sub` do usuário (só o ID, sem nome nem e-mail).
+
+## 3. Rate limit e CORS
+
+| Política | Onde | Partição | Padrão do dev |
+|---|---|---|---|
+| `por-usuario` | Todas as rotas da API | Claim `sub`; sem usuário, IP | Token bucket: 100, repõe 50 a cada 10 s |
+| `salesforce` | Consultas na hora (leads, casos, produtos), `PATCH` e `POST` de sincronismo, de lote e em massa | Claim `sub` | 30 por minuto |
+
+- **Por que a política `salesforce`:** essas rotas gastam a cota diária de chamadas do Salesforce, que é da empresa
+  inteira. Um cliente com defeito em laço não pode esgotá-la.
+- **Rate limit:**
+  - limites em `Seguranca:RateLimit:*` e nomes das políticas em `Api/Authorization/PoliticasDeLimite.cs`;
+  - requisição recusada recebe 429 com ProblemDetails e `Retry-After`. O ASP.NET Core responde 503 por padrão, então
+    `RejectionStatusCode = StatusCodes.Status429TooManyRequests` é obrigatório;
+  - a partição é sempre pelo `sub` do token validado, nunca por um valor que o cliente escolhe;
+  - os contadores ficam na memória de cada réplica: com 3 réplicas da Api, o limite real é até 3 vezes maior.
+- **CORS:** origens em `Seguranca:Cors:Origens`; nunca `AllowAnyOrigin`.
+- **Ordem do pipeline:** `UseForwardedHeaders` → `UseExceptionHandler` → `UseCors` → `UseAuthentication` →
+  `UseAuthorization` → `UseRateLimiter` → controllers e painel do Hangfire.
+- **Proxy na frente:** o `UseForwardedHeaders` só confia no proxy configurado. No .NET 10, a rede do proxy vai em
+  `KnownIPNetworks` (o antigo `KnownNetworks` está obsoleto).
+
+## 4. Acesso ao Salesforce
+
+| Item | Como |
+|---|---|
+| App | **External Client App** só para o hub, com OAuth, escopo `api` e fluxo **client credentials**. Desde o Spring '26, criar Connected Apps novas é restrito |
+| Usuário de execução (o "integration user" do app) | **Usuário de integração** dedicado: licença *Salesforce Integration* e perfil *Minimum Access - API Only Integrations*, com as permissões dadas por *Permission Set*. Nunca um usuário pessoal. A Developer Edition traz uma licença Salesforce Integration |
+| Permissões do usuário de integração | `API Enabled`; leitura em `Account`, `Contact`, `Opportunity`, `Lead`, `Case`, `Product2`, `Pricebook2` e `PricebookEntry`; edição em `Account`, `Contact` e `Opportunity`, **só nos campos** que o hub atualiza |
+| Proibido | `Modify All Data`, `View All Data`, `Bulk API Hard Delete` e permissão de exclusão |
+| Credenciais | `ClientId` e `ClientSecret` em segredo ([seção 8](#8-segredos)); troca periódica do secret |
+| Token | Só em memória, em cada processo ([CONECTORES.md](CONECTORES.md#2-autenticação-e-cache-do-token)) |
+| Restrição de rede (produção) | Política do app restringindo os IPs de saída do hub, quando a plataforma de deploy tiver IP fixo |
+
+- **O hub enxerga o que o usuário de integração enxerga.** O controle de quem vê cada dado no hub é pelos papéis do
+  Keycloak, não pelo Salesforce.
+- **SOQL montado como texto:** campos fixos e valores sempre escapados, para que filtro da API nunca vire SOQL arbitrário
+  ([CONECTORES.md](CONECTORES.md#5-consultas-na-hora-soql)).
+
+## 5. Painel do Hangfire
+
+- **Onde:** `/hangfire`, na Api, protegido por **autenticação Basic** (`HangfireBasicAuthFilter`).
+- **Credenciais:** em `Hangfire:Dashboard:Usuario` e `Hangfire:Dashboard:Senha`. A senha não é versionada: vem de User
+  Secrets ou do cofre de segredos. Com a senha vazia, o painel não sobe.
+- **Proteções:** comparação em tempo constante; só acessível por HTTPS fora do dev; a connection string não aparece no painel.
+- **Restrição de acesso:** em produção, recomenda-se também restringir o caminho `/hangfire` à rede interna no load
+  balancer ou ingress.
+
+## 6. Dados pessoais (LGPD e GDPR)
+
+O hub **guarda** dados pessoais: a cópia local de contatos tem nome, e-mail e telefone. Leads e casos passam pelo hub,
+mas não são gravados.
+
+| Onde | Cuidado |
+|---|---|
+| Cópia local (`contatos`, e `contas` quando a conta é pessoa física) | Acesso só pela API com `crm.leitura`; banco com acesso restrito e criptografia em repouso na produção |
+| Contato excluído no Salesforce | Fica marcado (`ExcluidoNoCrm`). **Em aberto:** apagar os dados pessoais na hora de marcar, ou remover a linha depois de um prazo ([ROADMAP.md](ROADMAP.md#decisões-em-aberto)) |
+| CSV do lote (`AtualizacaoEmLote.Conteudo`) | Apagado assim que o lote é enviado ou falha |
+| Falhas do lote | Guardam só `IdCrm` e a mensagem de erro do Salesforce, sem as colunas enviadas |
+| Exportações | Exigem o papel `crm.exportacao`; só quem pediu baixa o arquivo (outro usuário recebe 404); o arquivo é apagado em 24 h; os filtros usados e o `sub` de quem pediu ficam registrados, e cada exportação gerada é registrada no log com o ID do usuário |
+| Logs | Nada de dado pessoal em nível `Information` ou acima; só IDs, totais e status. O SOQL e o CSV nunca vão para o log |
+| Traces | A instrumentação HTTP mascara a query string (onde vai o SOQL); essa máscara não é desligada |
+| Mensagens nas filas | Levam só IDs (`ExecucaoId`, `AtualizacaoEmLoteId`) |
+| DLQ e histórico do Hangfire | Prazo de retenção definido e acesso restrito |
+
+## 7. Transporte
+
+- **HTTPS:** obrigatório fora do dev. O TLS termina no load balancer ou ingress.
+- **Cabeçalhos de segurança:** `X-Content-Type-Options: nosniff`, `Referrer-Policy` e HSTS fora do dev.
+- **Conexões internas:** RabbitMQ e PostgreSQL com usuário próprio da aplicação e TLS em produção.
+- **Salesforce:** sempre HTTPS, pelo domínio próprio da org (`https://<meu-dominio>.my.salesforce.com`).
+
+## 8. Segredos
+
+| Ambiente | Onde |
+|---|---|
+| Desenvolvimento | User Secrets e parâmetros do Aspire |
+| Demais ambientes | Cofre de segredos da plataforma, lido como provedor de configuração |
+
+Connection strings, `Conectores:Salesforce:ClientId`, `Conectores:Salesforce:ClientSecret` e a senha do painel do
+Hangfire **nunca** vão para `appsettings*.json`, para o banco ou para o log.
+
+Os User Secrets **não são criptografados** (ficam num arquivo do perfil do usuário) e só são lidos no ambiente
+`Development`: servem para o dev, nunca para servidor.
+
+## 9. Referências
+
+| Tema | Link oficial |
+|---|---|
+| JWT Bearer | [Configure JWT bearer authentication](https://learn.microsoft.com/aspnet/core/security/authentication/configure-jwt-bearer-authentication?view=aspnetcore-10.0), [Claims mapping](https://learn.microsoft.com/aspnet/core/security/authentication/claims?view=aspnetcore-10.0) |
+| Policies e `FallbackPolicy` | [Policy-based authorization](https://learn.microsoft.com/aspnet/core/security/authorization/policies?view=aspnetcore-10.0) |
+| Rate limit | [Rate limiting middleware](https://learn.microsoft.com/aspnet/core/performance/rate-limit?view=aspnetcore-10.0) |
+| CORS | [Enable CORS](https://learn.microsoft.com/aspnet/core/security/cors?view=aspnetcore-10.0) |
+| Proxy e load balancer | [Configure ASP.NET Core to work with proxy servers](https://learn.microsoft.com/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0), [KnownNetworks obsoleto](https://learn.microsoft.com/aspnet/core/breaking-changes/10/ipnetwork-knownnetworks-obsolete?view=aspnetcore-10.0) |
+| User Secrets | [Safe storage of app secrets in development](https://learn.microsoft.com/aspnet/core/security/app-secrets?view=aspnetcore-10.0) |
+| Health checks | [Health checks in ASP.NET Core](https://learn.microsoft.com/aspnet/core/host-and-deploy/health-checks?view=aspnetcore-10.0) |
+| Keycloak | [Server Administration Guide](https://www.keycloak.org/docs/latest/server_admin/index.html) (realms, clients, client scopes, [audience](https://www.keycloak.org/docs/latest/server_admin/index.html#audience-support)), [OIDC endpoints](https://www.keycloak.org/securing-apps/oidc-layers) |
+| Salesforce: client credentials e External Client Apps | [Client Credentials Flow](https://help.salesforce.com/s/articleView?id=xcloud.remoteaccess_oauth_client_credentials_flow.htm&type=5), [External Client Apps](https://help.salesforce.com/s/articleView?id=xcloud.external_client_apps.htm&type=5) |
+| Salesforce: usuário de integração | [Salesforce Integration User](https://help.salesforce.com/s/articleView?id=platform.integration_user.htm&type=5) |
