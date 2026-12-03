@@ -1,6 +1,6 @@
 # ADR-0017: Aspire para o ambiente local
 
-- **Status:** Aceita
+- **Status:** Substituída por [ADR-0032](0032-aspire-17-ambiente-local.md)
 - **Data:** 2026-12-03
 
 ## Contexto
