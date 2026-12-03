@@ -67,7 +67,7 @@ public sealed class ReferenciasEntreProjetosTests
         violacoes.ShouldBeEmpty();
     }
 
-    // Tabela de docs/ESTRUTURA-SOLUCAO.md, seção 3. Projeto fora da tabela não pode referenciar nada até entrar nela.
+    // Projeto fora da tabela não pode referenciar nada até entrar nela.
     private static bool Permitida(string projeto, string referencia) => projeto switch
     {
         Dominio => false,
