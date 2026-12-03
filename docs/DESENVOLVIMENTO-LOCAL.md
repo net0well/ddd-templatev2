@@ -1,12 +1,13 @@
 # Desenvolvimento local
 
-Tudo sobe com o Aspire ([ADR-0017](adr/0017-aspire-ambiente-local.md)).
+Tudo sobe com o Aspire 17 ([ADR-0032](adr/0032-aspire-17-ambiente-local.md)).
 
 ## 1. Pré-requisitos
 
 | Ferramenta | Versão |
 |---|---|
 | .NET SDK | 10.0 (versão exata no `global.json`) |
+| CLI do Aspire | 17.x: `dotnet tool install --global Aspire.Cli` (ou `winget install Microsoft.Aspire`); conferir com `aspire --version` |
 | Docker Desktop ou Podman | Recente, em execução |
 | Ferramenta do EF Core | `dotnet tool install --global dotnet-ef` (10.x) |
 | IDE | Visual Studio 2026, Rider ou VS Code com C# Dev Kit |
@@ -14,12 +15,25 @@ Tudo sobe com o Aspire ([ADR-0017](adr/0017-aspire-ambiente-local.md)).
 
 ## 2. Rodar
 
+**Na primeira vez**, grave as duas senhas nos User Secrets do AppHost (sem elas, os parâmetros aparecem como
+`ValueMissing` no painel e o banco e o Keycloak não sobem):
+
+```powershell
+dotnet user-secrets set "Parameters:postgres-senha" "<senha>" --project src/IntegrationHub.AppHost
+dotnet user-secrets set "Parameters:keycloak-senha-usuarios-teste" "<senha>" --project src/IntegrationHub.AppHost
+```
+
+**Para subir:**
+
 ```powershell
 dotnet run --project src/IntegrationHub.AppHost
 ```
 
-O Aspire sobe PostgreSQL, RabbitMQ, Keycloak e o WireMock (que faz o papel do Salesforce) e inicia a Api e o Jobs. Na
-primeira vez, aplique as migrations antes ([seção 6](#6-migrations)).
+- **O que sobe:** PostgreSQL (com pgAdmin), RabbitMQ, Keycloak e o WireMock (que faz o papel do Salesforce); depois, a Api
+  e o Jobs.
+- **Como roda:** o `dotnet run` usa o CLI do Aspire para subir o painel e o orquestrador. Dentro da pasta do AppHost,
+  `aspire run` faz o mesmo, e `aspire stop` encerra.
+- **Migrations:** na primeira vez, aplique antes ([seção 6](#6-migrations)).
 
 | O quê | Endereço |
 |---|---|
@@ -31,36 +45,49 @@ primeira vez, aplique as migrations antes ([seção 6](#6-migrations)).
 | Grafana (se ligado) | `http://localhost:3000` |
 | Dashboard do Aspire | Endereço exibido no terminal |
 
-## 3. AppHost (esboço)
+## 3. AppHost
+
+`src/IntegrationHub.AppHost/AppHost.cs`, um projeto `Microsoft.NET.Sdk` comum com os pacotes do Aspire
+([ADR-0032](adr/0032-aspire-17-ambiente-local.md)):
 
 ```csharp
 var builder = DistributedApplication.CreateBuilder(args);
 
 var senhaPostgres = builder.AddParameter("postgres-senha", secret: true);
+var senhaUsuariosTeste = builder.AddParameter("keycloak-senha-usuarios-teste", secret: true);
 
 var postgres = builder.AddPostgres("postgres", password: senhaPostgres)
+    .WithImageTag("18.6")
     .WithHostPort(5432)
     .WithDataVolume()
-    .WithPgAdmin();
+    .WithPgAdmin(pgAdmin => pgAdmin.WithImageTag("9.19.0"));
 var banco = postgres.AddDatabase("integrationhub-db", "integrationhub");
 
-var rabbitMq = builder.AddRabbitMQ("rabbitmq").WithManagementPlugin().WithDataVolume();
+var rabbitMq = builder.AddRabbitMQ("rabbitmq")
+    .WithManagementPlugin()
+    .WithImageTag("4.4-management")
+    .WithDataVolume();
 
-var keycloak = builder.AddKeycloak("keycloak", 8080).WithDataVolume().WithRealmImport("./Realms");
+// O realm usa ${SENHA_USUARIOS_TESTE} como senha dos usuários de teste.
+var keycloak = builder.AddKeycloak("keycloak", 8080)
+    .WithImageTag("26.8")
+    .WithDataVolume()
+    .WithRealmImport("./Realms")
+    .WithEnvironment("SENHA_USUARIOS_TESTE", senhaUsuariosTeste);
 
-var api = builder.AddProject<Projects.IntegrationHub_Api>("integrationhub-api")
+var api = builder.AddDotnetProject("integrationhub-api", "../IntegrationHub.Api/IntegrationHub.Api.csproj")
     .WithReference(banco).WaitFor(banco)
     .WithReference(rabbitMq).WaitFor(rabbitMq)
     .WithReference(keycloak).WaitFor(keycloak)
     .WithExternalHttpEndpoints();
 
-var jobs = builder.AddProject<Projects.IntegrationHub_Jobs>("integrationhub-jobs")
+var jobs = builder.AddDotnetProject("integrationhub-jobs", "../IntegrationHub.Jobs/IntegrationHub.Jobs.csproj")
     .WithReference(banco).WaitFor(banco)
     .WithReference(rabbitMq).WaitFor(rabbitMq);
 
 if (builder.Configuration.GetValue("Salesforce:UsarWireMock", defaultValue: true))
 {
-    var wiremock = builder.AddContainer("wiremock", "wiremock/wiremock")
+    var wiremock = builder.AddContainer("wiremock", "wiremock/wiremock", "3.13.2")
         .WithBindMount("./WireMock", "/home/wiremock")
         .WithHttpEndpoint(targetPort: 8080, name: "http");
 
@@ -77,11 +104,10 @@ builder.Build().Run();
 **Observações:**
 - **Porta da Api:** a 5000 vem do `launchSettings.json` da Api.
 - **PostgreSQL:** porta e senha fixas, para a connection string servir nos comandos do `dotnet ef`. A senha fica nos User
-  Secrets do AppHost:
-
-```powershell
-dotnet user-secrets set "Parameters:postgres-senha" "<senha>" --project src/IntegrationHub.AppHost
-```
+  Secrets do AppHost ([seção 2](#2-rodar)).
+- **Usuários de teste do Keycloak:** a senha vem do parâmetro `keycloak-senha-usuarios-teste` e chega ao realm pela
+  variável `SENHA_USUARIOS_TESTE`; nenhuma senha fica no arquivo do realm, que é versionado.
+- **Tags das imagens:** fixas no código; a lista está em [ESTRUTURA-SOLUCAO.md](ESTRUTURA-SOLUCAO.md#5-aspire).
 
 - **Grafana local (opcional):** para usar os painéis do Grafana no dev, acrescente o container `grafana/otel-lgtm`
   (portas 3000, 4317 e 4318) e aponte `OTEL_EXPORTER_OTLP_ENDPOINT` da Api e do Jobs para ele
@@ -149,10 +175,12 @@ dotnet user-secrets set "Salesforce:UsarWireMock" "false" --project src/Integrat
 ```powershell
 curl -X POST http://localhost:8080/realms/integrationhub/protocol/openid-connect/token `
   -d "client_id=integrationhub-dev" -d "grant_type=password" `
-  -d "username=admin.teste" -d "password=<senha do realm de dev>"
+  -d "username=admin.teste" -d "password=<keycloak-senha-usuarios-teste>"
 ```
 
-No Swagger, clique em "Authorize" e cole o `access_token`.
+- **Senha:** a que você gravou em `Parameters:keycloak-senha-usuarios-teste` ([seção 2](#2-rodar)). O usuário
+  `consulta.teste` usa a mesma senha e só tem o papel `crm.leitura`.
+- **No Swagger:** clique em "Authorize" e cole o `access_token`.
 
 ## 6. Migrations
 
