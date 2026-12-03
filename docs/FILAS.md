@@ -57,9 +57,12 @@ comando salvo se perde.
 
 ## 4. Configuração (Infrastructure/DependencyInjection.cs)
 
-Esboço; os nomes exatos da API do Wolverine são confirmados na Fase 0.
+APIs confirmadas no spike da Fase 0 ([ADR-0033](adr/0033-wolverinefx-6-67.md)).
 
 ```csharp
+private static readonly string[] Filas =
+    ["sincronizar-contas", "sincronizar-contatos", "sincronizar-oportunidades", "enviar-atualizacao-em-lote", "gerar-exportacao"];
+
 public static void ConfigurarWolverineComum(this WolverineOptions opts, IConfiguration configuracao, IHostEnvironment ambiente)
 {
     var banco = configuracao.GetConnectionString("integrationhub-db")!;
@@ -72,10 +75,19 @@ public static void ConfigurarWolverineComum(this WolverineOptions opts, IConfigu
     opts.UseFluentValidation();
     opts.Discovery.IncludeAssembly(typeof(Application.DependencyInjection).Assembly);
 
-    opts.UseRabbitMq(new Uri(configuracao.GetConnectionString("rabbitmq")!))
+    var rabbitMq = opts.UseRabbitMq(new Uri(configuracao.GetConnectionString("rabbitmq")!))
         .AutoProvision()
         .UseQuorumQueues()
-        .ConfigureListeners(fila => fila.DeadLetterQueueing(new DeadLetterQueue($"{fila.QueueName}-erros")));
+        .EnableWolverineControlQueues();
+
+    // A fila é configurada uma vez, para a Api (que só publica) e o Jobs (que consome) declararem os mesmos argumentos.
+    foreach (var fila in Filas)
+        rabbitMq.DeclareQueue(fila, configuracaoDaFila =>
+        {
+            var queue = (RabbitMqQueue)configuracaoDaFila;
+            queue.DeadLetterQueue = new DeadLetterQueue($"{fila}-erros");
+            queue.DeliveryLimit = -1;
+        });
 
     opts.PublishMessage<SincronizarContasCommand>().ToRabbitQueue("sincronizar-contas");
     opts.PublishMessage<SincronizarContatosCommand>().ToRabbitQueue("sincronizar-contatos");
@@ -116,6 +128,16 @@ private static void PausarQuandoOSalesforceFalhar(CircuitBreakerOptions cb)
 
 - **Api:** chama só `ConfigurarWolverineComum`. Envia comandos, mas não escuta nenhuma fila.
 - **Jobs:** chama `ConfigurarWolverineJobs`, que acrescenta os consumidores.
+- **Fila configurada na fila, não no listener:** a DLQ (`DeadLetterQueue`) e o limite de reentregas (`DeliveryLimit`) vão
+  no `DeclareQueue` da configuração comum. Configurados só no listener (`DeadLetterQueueing`), a Api declara a fila sem
+  esses argumentos e, se ela subir antes, o Jobs recebe `PRECONDITION_FAILED - inequivalent arg` do RabbitMQ e não
+  consome. O `RabbitMqQueue` (namespace `Wolverine.RabbitMQ.Internal`) é o tipo real da fila; a interface
+  `IRabbitMqQueue` não expõe essas duas propriedades.
+- **Filas de controle:** `EnableWolverineControlQueues()` liga a comunicação entre os nós pelo RabbitMQ, usada na eleição
+  do líder.
+- **Geração de código:** os executáveis referenciam `WolverineFx.RuntimeCompilation`; sem ele o host não sobe ("no
+  IAssemblyGenerator (Roslyn) is registered"). A alternativa é pré-gerar o código (`dotnet run -- codegen write`) e usar
+  `TypeLoadMode.Static`.
 - **`MaximumParallelMessages` só vale em consumidor durável ou com buffer.** Por padrão, as filas do RabbitMQ no Wolverine
   são `Inline` e ignoram o paralelismo; aqui todas são duráveis (`UseDurableInboxOnAllListeners`).
 - **Modo de durabilidade:**
@@ -123,9 +145,11 @@ private static void PausarQuandoOSalesforceFalhar(CircuitBreakerOptions cb)
   - **demais ambientes:** `Balanced` (o padrão com persistência). É nele que existe a eleição de líder, que garante o
     consumidor único das filas de sincronismo (`ListenWithStrictOrdering`) e recupera o outbox de um processo que caiu.
     No `Solo`, cada processo abre todos os consumidores.
-- **Api e Jobs no mesmo banco:** os dois processos usam o mesmo armazenamento do Wolverine. A versão 7 do Wolverine traz
-  papéis de nó (*node roles*) justamente para um processo só HTTP ter o outbox recuperado por outro. Na 6.x, isso é
-  validado no spike ([seção 9](#9-pontos-a-validar-na-fase-0-spike)).
+- **Api e Jobs no mesmo banco:** os dois processos usam o mesmo armazenamento do Wolverine, em `Balanced`. O spike
+  confirmou na 6.67 que o Jobs entrega o outbox da Api tanto na parada normal quanto na queda dela, e que a fila com
+  consumidor único nunca vai para a Api ([seção 9](#9-pontos-validados-no-spike-da-fase-0)). Na queda, a entrega
+  acontece depois do `StaleNodeTimeout` (padrão de 1 min) e das checagens perdidas (`StaleNodeEjectionThreshold`, padrão
+  2). A versão 7 do Wolverine acrescenta papéis de nó (`RunAsHttpOnlyNode`), que deixam isso explícito na configuração.
 
 ## 5. Erros, retry e DLQ
 
@@ -160,9 +184,12 @@ private static void ConfigurarPoliticasDeErro(WolverineOptions opts)
 - **Quem move:** esgotadas as tentativas (`MoveToErrorQueue`), o Wolverine move a mensagem para a **DLQ da própria fila**
   no RabbitMQ (`<fila>-erros`), usando o dead-lettering nativo do RabbitMQ. A mensagem fica lá com o conteúdo original,
   para investigação.
-- **Limite de reentregas do RabbitMQ:** desde o RabbitMQ 4.0, uma fila quorum descarta a mensagem depois de **20
-  reentregas**, a menos que exista uma DLQ configurada. Como cada fila tem a sua `-erros`, a mensagem vai para lá em vez
-  de sumir.
+- **Limite de reentregas do RabbitMQ:** desde o RabbitMQ 4.0, uma fila quorum descarta a mensagem (ou a manda para a DLQ)
+  na 21ª devolução, e cada reinício, reconexão ou parada do consumidor devolve as mensagens que estavam em processamento.
+  Como o inbox durável já grava a mensagem antes de confirmar, as filas usam `DeliveryLimit = -1` (sem limite), como o
+  próprio Wolverine recomenda; quem manda para a DLQ são as políticas de erro.
+- **DLQ nativa:** a mensagem vai para a fila `<fila>-erros` do RabbitMQ. No modo `InteropFriendly`, com consumidor durável,
+  ela iria para a tabela `wolverine_dead_letters` do banco; por isso o modo nativo (padrão) é mantido.
 - **Recuperação do fluxo:** nenhuma mensagem da DLQ precisa ser devolvida à fila; o banco guarda o estado e o fluxo se
   recupera sozinho ([seção 7](#7-quem-reprocessa-as-mensagens-com-erro)).
 - **Alerta:** qualquer mensagem nova numa fila `-erros` gera alerta ([OBSERVABILIDADE.md](OBSERVABILIDADE.md#6-alertas-grafana)).
@@ -233,22 +260,26 @@ pelo painel do RabbitMQ (plugin Shovel), depois de corrigida a causa.
 - **Ordem:** não há garantia de ordem entre filas. Os handlers sempre buscam o estado atual no banco ou no Salesforce,
   em vez de confiar no conteúdo da mensagem.
 
-## 9. Pontos a validar na Fase 0 (spike)
+## 9. Pontos validados no spike da Fase 0
 
-- [ ] A Api só enviando (sem consumir filas) e o Jobs consumindo, com o mesmo banco: o modo de durabilidade da Api
-      (`Balanced` sem consumidores) e a recuperação de envios pendentes da Api pelo Jobs.
-- [ ] Transação automática em handler que só recebe o repositório (detecção do `DbContext` indireto).
-- [ ] `[NonTransactional]` em handler que usa query service e chama o Salesforce.
-- [ ] `bus.InvokeAsync` de um `Request` de gravação **dentro** de um handler `[NonTransactional]`: o handler interno abre
-      e confirma a sua própria transação, com o seu próprio `DbContext` (comportamento descrito na documentação; falta o
-      teste com EF Core e PostgreSQL).
-- [ ] `ListenWithStrictOrdering` no RabbitMQ em `Balanced`: um único consumidor ativo com duas réplicas do `Jobs`, e o
-      consumidor **nunca** atribuído a um processo da Api (que não declara a fila).
-- [ ] Api e Jobs com o mesmo armazenamento: outbox da Api recuperado pelo Jobs quando a Api cai. Comparar 6.67 e 7.0
-      (*node roles*) e registrar a escolha da versão num ADR.
-- [ ] Filas quorum, `CircuitBreaker` e `MaximumParallelMessages` nos consumidores do RabbitMQ.
-- [ ] DLQ por fila (`<fila>-erros`) recebendo a mensagem depois de esgotadas as tentativas.
-- [ ] Exceções do `InvokeAsync` chegando ao controller sem embrulho.
+Validados com PostgreSQL 18.6, RabbitMQ 4.4 e três processos no mesmo armazenamento (Api e duas réplicas do Jobs), no
+WolverineFx 6.67.0 e no 7.0.0-rc.5 ([ADR-0033](adr/0033-wolverinefx-6-67.md)).
+
+- [x] **Api só envia e o Jobs consome, no mesmo banco, em `Balanced`:** o Jobs processa os comandos da Api.
+- [x] **Transação automática em handler que só recebe o repositório:** a entidade é salva e o comando sai pelo outbox no
+      mesmo commit. Repositório registrado por lambda: o Wolverine recusa gerar o handler
+      (`InvalidServiceLocationException`).
+- [x] **`[NonTransactional]` com query service e port:** sem transação em volta.
+- [x] **`InvokeAsync` de `Request` de gravação dentro dele:** cada gravação tem o seu `DbContext` e a sua transação, e
+      continua salva se o handler externo falhar depois.
+- [x] **`ListenWithStrictOrdering` em `Balanced`:** um consumidor ativo por vez com duas réplicas do Jobs, nunca a Api,
+      com a Api subindo antes ou depois.
+- [x] **Outbox da Api recuperado pelo Jobs:** na parada normal e na queda da Api.
+- [x] **Filas quorum, `CircuitBreaker` e `MaximumParallelMessages`:** filas quorum com `x-delivery-limit = -1`; pico de
+      paralelismo igual ao configurado; consumidor `Paused` com o circuito aberto.
+- [x] **DLQ por fila (`<fila>-erros`):** recebe a mensagem depois de esgotadas as tentativas, com a DLQ configurada na
+      fila ([seção 4](#4-configuração-infrastructuredependencyinjectioncs)).
+- [x] **Exceções do `InvokeAsync`:** chegam a quem chamou sem embrulho.
 
 ## 10. Referências
 

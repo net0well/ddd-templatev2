@@ -40,6 +40,7 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0030](0030-salesforce-fora-da-transacao.md) | Salesforce fora da transação: handler `[NonTransactional]` e gravação por `Request` | Aceita |
 | [0031](0031-exportacao-assincrona-com-arquivo-no-postgresql.md) | Exportação assíncrona pela fila, com o arquivo no PostgreSQL | Aceita |
 | [0032](0032-aspire-17-ambiente-local.md) | Aspire 17 para o ambiente local | Aceita |
+| [0033](0033-wolverinefx-6-67.md) | WolverineFx 6.67 | Aceita |
 
 ## Modelo
 

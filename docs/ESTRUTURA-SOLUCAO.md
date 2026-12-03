@@ -45,8 +45,8 @@ algo tem um `DependencyInjection.cs` na raiz.
 | `Persistence` | Banco: `DbContext`, `SchemaHelper`, mapeamentos, repositórios, queries, migrations | EF Core, Npgsql, `EFCore.NamingConventions`, `WolverineFx.EntityFrameworkCore` |
 | `Infrastructure` | Mensageria, agendamento e arquivos: Wolverine + RabbitMQ, armazenamento do Hangfire, gerador de CSV | `WolverineFx.RabbitMQ`, `WolverineFx.Postgresql`, `WolverineFx.FluentValidation`, `Hangfire.NetCore`, `Hangfire.PostgreSql`, `CsvHelper` |
 | `Connectors.Salesforce` | Adapters do Salesforce: token, SOQL, Bulk API 2.0 e CSV | `Microsoft.Extensions.Http.Resilience`, `Microsoft.Extensions.Caching.Hybrid`, `CsvHelper` |
-| `Api` | Executável HTTP | ASP.NET Core, JwtBearer, `Asp.Versioning.Mvc.ApiExplorer`, `Swashbuckle.AspNetCore`, `Hangfire.AspNetCore`, OpenTelemetry |
-| `Jobs` | Executável de segundo plano (sem HTTP) | `Hangfire.NetCore`, OpenTelemetry |
+| `Api` | Executável HTTP | ASP.NET Core, JwtBearer, `Asp.Versioning.Mvc.ApiExplorer`, `Swashbuckle.AspNetCore`, `Hangfire.AspNetCore`, `WolverineFx.RuntimeCompilation`, OpenTelemetry |
+| `Jobs` | Executável de segundo plano (sem HTTP) | `Hangfire.NetCore`, `WolverineFx.RuntimeCompilation`, OpenTelemetry |
 | `AppHost` | Ambiente local | `Aspire.Hosting.*` |
 
 ## 3. Referências permitidas
@@ -122,7 +122,7 @@ NU1008). Todos são gratuitos. Versões conferidas em 03/12/2026:
 
 | Pacote | Versão | Licença |
 |---|---|---|
-| `WolverineFx`, `.RabbitMQ`, `.Postgresql`, `.EntityFrameworkCore`, `.FluentValidation` | **6.67.0** (estável, 01/12/2026); a **7.0** está em RC (rc.5 em 02/12/2026). Escolha na Fase 0 | MIT |
+| `WolverineFx`, `.RabbitMQ`, `.Postgresql`, `.EntityFrameworkCore`, `.FluentValidation`, `.RuntimeCompilation` | 6.67.0 ([ADR-0033](adr/0033-wolverinefx-6-67.md)); a 7.x entra quando sair estável, com ADR próprio | MIT |
 | `Hangfire.Core`, `Hangfire.AspNetCore`, `Hangfire.NetCore` | 1.8.25 | LGPL v3 |
 | `Hangfire.PostgreSql` | 1.21.1 | LGPL v3 |
 | `Swashbuckle.AspNetCore` | 11.0.1 (usa Microsoft.OpenApi 3.x) | MIT |

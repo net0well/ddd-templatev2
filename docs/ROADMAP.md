@@ -5,16 +5,17 @@ passa pelo fluxo de [SDD.md](SDD.md) (spec → plano → tarefas).
 
 ## Fase 0: Fundação e spikes
 
-- [ ] Repositório: `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `BannedSymbols.txt`, `.editorconfig`
+- [x] Repositório: `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `BannedSymbols.txt`, `.editorconfig`
       e `IntegrationHub.slnx`.
 - [x] Escolher a ferramenta de SDD: GitHub Spec Kit ([SDD.md](SDD.md#1-ferramenta)).
-- [ ] Projetos com as referências permitidas e `IntegrationHub.ArchitectureTests`.
-- [ ] Interfaces de ciclo de vida + `AddServicosMarcados` (Scrutor).
-- [ ] AppHost: PostgreSQL, RabbitMQ, Keycloak (realm `integrationhub`) e WireMock, com tags de imagem fixas.
+- [x] Projetos com as referências permitidas e `IntegrationHub.ArchitectureTests`.
+- [x] Interfaces de ciclo de vida + `AddServicosMarcados` (Scrutor).
+- [x] AppHost: PostgreSQL, RabbitMQ, Keycloak (realm `integrationhub`) e WireMock, com tags de imagem fixas
+      ([ADR-0032](adr/0032-aspire-17-ambiente-local.md)).
 - [ ] **Org Salesforce Developer Edition** com usuário de integração e External Client App (client credentials); gravar
       as primeiras respostas reais como mapeamentos do WireMock.
-- [ ] **Spike do Wolverine** ([FILAS.md](FILAS.md#9-pontos-a-validar-na-fase-0-spike)), comparando a 6.67.0 e a 7.0, e
-      **ADR com a versão escolhida**. Ponto principal: Api e Jobs no mesmo armazenamento, em `Balanced`.
+- [x] **Spike do Wolverine** ([FILAS.md](FILAS.md#9-pontos-validados-no-spike-da-fase-0)), comparando a 6.67.0 e a 7.0:
+      os nove pontos passaram nas duas; escolhida a 6.67.0 ([ADR-0033](adr/0033-wolverinefx-6-67.md)).
 - [ ] **Spike do Salesforce** (na org de desenvolvimento):
   - resposta do token (sem `expires_in`) e tempo de sessão efetivo;
   - `queryAll` com o filtro `SystemModstamp >= x AND (SystemModstamp > x OR Id > y)` e `ORDER BY SystemModstamp, Id`;
@@ -96,7 +97,7 @@ passa pelo fluxo de [SDD.md](SDD.md) (spec → plano → tarefas).
 
 | Tema | Quando decidir |
 |---|---|
-| Versão do WolverineFx (6.67.0 estável ou 7.0, hoje em RC, com *node roles*) | Spike da Fase 0, com ADR |
+| Migração para o WolverineFx 7.x (papel "só HTTP" na Api, gravação antecipada do outbox, `EnableRelayOfUserName`) | Quando a 7.x sair estável, com ADR |
 | Campos de cada objeto (cópias locais, consultas na hora e campos atualizáveis) | Antes da Fase 2, com o negócio |
 | Intervalo do sincronismo agendado (proposta: 15 min) e limite de registros por endpoint de lote (propostas: 2 mil em `atualizacoes-em-lote` e 10 mil em `atualizacoes-em-massa`) | Antes da Fase 3 |
 | Contato excluído no Salesforce: apagar os dados pessoais ao marcar, ou remover a linha depois de um prazo (LGPD) | Antes da Fase 3 |

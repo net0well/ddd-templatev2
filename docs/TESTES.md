@@ -204,6 +204,8 @@ Os testes de integração precisam do Docker em execução.
 - **Microsoft.Testing.Platform:** o `xunit.v3` roda sobre o MTP v2, e o `global.json` liga o modo MTP do `dotnet test`
   (`"test": { "runner": "Microsoft.Testing.Platform" }`). Os pacotes `xunit.runner.visualstudio` e
   `Microsoft.NET.Test.Sdk`, do modo VSTest, não são usados.
+- **Cancelamento:** chamadas assíncronas nos testes recebem `TestContext.Current.CancellationToken`; o analisador
+  `xUnit1051` acusa a falta, e o warning vira erro no build.
 - **Filtros:** `--filter-class`, `--filter-method`, `--filter-namespace` e `--filter-trait`, do xUnit. Use com `--project`:
   na solução inteira, um projeto sem teste no filtro termina com o código 8 ("nenhum teste executado").
 - **Testcontainers:** fixe a tag da imagem no builder, igual à usada no AppHost (por exemplo
