@@ -1,0 +1,159 @@
+# Observabilidade
+
+Logs, traces e métricas com **OpenTelemetry**, enviados por **OTLP** para **Grafana + Loki + Tempo + Prometheus**
+([ADR-0028](adr/0028-observabilidade-opentelemetry-grafana.md)).
+
+## 1. Visão geral
+
+```
+IntegrationHub.Api ──┐                       ┌─► Loki        (logs)    ─┐
+                     ├─ OTLP ─► OpenTelemetry ├─► Tempo       (traces)  ─┼─► Grafana (uma tela)
+IntegrationHub.Jobs ─┘          Collector     └─► Prometheus  (métricas) ─┘
+```
+
+| Peça | Papel |
+|---|---|
+| OpenTelemetry (.NET) | Instrumenta a aplicação e exporta por OTLP, um padrão aberto que não prende a fornecedor |
+| OpenTelemetry Collector | Recebe, aplica amostragem e mascaramento, e distribui para os destinos |
+| Loki | Guarda e pesquisa os logs |
+| Tempo | Guarda os traces |
+| Prometheus | Guarda as métricas |
+| Grafana | Painéis, pesquisa e alertas. Do log se chega ao trace pelo `traceId`, e do trace aos logs |
+
+**Por que não o Jaeger:** ele cuida só de traces, então os logs e as métricas ficariam em outras telas. O Tempo faz o
+mesmo papel e já vem integrado ao Grafana.
+
+## 2. O que é instrumentado
+
+| Fonte | Sinal |
+|---|---|
+| ASP.NET Core | Traces e métricas das requisições HTTP |
+| HttpClient | Traces e duração das chamadas ao Salesforce (token, consultas, Bulk API) |
+| EF Core / Npgsql | Traces das consultas ao banco |
+| Wolverine | Traces e métricas de envio e processamento de cada comando |
+| RabbitMQ.Client | Traces de publicação e consumo |
+| Hangfire | Traces das execuções de jobs (instrumentação do OpenTelemetry contrib; confirmar a versão no scaffold) |
+| Runtime .NET | Métricas de GC, threads e memória |
+| Aplicação | Métricas próprias em `IntegrationHubMetrics` (classe `IInjectSingleton` que cria o `Meter` pelo `IMeterFactory`) |
+
+**Correlação:** o `traceparent` passa pelo HTTP, pelas mensagens do RabbitMQ e pelos jobs. Um sincronismo aparece como
+um único trace: endpoint ou job → fila → páginas lidas no Salesforce → gravações no banco.
+
+**Query string mascarada:** as instrumentações de ASP.NET Core e HttpClient mascaram os valores da query string por
+padrão. O SOQL vai na URL e pode ter nomes e e-mails, então **essa máscara não é desligada**.
+
+## 3. Logs
+
+- **Ferramenta:** `ILogger` do .NET, exportado pelo OpenTelemetry. **Sem Serilog:** o OpenTelemetry já cobre envio,
+  formato e correlação.
+- **Logs estruturados:** sempre com template e propriedades nomeadas, nunca com string montada.
+
+```csharp
+logger.LogInformation(
+    "Sincronização {ExecucaoId} de {Objeto} concluída: {Lidos} lidos, {Inseridos} inseridos, {Atualizados} atualizados",
+    execucao.Id, execucao.Objeto, execucao.Lidos, execucao.Inseridos, execucao.Atualizados);
+```
+
+| Nível | Quando |
+|---|---|
+| `Debug` | Detalhe para investigação; desligado em produção |
+| `Information` | Marcos do fluxo (sincronização concluída, lote enviado ou concluído, token renovado) |
+| `Warning` | Algo esperado que deu errado (lote rejeitado ou com falhas, execução sem progresso marcada como falha, 401 do Salesforce) |
+| `Error` | Falha técnica que precisa de atenção (mensagem foi para a DLQ, exceção não tratada) |
+
+- **Dados pessoais:** nunca nos logs. Só IDs, totais e status; nunca SOQL com valores, CSV ou corpo de resposta.
+- **Ruído:** em produção, `Microsoft.*` e `System.*` ficam em `Warning`.
+- **`traceId`:** vai em todo log automaticamente.
+
+## 4. Métricas da aplicação
+
+| Métrica | Tipo | Dimensões |
+|---|---|---|
+| `integrationhub.sincronismo.execucoes` | Contador | `objeto`, `status` (`concluida`, `falhou`) |
+| `integrationhub.sincronismo.registros` | Contador | `objeto`, `resultado` (`inserido`, `atualizado`, `ignorado`, `excluido`) |
+| `integrationhub.atualizacoes_em_lote` | Contador | `objeto`, `via` (`collections`, `bulk`), `status` final |
+| `integrationhub.atualizacoes_imediatas` | Contador | `objeto`, `resultado` (`atualizado`, `nao_encontrado`, `rejeitado`) |
+| `integrationhub.exportacoes` | Contador | `objeto`, `status` final |
+| `integrationhub.salesforce.tokens` | Contador | — (cada token novo pedido; mostra se o cache está funcionando) |
+| `integrationhub.salesforce.api_usada` | Gauge | — (chamadas usadas nas últimas 24 h, do header `Sforce-Limit-Info`) |
+| `integrationhub.salesforce.api_limite` | Gauge | — (limite de chamadas em 24 h, do mesmo header) |
+
+Somam-se as métricas que já vêm prontas:
+- requisições HTTP e duração das chamadas ao Salesforce (`http.client.request.duration`);
+- Wolverine: mensagens processadas e com falha;
+- filas do RabbitMQ, pelo plugin Prometheus do próprio RabbitMQ (porta 15692). O endpoint padrão `/metrics` soma todas
+  as filas; para alertar por fila (por exemplo, a DLQ de cada uma) use `/metrics/detailed` ou `/metrics/per-object`;
+- runtime.
+
+## 5. Traces
+
+- **Amostragem em produção** (no Collector): guarda **100% dos traces com erro** e uma parte dos de sucesso (por exemplo
+  10%).
+- **Atributos:** spans com `execucao_sincronizacao.id`, `atualizacao_em_lote.id`, `crm.objeto` e `crm.job_id` quando
+  fizer sentido. Nunca dados pessoais.
+
+## 6. Alertas (Grafana)
+
+| Alerta | Condição sugerida |
+|---|---|
+| Sincronização falhando | Qualquer `sincronismo.execucoes{status="falhou"}` na última hora |
+| Sincronização atrasada | Nenhuma execução `concluida` de um objeto há mais de 1 hora (quatro ciclos do job) |
+| Lote com falha | Qualquer `atualizacoes_em_lote{status="falhou"}`; `concluidacomfalhas` acima do normal |
+| DLQ | Qualquer mensagem nova numa fila `<fila>-erros` (métrica por fila do RabbitMQ) |
+| Atualização imediata recusada | `atualizacoes_imediatas{resultado="rejeitado"}` acima do normal (regra nova no Salesforce?) |
+| Exportação falhando | Qualquer `exportacoes{status="falhou"}` |
+| Cota da API do Salesforce | `api_usada / api_limite > 0,8` |
+| Token renovado demais | `salesforce.tokens` > 10 por hora (o cache ou a sessão da org estão com problema) |
+| Salesforce lento | p95 de `http.client.request.duration` para o domínio do Salesforce > 5 s em 10 min |
+| Job falhando | Job do Hangfire com falha |
+| API com erro | Taxa de respostas 5xx > 2% em 5 min |
+
+## 7. Configuração
+
+```csharp
+builder.Services.AddOpenTelemetry()
+    .ConfigureResource(recurso => recurso.AddService("integrationhub-api"))
+    .WithTracing(tracing => tracing
+        .AddAspNetCoreInstrumentation()
+        .AddHttpClientInstrumentation()
+        .AddNpgsql()
+        .AddSource("Wolverine"))
+    .WithMetrics(metrics => metrics
+        .AddAspNetCoreInstrumentation()
+        .AddHttpClientInstrumentation()
+        .AddRuntimeInstrumentation()
+        .AddMeter("Wolverine")
+        .AddMeter(IntegrationHubMetrics.Nome))
+    .UseOtlpExporter();
+
+builder.Logging.AddOpenTelemetry(logs =>
+{
+    logs.IncludeFormattedMessage = true;
+    logs.IncludeScopes = true;
+});
+```
+
+- **Onde fica:** no `DependencyInjection.cs` da Api; o Jobs tem o mesmo, com o serviço `integrationhub-jobs` e as fontes
+  do Hangfire.
+- **Destino:** o endpoint OTLP vem da variável padrão `OTEL_EXPORTER_OTLP_ENDPOINT`.
+
+## 8. Ambientes
+
+| Ambiente | Destino |
+|---|---|
+| Desenvolvimento | Dashboard do Aspire (padrão) e, opcionalmente, o container `grafana/otel-lgtm` (Collector, Loki, Tempo, Prometheus e Grafana numa imagem, feita para dev e teste) para montar e testar os painéis |
+| Homologação e produção | Collector + Loki + Tempo + Prometheus + Grafana auto-hospedados, ou a mesma pilha no Grafana Cloud. A aplicação não muda: só o endpoint OTLP |
+
+**Retenção sugerida:** logs por 30 dias, traces por 7 dias e métricas por 90 dias. A definição final fica para a Fase 5.
+
+## 9. Referências
+
+| Tema | Link oficial |
+|---|---|
+| OpenTelemetry no .NET | [.NET observability with OpenTelemetry](https://learn.microsoft.com/dotnet/core/diagnostics/observability-with-otel) |
+| Métricas próprias | [Creating metrics](https://learn.microsoft.com/dotnet/core/diagnostics/metrics-instrumentation), [Gauge&lt;T&gt;](https://learn.microsoft.com/dotnet/api/system.diagnostics.metrics.gauge-1?view=net-10.0) |
+| Query string mascarada | [Instrumentação ASP.NET Core](https://github.com/open-telemetry/opentelemetry-dotnet-contrib/blob/main/src/OpenTelemetry.Instrumentation.AspNetCore/README.md), [instrumentação HttpClient](https://github.com/open-telemetry/opentelemetry-dotnet-contrib/blob/main/src/OpenTelemetry.Instrumentation.Http/README.md) |
+| Collector | [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/), [configuração](https://opentelemetry.io/docs/collector/configuration/) |
+| Grafana | [Loki](https://grafana.com/docs/grafana/latest/datasources/loki/), [Tempo](https://grafana.com/docs/grafana/latest/datasources/tempo/), [Prometheus](https://grafana.com/docs/grafana/latest/datasources/prometheus/), [Alerting](https://grafana.com/docs/grafana/latest/alerting/) |
+| Imagem de dev | [grafana/docker-otel-lgtm](https://github.com/grafana/docker-otel-lgtm) (só para dev, demo e teste) |
+| Métricas do RabbitMQ | [RabbitMQ Prometheus plugin](https://www.rabbitmq.com/docs/prometheus) |

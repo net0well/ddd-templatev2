@@ -1,0 +1,279 @@
+# Desenvolvimento local
+
+Tudo sobe com o Aspire ([ADR-0017](adr/0017-aspire-ambiente-local.md)).
+
+## 1. Pré-requisitos
+
+| Ferramenta | Versão |
+|---|---|
+| .NET SDK | 10.0 (versão exata no `global.json`) |
+| Docker Desktop ou Podman | Recente, em execução |
+| Ferramenta do EF Core | `dotnet tool install --global dotnet-ef` (10.x) |
+| IDE | Visual Studio 2026, Rider ou VS Code com C# Dev Kit |
+| Salesforce (opcional) | Uma org **Developer Edition** gratuita, para testar contra o Salesforce de verdade ([seção 4](#4-salesforce-no-desenvolvimento)) |
+
+## 2. Rodar
+
+```powershell
+dotnet run --project src/IntegrationHub.AppHost
+```
+
+O Aspire sobe PostgreSQL, RabbitMQ, Keycloak e o WireMock (que faz o papel do Salesforce) e inicia a Api e o Jobs. Na
+primeira vez, aplique as migrations antes ([seção 6](#6-migrations)).
+
+| O quê | Endereço |
+|---|---|
+| Api | `http://localhost:5000` |
+| Swagger | `http://localhost:5000/swagger` |
+| Painel do Hangfire | `http://localhost:5000/hangfire` (usuário e senha dos User Secrets) |
+| Keycloak | `http://localhost:8080` |
+| RabbitMQ (painel de gestão) | Link no dashboard do Aspire |
+| Grafana (se ligado) | `http://localhost:3000` |
+| Dashboard do Aspire | Endereço exibido no terminal |
+
+## 3. AppHost (esboço)
+
+```csharp
+var builder = DistributedApplication.CreateBuilder(args);
+
+var senhaPostgres = builder.AddParameter("postgres-senha", secret: true);
+
+var postgres = builder.AddPostgres("postgres", password: senhaPostgres)
+    .WithHostPort(5432)
+    .WithDataVolume()
+    .WithPgAdmin();
+var banco = postgres.AddDatabase("integrationhub-db", "integrationhub");
+
+var rabbitMq = builder.AddRabbitMQ("rabbitmq").WithManagementPlugin().WithDataVolume();
+
+var keycloak = builder.AddKeycloak("keycloak", 8080).WithDataVolume().WithRealmImport("./Realms");
+
+var api = builder.AddProject<Projects.IntegrationHub_Api>("integrationhub-api")
+    .WithReference(banco).WaitFor(banco)
+    .WithReference(rabbitMq).WaitFor(rabbitMq)
+    .WithReference(keycloak).WaitFor(keycloak)
+    .WithExternalHttpEndpoints();
+
+var jobs = builder.AddProject<Projects.IntegrationHub_Jobs>("integrationhub-jobs")
+    .WithReference(banco).WaitFor(banco)
+    .WithReference(rabbitMq).WaitFor(rabbitMq);
+
+if (builder.Configuration.GetValue("Salesforce:UsarWireMock", defaultValue: true))
+{
+    var wiremock = builder.AddContainer("wiremock", "wiremock/wiremock")
+        .WithBindMount("./WireMock", "/home/wiremock")
+        .WithHttpEndpoint(targetPort: 8080, name: "http");
+
+    foreach (var projeto in new[] { api, jobs })
+        projeto.WaitFor(wiremock)
+            .WithEnvironment("Conectores__Salesforce__UrlDoDominio", wiremock.GetEndpoint("http"))
+            .WithEnvironment("Conectores__Salesforce__ClientId", "wiremock")
+            .WithEnvironment("Conectores__Salesforce__ClientSecret", "wiremock");
+}
+
+builder.Build().Run();
+```
+
+**Observações:**
+- **Porta da Api:** a 5000 vem do `launchSettings.json` da Api.
+- **PostgreSQL:** porta e senha fixas, para a connection string servir nos comandos do `dotnet ef`. A senha fica nos User
+  Secrets do AppHost:
+
+```powershell
+dotnet user-secrets set "Parameters:postgres-senha" "<senha>" --project src/IntegrationHub.AppHost
+```
+
+- **Grafana local (opcional):** para usar os painéis do Grafana no dev, acrescente o container `grafana/otel-lgtm`
+  (portas 3000, 4317 e 4318) e aponte `OTEL_EXPORTER_OTLP_ENDPOINT` da Api e do Jobs para ele
+  ([OBSERVABILIDADE.md](OBSERVABILIDADE.md#8-ambientes)).
+
+## 4. Salesforce no desenvolvimento
+
+Há dois jeitos, escolhidos pela chave `Salesforce:UsarWireMock` do AppHost:
+
+| Modo | Quando usar | Custo |
+|---|---|---|
+| **WireMock** (padrão) | Dia a dia, testes de integração, sem internet | Nenhum: respostas gravadas, sem cota |
+| **Org Developer Edition** | Validar SOQL, permissões, Bulk API e limites de verdade | Gratuito, com 15 mil chamadas à API por 24 h |
+
+### WireMock
+
+As respostas simuladas ficam em `src/IntegrationHub.AppHost/WireMock/mappings/`, um arquivo por chamada:
+
+| Arquivo | Simula |
+|---|---|
+| `salesforce-token.json` | `POST /services/oauth2/token` |
+| `salesforce-query-account.json` (e de cada objeto) | `GET /services/data/*/query` e `/queryAll` com `FROM Account` |
+| `salesforce-sobjects-*.json` | `PATCH /sobjects/<Objeto>/{id}` (204, 404 e 400) |
+| `salesforce-collections.json` | `PATCH /composite/sobjects` com sucesso e falha por registro |
+| `salesforce-bulk-*.json` | Criar, enviar, fechar, abortar e consultar job em `/jobs/ingest`, `failedResults` e `unprocessedrecords` |
+
+- **Casar a consulta pelo SOQL:** use `urlPath` (não `url`) com `queryParameters.q` e `contains` ou `matches`, por
+  exemplo `"queryParameters": { "q": { "contains": "FROM Account" } }`.
+- **Respostas com dados do pedido:** use *response templating* (`{{request.query.q}}`) no mapeamento ou a opção
+  `--global-response-templating` do container.
+- **Reaproveitamento:** as mesmas respostas servem aos testes de conector e de integração ([TESTES.md](TESTES.md)).
+
+### Org Developer Edition
+
+1. **Criar a org:** cadastro gratuito em `developer.salesforce.com/signup`. O endereço da org aparece em
+   *Setup → My Domain* ("Current My Domain URL", algo como `https://<nome>.develop.my.salesforce.com`); é ele que vai
+   em `UrlDoDominio`. Se a org vier sem registros de exemplo, crie algumas contas, contatos e oportunidades.
+2. **Usuário de integração:** em *Setup → Users*, crie um usuário com a licença *Salesforce Integration* (a Developer
+   Edition traz uma) e o perfil *Minimum Access - API Only Integrations*. Dê a ele as permissões de
+   [SEGURANCA.md](SEGURANCA.md#4-acesso-ao-salesforce) por um *Permission Set*.
+3. **External Client App:** em *Setup → External Client App Manager → New External Client App*:
+   - habilite OAuth com o escopo `api`;
+   - habilite o fluxo **Client Credentials** e informe o usuário de integração como o usuário de execução do fluxo;
+   - copie o *Consumer Key* e o *Consumer Secret*.
+4. **Segredos** (na Api e no Jobs):
+
+```powershell
+foreach ($projeto in "src/IntegrationHub.Api", "src/IntegrationHub.Jobs") {
+  dotnet user-secrets set "Conectores:Salesforce:UrlDoDominio" "<Current My Domain URL>/" --project $projeto
+  dotnet user-secrets set "Conectores:Salesforce:ClientId" "<consumer key>" --project $projeto
+  dotnet user-secrets set "Conectores:Salesforce:ClientSecret" "<consumer secret>" --project $projeto
+}
+dotnet user-secrets set "Salesforce:UsarWireMock" "false" --project src/IntegrationHub.AppHost
+```
+
+**Cuidados com a org de desenvolvimento:**
+- **Cota de 15 mil chamadas por 24 h:** um sincronismo agendado a cada 15 min com três objetos gasta perto de 300
+  chamadas por dia; os testes automáticos usam sempre o WireMock.
+- **Inatividade:** org Developer Edition sem login por **45 dias** é excluída. Entre na org de vez em quando.
+- **Concorrência:** a Developer Edition aceita só 5 requisições longas (20 s ou mais) ao mesmo tempo.
+- **Dados:** é uma org só para desenvolvimento. Nunca coloque dados reais de clientes nela.
+
+## 5. Token para testar no Swagger
+
+```powershell
+curl -X POST http://localhost:8080/realms/integrationhub/protocol/openid-connect/token `
+  -d "client_id=integrationhub-dev" -d "grant_type=password" `
+  -d "username=admin.teste" -d "password=<senha do realm de dev>"
+```
+
+No Swagger, clique em "Authorize" e cole o `access_token`.
+
+## 6. Migrations
+
+**A aplicação nunca aplica migration na subida.** Só por comando `dotnet ef`, com o projeto `Persistence`
+([ADR-0027](adr/0027-migrations-por-comando.md)).
+
+**Criar:**
+
+```powershell
+dotnet ef migrations add CriarTabelasIniciais `
+  --project src/IntegrationHub.Persistence `
+  --startup-project src/IntegrationHub.Api `
+  --context IntegrationHubDbContext `
+  --output-dir Migrations
+```
+
+**Aplicar no banco local:**
+
+```powershell
+dotnet ef database update `
+  --project src/IntegrationHub.Persistence `
+  --startup-project src/IntegrationHub.Api `
+  --context IntegrationHubDbContext `
+  --connection "Host=localhost;Port=5432;Database=integrationhub;Username=postgres;Password=<senha do AppHost>"
+```
+
+**Gerar o script para outros ambientes:**
+
+```powershell
+dotnet ef migrations script --idempotent `
+  --project src/IntegrationHub.Persistence `
+  --startup-project src/IntegrationHub.Api `
+  --context IntegrationHubDbContext `
+  --output artifacts/migrations/integrationhub.sql
+```
+
+| Ambiente | Quem aplica |
+|---|---|
+| Desenvolvimento | O desenvolvedor, com `dotnet ef database update` |
+| Testes de integração | A fixture do teste, no container descartável |
+| Demais ambientes | O pipeline, com o script idempotente revisado e aprovado |
+
+**Tabelas das bibliotecas:** os schemas `wolverine` e `hangfire` são criados pelas próprias bibliotecas, e as filas do
+RabbitMQ, pelo Wolverine. Nada disso é migration do EF Core.
+
+## 7. Segredos locais
+
+```powershell
+dotnet user-secrets set "Hangfire:Dashboard:Senha" "<senha>" --project src/IntegrationHub.Api
+```
+
+As credenciais do Salesforce só são necessárias no modo org Developer Edition ([seção 4](#org-developer-edition)). A
+Api e o Jobs chamam o Salesforce, então os dois precisam delas.
+
+## 8. Testar os fluxos
+
+Com o token da [seção 5](#5-token-para-testar-no-swagger) em `$token`:
+
+```powershell
+# Dispara o sincronismo das contas e mostra o Location da execução
+curl -i -X POST http://localhost:5000/api/v1/contas/sincronizacoes -H "Authorization: Bearer $token"
+
+# Acompanha a execução
+curl http://localhost:5000/api/v1/sincronizacoes/<id> -H "Authorization: Bearer $token"
+
+# Consulta a cópia local
+curl "http://localhost:5000/api/v1/contas?nome=Acme" -H "Authorization: Bearer $token"
+
+# Envia um lote de atualização de contatos pelo sObject Collections (até 2.000)
+curl -i -X POST http://localhost:5000/api/v1/contatos/atualizacoes-em-lote `
+  -H "Authorization: Bearer $token" -H "Content-Type: application/json" `
+  -d '[{"idCrm":"003Xx00000AbCdEFGH","campos":{"cargo":"Gerente de Compras"}}]'
+
+# Envia o mesmo lote pelo Bulk API 2.0 (até 10.000), acompanhado a cada minuto
+curl -i -X POST http://localhost:5000/api/v1/contatos/atualizacoes-em-massa `
+  -H "Authorization: Bearer $token" -H "Content-Type: application/json" `
+  -d '[{"idCrm":"003Xx00000AbCdEFGH","campos":{"cargo":"Gerente de Compras"}}]'
+
+# Atualiza um contato na hora
+curl -i -X PATCH http://localhost:5000/api/v1/contatos/003Xx00000AbCdEFGH `
+  -H "Authorization: Bearer $token" -H "Content-Type: application/json" -d '{"cargo":"Diretora"}'
+
+# Sincronização completa das contas
+curl -i -X POST "http://localhost:5000/api/v1/contas/sincronizacoes?completa=true" -H "Authorization: Bearer $token"
+
+# Exporta as contas e baixa o arquivo quando estiver Concluida
+curl -i -X POST "http://localhost:5000/api/v1/contas/exportacoes?setor=Manufacturing" -H "Authorization: Bearer $token"
+curl -o contas.csv http://localhost:5000/api/v1/exportacoes/<id>/arquivo -H "Authorization: Bearer $token"
+```
+
+- **Sincronismo agendado e acompanhamento dos lotes:** rodam sozinhos no Jobs. Para não esperar, use "Trigger now" no
+  painel do Hangfire.
+- **Filas:** o painel do RabbitMQ mostra as quatro filas e as filas `-erros`.
+
+## 9. Problemas comuns
+
+| Sintoma | Causa provável |
+|---|---|
+| 401 com token válido | Falta o Audience Mapper ou o `Authority` difere do `iss` do token |
+| 401 no painel do Hangfire | Senha não configurada nos User Secrets da Api |
+| `invalid_client` ou `invalid_grant` ao pedir o token do Salesforce | Consumer Key ou Secret errados, ou o fluxo Client Credentials sem o usuário de integração configurado |
+| 401 do Salesforce mesmo depois de renovar o token | Usuário de integração sem `API Enabled`, ou app sem o escopo `api` |
+| `REQUEST_LIMIT_EXCEEDED` | Cota diária da org esgotada; volte ao WireMock até a janela de 24 h liberar |
+| 409 ao sincronizar | Já há uma execução em andamento do objeto; acompanhe pelo `Location` anterior |
+| Execução parada em `EmAndamento` | O Jobs não está rodando, ou a mensagem foi para a DLQ; depois de 30 min a próxima execução a encerra |
+| Lote parado em `Recebida` ou `EnviadaAoCrm` | O Jobs não está rodando (ele consome a fila e executa o job de acompanhamento) |
+| 503 nas consultas de leads, casos ou produtos | WireMock sem a resposta configurada, ou org fora do ar |
+| Erro de tabela inexistente | Migrations não aplicadas |
+| Job recorrente não aparece | O Jobs registra os recorrentes na subida; confira se ele iniciou |
+| Mudança no realm do Keycloak não aparece | O Keycloak pula a importação quando o realm já existe; apague o volume do Keycloak para importar de novo |
+| Fuso `America/Sao_Paulo` não encontrado | Imagem sem ICU ou com `InvariantGlobalization` ligado |
+| Campo novo vazio nos registros antigos | Falta rodar a sincronização completa (`?completa=true`) |
+
+## 10. Referências
+
+| Tema | Link oficial |
+|---|---|
+| Aspire | [What is Aspire?](https://aspire.dev/get-started/what-is-aspire/), [AppHost](https://aspire.dev/get-started/app-host/), [parâmetros e segredos](https://aspire.dev/fundamentals/external-parameters/), [volumes](https://aspire.dev/fundamentals/persist-data-volumes/) |
+| Integrações do Aspire | [PostgreSQL](https://aspire.dev/integrations/databases/postgres/postgres-host/) (fixe a tag da imagem antes do `WithDataVolume`), [RabbitMQ](https://aspire.dev/integrations/messaging/rabbitmq/rabbitmq-host/), [Keycloak](https://aspire.dev/integrations/security/keycloak/) (ainda em preview) |
+| Keycloak | [Importing and Exporting Realms](https://www.keycloak.org/server/importExport) |
+| WireMock | [Docker](https://wiremock.org/docs/standalone/docker/), [Request matching](https://wiremock.org/docs/request-matching/), [Response templating](https://wiremock.org/docs/response-templating/) |
+| EF Core | [Ferramentas da CLI](https://learn.microsoft.com/ef/core/cli/dotnet), [Applying migrations](https://learn.microsoft.com/ef/core/managing-schemas/migrations/applying) |
+| User Secrets | [Safe storage of app secrets in development](https://learn.microsoft.com/aspnet/core/security/app-secrets?view=aspnetcore-10.0) |
+| Salesforce | [Developer Edition](https://developer.salesforce.com/signup), [expiração da Developer Edition](https://help.salesforce.com/s/articleView?id=xcloud.admin_de_org_expiration.htm&type=5), [Trailhead: API Basics](https://trailhead.salesforce.com/content/learn/modules/api_basics) |

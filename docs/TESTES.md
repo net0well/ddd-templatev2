@@ -1,0 +1,218 @@
+# Testes
+
+Bibliotecas: **xUnit v3**, **FakeItEasy** e **Shouldly** ([ADR-0026](adr/0026-bibliotecas-de-teste.md)). Integração
+com **Testcontainers** (PostgreSQL e RabbitMQ) e **Alba**. O Salesforce é simulado com **WireMock.Net**. Arquitetura
+verificada com **ArchUnitNET**.
+
+**Testes automáticos nunca chamam o Salesforce de verdade:** não gastam cota, não dependem de internet e não alteram
+dados de uma org.
+
+## 1. O que testar em cada nível
+
+| Nível | Projeto | Cobre |
+|---|---|---|
+| Domínio | `IntegrationHub.Domain.Tests` | `AplicarDoCrm` de cada cópia local; transições e regras da `ExecucaoSincronizacao` e da `AtualizacaoEmLote` |
+| Aplicação | `IntegrationHub.Application.Tests` | Cada handler (sucesso, conflito, não encontrado, ignorado) e cada validator |
+| Conector | `IntegrationHub.Connectors.Tests` | Token em cache, SOQL gerado e escapado, leitura incremental, Bulk API e CSV, com WireMock |
+| Integração | `IntegrationHub.IntegrationTests` | Endpoint → banco → fila → Jobs → Salesforce simulado → banco; ProblemDetails; painel do Hangfire |
+| Arquitetura | `IntegrationHub.ArchitectureTests` | Dependências entre projetos e regras de organização |
+
+Sem meta numérica de cobertura. O critério é cada regra, handler e adapter ter teste.
+
+## 2. Nomes e formato
+
+- **Classe:** `<Alvo>Tests` (`ContaTests`, `GravarContasSincronizadasHandlerTests`).
+- **Método:** `Deve<Resultado>_Quando<Condicao>`.
+- **Corpo:** três blocos (preparar, executar, verificar) separados por linha em branco, **sem comentários**.
+- **Tempo:** sempre `FakeTimeProvider` com data fixa.
+
+## 3. Domínio
+
+**Casos obrigatórios:**
+
+| Alvo | Casos |
+|---|---|
+| `Conta`, `Contato`, `Oportunidade` | Mais novo → `Atualizado`; igual → `Ignorado` (incremental) ou `Atualizado` (completa, `regravarIguais`); mais antigo → `Ignorado` sem mudar nada; excluído → `Excluido`; voltou da lixeira → `Atualizado` com `ExcluidoNoCrm = false` |
+| `ExecucaoSincronizacao` | Totais somados por página; `Concluir` soma os não encontrados em `Excluidos`; `Concluir` e `Falhar` só em andamento; `EstaSemProgresso` antes e depois do limite |
+| `AtualizacaoEmLote` | `RegistrarJob` mantém `Recebida`; `RegistrarEnvio` apaga o conteúdo; `Finalizar` com e sem falhas e com erro; mudar depois de finalizada viola a regra |
+| `Exportacao` | `Concluir` define `ExpiraEm`; `Falhar`; finalizar duas vezes viola a regra |
+
+```csharp
+public sealed class ContaTests
+{
+    private static readonly DateTimeOffset Agora = new(2026, 12, 3, 13, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset ModificadaAs10 = new(2026, 12, 3, 10, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void DeveIgnorar_QuandoModificacaoForIgual()
+    {
+        var conta = Conta.Criar(Dados(nome: "Acme", modificadoEm: ModificadaAs10), Agora);
+
+        var resultado = conta.AplicarDoCrm(Dados(nome: "Acme Ltda", modificadoEm: ModificadaAs10), regravarIguais: false, Agora.AddMinutes(15));
+
+        resultado.ShouldBe(ResultadoRegistroSincronizado.Ignorado);
+        conta.Nome.ShouldBe("Acme");
+        conta.SincronizadoEm.ShouldBe(Agora);
+    }
+
+    [Fact]
+    public void DeveMarcarExcluida_QuandoCrmInformarExclusao()
+    {
+        var conta = Conta.Criar(Dados(nome: "Acme", modificadoEm: ModificadaAs10), Agora);
+
+        var resultado = conta.AplicarDoCrm(
+            Dados(nome: "Acme", modificadoEm: ModificadaAs10.AddHours(1), excluido: true), regravarIguais: false, Agora);
+
+        resultado.ShouldBe(ResultadoRegistroSincronizado.Excluido);
+        conta.ExcluidoNoCrm.ShouldBeTrue();
+    }
+
+    private static DadosConta Dados(string nome, DateTimeOffset modificadoEm, bool excluido = false) =>
+        new("001Xx000003DGb2AAG", nome, null, null, null, null, null, null, null, null, modificadoEm, excluido);
+}
+```
+
+## 4. Aplicação
+
+**Handlers:** são classes com construtor. O teste cria o handler com fakes e chama `Handle`.
+
+**Envios para fila e chamadas ao mediator:** são verificados no fake do `IMessageBus`.
+
+| Handler | Casos |
+|---|---|
+| `GravarContasSincronizadasHandler` | Insere a nova; ignora a excluída nunca vista; atualiza a existente; regrava a igual só na completa; soma os totais na execução |
+| `SincronizarContasHandler` | Ignora execução que não está em andamento; aplica a margem na marca d'água; lê sem filtro na completa e com a cópia vazia; continua do último `(SystemModstamp, Id)`; para na página incompleta; chama a conclusão no fim |
+| `ConcluirSincronizacaoDeContasHandler` | Na completa, marca os não sincronizados como excluídos e soma no total; na incremental, não marca nada |
+| `IniciarSincronizacaoHandler` | Cria e envia o comando; 409 com execução progredindo; encerra a execução sem progresso e cria outra; repassa `completa` |
+| `IniciarSincronizacoesAgendadasHandler` | Cria uma por objeto, sempre incremental; pula o objeto com execução progredindo |
+| `AtualizarContaHandler` e `CamposContaValidator` | 204 quando atualizado; 404 quando não encontrado; `RejeitadoPeloCrmException` com a mensagem; recusa corpo sem campo, texto vazio e `#N/A` |
+| `Atualizar<Objetos>EmLoteHandler` e validator | Cria o lote com a via recebida e o conteúdo gerado para ela, e envia o comando; recusa lote vazio, acima do limite da via (2.000 no Collections, 10.000 no Bulk) e com `idCrm` repetido |
+| `EnviarAtualizacaoEmLoteHandler` | Envia só lote `Recebida`; Collections finaliza com as falhas; Bulk grava o job antes de enviar o CSV; com job já fechado só registra o envio; com job aberto aborta e cria outro; rejeição na criação finaliza como `Falhou` |
+| `AcompanharAtualizacoesEmLoteHandler` | Não grava nada enquanto o job processa; baixa falhas só quando há falhas; em `Failed`/`Aborted` baixa também os não processados; resolve lote `Recebida` com job antigo |
+| `ExpirarAtualizacoesNaoEnviadasHandler` | Marca `Falhou` só os lotes sem job e depois do tempo máximo |
+| `GerarExportacaoHandler` e `FinalizarExportacaoHandler` | Gera só exportação `Solicitada`; usa os filtros gravados; acima do máximo de linhas finaliza como `Falhou` |
+| `BaixarArquivoExportacaoHandler` | 404 para outro usuário, para exportação não concluída e para expirada |
+| Consultas na hora | Monta `pular`/`quantidade` com o registro a mais; 404 quando o port devolve `null` |
+
+```csharp
+public sealed class GravarContasSincronizadasHandlerTests
+{
+    private readonly IContaRepository _contas = A.Fake<IContaRepository>();
+    private readonly IExecucaoSincronizacaoRepository _execucoes = A.Fake<IExecucaoSincronizacaoRepository>();
+    private readonly FakeTimeProvider _relogio = new(new DateTimeOffset(2026, 12, 3, 13, 0, 0, TimeSpan.Zero));
+
+    [Fact]
+    public async Task DeveIgnorar_QuandoRegistroNuncaVistoJaVierExcluido()
+    {
+        var execucao = ExecucaoSincronizacao.Iniciar(ObjetoCrm.Conta, GatilhoSincronizacao.Agendado, completa: false, _relogio.GetUtcNow());
+        A.CallTo(() => _execucoes.ObterPorIdAsync(execucao.Id, A<CancellationToken>._)).Returns(execucao);
+        A.CallTo(() => _contas.ObterPorIdsCrmAsync(A<IReadOnlyCollection<string>>._, A<CancellationToken>._))
+            .Returns(new Dictionary<string, Conta>());
+        var excluida = new DadosConta(
+            "001Xx000003DGb2AAG", "Acme", null, null, null, null, null, null, null, null, _relogio.GetUtcNow(), ExcluidoNoCrm: true);
+        var handler = new GravarContasSincronizadasHandler(_contas, _execucoes, _relogio);
+
+        await handler.Handle(new GravarContasSincronizadasRequest(execucao.Id, [excluida]), CancellationToken.None);
+
+        A.CallTo(() => _contas.Adicionar(A<Conta>._)).MustNotHaveHappened();
+        execucao.Ignorados.ShouldBe(1);
+    }
+}
+```
+
+**Jobs:** as classes de job só chamam o mediator, então o teste fica nos handlers que elas chamam.
+
+## 5. Conector
+
+Cada teste sobe um `WireMockServer` e aponta o `SalesforceClient` para ele.
+
+| Tema | Casos |
+|---|---|
+| Token | Três chamadas seguidas pedem **um** token; dez chamadas simultâneas com cache vazio pedem **um** token; 401 → descarta, pede outro e repete uma vez; dois 401 seguidos → exceção |
+| SOQL | Valores com `'`, `\`, `%`, `_` e quebra de linha saem escapados; o filtro de alteração tem as três formas (sem marca, primeira página, página seguinte) |
+| Leitura incremental | `queryAll` chamado (não `query`); `IsDeleted` e `SystemModstamp` convertidos; resposta em partes (`done: false`) seguida até o fim |
+| Atualização imediata | JSON só com os campos preenchidos (nunca `null`); 204, 404, `ENTITY_IS_DELETED` e 400 convertidos no resultado certo |
+| sObject Collections | Grupos de 200; `allOrNone: false`; falha sem `id` associada ao registro da mesma posição; campos `null` fora do JSON |
+| Bulk API | Ordem das chamadas (criar, enviar CSV, fechar); abortar job aberto; 400 na criação → rejeição; CSV com `LF`, aspas, vírgula, quebra de linha e campo vazio; `failedResults` convertido só em `IdCrm` e `Erro`; `unprocessedrecords` convertido em falhas |
+| Uso da API | O header `Sforce-Limit-Info` atualiza as métricas |
+| Resiliência | 503 e timeout no `GET` repetem; `POST` e `PUT` não repetem |
+
+## 6. Integração
+
+- **Fixture:**
+  - sobe PostgreSQL e RabbitMQ com Testcontainers e aplica as migrations no container (a aplicação nunca migra sozinha);
+  - sobe o WireMock com as respostas do Salesforce;
+  - inicia a Api e o Jobs com **Alba**.
+- **Sessões rastreadas do Wolverine (`TrackActivity()`):** esperam todos os comandos enviados e processados antes de
+  verificar o resultado.
+- **Jobs do Hangfire:** o teste chama o handler do job pelo mediator, sem esperar o agendamento.
+- **Cenários mínimos:**
+  - `POST /contas/sincronizacoes` → 202 → contas gravadas a partir de duas páginas do WireMock → execução `Concluida`
+    com os totais;
+  - segunda sincronização com um registro alterado e um excluído → `Atualizado` e `Excluido`; os demais `Ignorado`;
+  - dois `POST` seguidos do mesmo objeto → o segundo recebe 409;
+  - `GET /contas` não traz excluídos, a não ser com `incluirExcluidos=true`;
+  - sincronização completa com um registro a menos no Salesforce → esse registro marcado como excluído;
+  - `PATCH /contatos/{idCrm}` → 204; registro inexistente → 404; validation rule no WireMock → 422;
+  - `POST /contatos/atualizacoes-em-lote` com 3 registros → Collections no WireMock → lote `ConcluidaComFalhas` e
+    `GET .../falhas` com o registro recusado;
+  - `POST /contatos/atualizacoes-em-lote` com 2.001 registros → 400;
+  - `POST /contatos/atualizacoes-em-massa` com 3 registros → job do Bulk criado no WireMock com o CSV esperado →
+    acompanhamento → lote finalizado;
+  - `POST /contatos/atualizacoes-em-massa` com 10.001 registros → 400;
+  - `POST /contas/exportacoes` → arquivo gerado → download pelo mesmo usuário (200, `text/csv`) e por outro (404);
+  - leads: 200, 404, página além do limite → 400, Salesforce fora → 503;
+  - `/hangfire` sem credencial → 401.
+
+## 7. Testes de arquitetura
+
+| Regra |
+|---|
+| `Domain` não depende de nenhum pacote nem de outro projeto |
+| `Application` não depende de `Persistence`, `Infrastructure`, conector, EF Core nem ASP.NET Core |
+| O conector depende só de `Application` e não acessa o banco |
+| `Api` e `Jobs` não se referenciam |
+| Tipos em `ExternalModels` só são usados dentro do conector |
+| Tipos terminados em `Command` têm rota para uma fila do RabbitMQ |
+| Tipos terminados em `Request` não têm rota para fila |
+| Handlers são classes `sealed` com um método `Handle` |
+| Handlers que recebem um `I*Port` (ou o `IGeradorCsv`) têm `[NonTransactional]` |
+| Handlers com `[NonTransactional]` não chamam `IMessageBus.SendAsync` |
+| Handlers sem `[NonTransactional]` não chamam `IMessageBus.InvokeAsync` |
+| Validators de lote e de atualização imediata usam o mesmo `Campos<Objeto>Validator` |
+| Nenhuma interface tem mais de uma classe marcada com `IInject*` |
+| Repositórios, queries e adapters são marcados com `IInjectScoped` |
+| Tipos em `TransferObjects` terminam em `Dto` e são `record` |
+| Controllers em `Controllers.v<n>` herdam `ApiControllerBase` e têm `[ApiVersion]` |
+| Não existe repositório genérico |
+
+**Um tipo por arquivo:** verificado por um teste que compara o nome de cada tipo público com o nome do arquivo.
+
+`DateTime.Now`, `DateTime.UtcNow` e `Guid.NewGuid` não precisam de teste: o `BannedSymbols.txt` já faz a compilação falhar.
+
+## 8. Rodar
+
+```powershell
+dotnet test
+dotnet test --filter "FullyQualifiedName~Sincroniza"
+```
+
+Os testes de integração precisam do Docker em execução.
+
+- **xUnit v3:** os projetos de teste são executáveis (`OutputType Exe`), como pede o xUnit v3.
+- **Testcontainers:** fixe a tag da imagem no builder (por exemplo `new PostgreSqlBuilder("postgres:17")`), igual à
+  usada no AppHost.
+
+## 9. Referências
+
+| Tema | Link oficial |
+|---|---|
+| xUnit v3 | [Getting started with xUnit.net v3](https://xunit.net/docs/getting-started/v3/getting-started) |
+| FakeItEasy | [Documentação](https://fakeiteasy.github.io/docs/stable/) |
+| Shouldly | [ShouldBe](https://docs.shouldly.org/documentation/equality/shouldbe) |
+| `FakeTimeProvider` | [Testing with FakeTimeProvider](https://learn.microsoft.com/dotnet/core/extensions/timeprovider-testing) |
+| Testes de integração | [Integration tests in ASP.NET Core](https://learn.microsoft.com/aspnet/core/test/integration-tests?view=aspnetcore-10.0), [Alba](https://jasperfx.github.io/alba/guide/gettingstarted.html) |
+| Wolverine nos testes | [Testing (tracked sessions)](https://wolverinefx.net/guide/testing.html) |
+| Testcontainers | [PostgreSQL](https://dotnet.testcontainers.org/modules/postgres/), [RabbitMQ](https://dotnet.testcontainers.org/modules/rabbitmq/) |
+| WireMock.Net | [WireMock.Net](https://wiremock.org/dotnet/) |
+| ArchUnitNET | [ArchUnitNET](https://archunitnet.readthedocs.io/en/latest/) |
