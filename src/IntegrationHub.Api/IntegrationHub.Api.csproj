@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\IntegrationHub.Application\IntegrationHub.Application.csproj" />
+    <ProjectReference Include="..\IntegrationHub.Persistence\IntegrationHub.Persistence.csproj" />
+    <ProjectReference Include="..\IntegrationHub.Infrastructure\IntegrationHub.Infrastructure.csproj" />
+    <ProjectReference Include="..\Connectors\IntegrationHub.Connectors.Salesforce\IntegrationHub.Connectors.Salesforce.csproj" />
+  </ItemGroup>
+
+</Project>
