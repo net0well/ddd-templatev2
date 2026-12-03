@@ -1,5 +1,14 @@
 <Solution>
-  <Folder Name="/src/" />
-  <Folder Name="/src/Connectors/" />
+  <Folder Name="/src/">
+    <Project Path="src/IntegrationHub.Api/IntegrationHub.Api.csproj" />
+    <Project Path="src/IntegrationHub.Application/IntegrationHub.Application.csproj" />
+    <Project Path="src/IntegrationHub.Domain/IntegrationHub.Domain.csproj" />
+    <Project Path="src/IntegrationHub.Infrastructure/IntegrationHub.Infrastructure.csproj" />
+    <Project Path="src/IntegrationHub.Jobs/IntegrationHub.Jobs.csproj" />
+    <Project Path="src/IntegrationHub.Persistence/IntegrationHub.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/src/Connectors/">
+    <Project Path="src/Connectors/IntegrationHub.Connectors.Salesforce/IntegrationHub.Connectors.Salesforce.csproj" />
+  </Folder>
   <Folder Name="/tests/" />
 </Solution>
