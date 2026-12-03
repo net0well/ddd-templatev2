@@ -118,8 +118,9 @@ public static class ServicosMarcadosExtensions
   teste de arquitetura barra isso.
 - **Uma varredura por assembly.** O Scrutor acrescenta registros (não substitui), então `AddServicosMarcados` é chamado
   uma única vez por assembly.
-- **Registro pelo tipo, nunca por lambda:** o Wolverine descobre que um handler usa banco olhando as dependências de cada
-  serviço. Um repositório registrado com `AddScoped(sp => ...)` esconde o `DbContext`, e o handler ficaria sem transação.
+- **Registro pelo tipo, nunca por lambda:** o Wolverine gera o código de cada handler olhando as dependências registradas,
+  e é assim que descobre que ele usa banco. Um repositório registrado com `AddScoped(sp => ...)` é "opaco" para ele: o
+  Wolverine recusa gerar o handler (`InvalidServiceLocationException`), como o spike da Fase 0 confirmou.
 - **Não marcar:**
   - `DbContext`, `HttpClient` tipados, `DelegatingHandler` e options, que têm registro próprio;
   - handlers e jobs, que o Wolverine e o Hangfire criam sozinhos.

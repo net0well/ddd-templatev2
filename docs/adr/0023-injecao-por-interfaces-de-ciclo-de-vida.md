@@ -16,7 +16,7 @@ Registrar cada repositório, query service e adapter à mão no `DependencyInjec
   implementadas. Cada `DependencyInjection.cs` chama a extensão para o próprio assembly.
 - **Não são marcados:** `DbContext`, `HttpClient` tipado, `DelegatingHandler`, options, handlers e jobs.
 - **Registro pelo tipo, nunca por lambda:** o Wolverine descobre que um handler usa o banco pelas dependências
-  registradas; um repositório registrado por lambda esconde o `DbContext` e deixa o handler sem transação.
+  registradas; um repositório registrado por lambda é opaco para ele, que recusa gerar o handler.
 - **Uma implementação por interface,** garantida por teste de arquitetura.
 
 ## Consequências
