@@ -1,0 +1,109 @@
+# Roadmap
+
+Cada fase termina com tudo compilando, testes verdes e a documentação atualizada. Cada item com mais de um arquivo
+passa pelo fluxo de [SDD.md](SDD.md) (spec → plano → tarefas).
+
+## Fase 0: Fundação e spikes
+
+- [ ] Repositório: `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `BannedSymbols.txt`, `.editorconfig`
+      e `IntegrationHub.slnx`.
+- [x] Escolher a ferramenta de SDD: GitHub Spec Kit ([SDD.md](SDD.md#1-ferramenta)).
+- [ ] Projetos com as referências permitidas e `IntegrationHub.ArchitectureTests`.
+- [ ] Interfaces de ciclo de vida + `AddServicosMarcados` (Scrutor).
+- [ ] AppHost: PostgreSQL, RabbitMQ, Keycloak (realm `integrationhub`) e WireMock, com tags de imagem fixas.
+- [ ] **Org Salesforce Developer Edition** com usuário de integração e External Client App (client credentials); gravar
+      as primeiras respostas reais como mapeamentos do WireMock.
+- [ ] **Spike do Wolverine** ([FILAS.md](FILAS.md#9-pontos-a-validar-na-fase-0-spike)), comparando a 6.67.0 e a 7.0, e
+      **ADR com a versão escolhida**. Ponto principal: Api e Jobs no mesmo armazenamento, em `Balanced`.
+- [ ] **Spike do Salesforce** (na org de desenvolvimento):
+  - resposta do token (sem `expires_in`) e tempo de sessão efetivo;
+  - `queryAll` com o filtro `SystemModstamp >= x AND (SystemModstamp > x OR Id > y)` e `ORDER BY SystemModstamp, Id`;
+  - precisão do `SystemModstamp` devolvido;
+  - `PATCH` com `null` num campo (limpa o campo?) e `PATCH` em registro na lixeira (status HTTP e código
+    `ENTITY_IS_DELETED`), que o guia da REST não descreve;
+  - sObject Collections: ordem dos resultados e falha sem `id`;
+  - Bulk API 2.0: ciclo com `update`, `failedResults`, `unprocessedrecords` e abortar um job `Open`.
+- [ ] Confirmar que o Swashbuckle 11 lê o `[EndpointSummary]` e os documentos por versão.
+
+## Fase 1: Núcleo, persistência e API base
+
+- [ ] `Domain`: `Entity`, regras, `ObjetoCrm`.
+- [ ] `Persistence`: `IntegrationHubDbContext`, `SchemaHelper`, `Like`, factory (com as mesmas opções do runtime).
+- [ ] `Api`:
+  - autenticação Keycloak, policies (`crm.leitura`, `crm.atualizacao`, `crm.sincronizacao`, `crm.exportacao`), rate
+    limit (429), CORS, forwarded headers e ProblemDetails;
+  - versionamento e Swagger;
+  - telemetria e health checks anônimos.
+- [ ] `Application/Common`: exceções, `PagedResponse`, `Validacoes`, options, FluentValidation em pt-BR.
+
+## Fase 2: Conector Salesforce, consultas na hora e atualização imediata
+
+- [ ] `Connectors.Salesforce`: options, `SalesforceTokenProvider` com HybridCache (`DisableDistributedCache`),
+      `SalesforceAutenticacaoHandler` (renova no 401), `SalesforceUsoDaApiHandler`, `SalesforceClient`, `SoqlHelper` e
+      resiliência.
+- [ ] Ports, adapters e endpoints de leads, casos e produtos/preços (200, 404, 400 de página, 503).
+- [ ] Atualização imediata (`PATCH`) de contas, contatos e oportunidades (204, 404, 422, 503).
+- [ ] Testes de conector com WireMock (token, SOQL, escape, `PATCH`, resiliência).
+
+## Fase 3: Filas e sincronismo
+
+- [ ] `Infrastructure`: Wolverine com RabbitMQ, filas quorum, DLQ, políticas de erro, circuit breaker e consumidor único
+      nas filas de sincronismo.
+- [ ] Executável `Jobs` consumindo as filas.
+- [ ] Entidades `Conta`, `Contato`, `Oportunidade` e `ExecucaoSincronizacao`, com configurações, repositórios, queries e
+      a migration.
+- [ ] Leitura incremental nos adapters; `Sincronizar<Objetos>`, `Gravar<Objetos>Sincronizadas` e
+      `ConcluirSincronizacaoDe<Objetos>`; sincronização completa.
+- [ ] Endpoints: `POST /<objeto>/sincronizacoes`, `GET /sincronizacoes`, consultas da cópia local.
+- [ ] Testes: carga inicial em páginas, alteração, exclusão, volta da lixeira, completa com registro sumido, 409,
+      execução sem progresso.
+
+## Fase 4: Lotes, exportações e jobs do Hangfire
+
+- [ ] Armazenamento do Hangfire no PostgreSQL; servidor no `Jobs`; painel na Api com autenticação Basic.
+- [ ] `SincronizarCrmJob` (a cada 15 min) e `IniciarSincronizacoesAgendadas`.
+- [ ] `AtualizacaoEmLote` com a migration; formatador (JSON e CSV); adapter de sObject Collections e do Bulk API 2.0.
+- [ ] Endpoints `POST /<objeto>/atualizacoes-em-lote` (Collections), `POST /<objeto>/atualizacoes-em-massa` (Bulk) e
+      `GET /atualizacoes-em-lote` (com falhas).
+- [ ] Fila `enviar-atualizacao-em-lote`, `AcompanharAtualizacoesEmLoteJob`, envio interrompido e expiração.
+- [ ] `Exportacao` com a migration, `IGeradorCsv`, fila `gerar-exportacao`, endpoints e `ExpirarExportacoesJob`.
+- [ ] Testes: lote por Collections e por Bulk (concluído, com falhas, rejeitado, interrompido, expirado); exportação
+      (filtro, limite, download por outro usuário); painel sem credencial.
+
+## Fase 5: Endurecimento
+
+- [ ] Observabilidade: métricas próprias (incluindo uso da API do Salesforce), painéis e alertas no Grafana, e amostragem
+      no Collector.
+- [ ] Imagens de container da Api e do Jobs (com ICU, para os fusos horários).
+- [ ] CI: build, testes, testes de arquitetura, script idempotente de migrations e pacotes vulneráveis.
+- [ ] Produção: HTTPS, restrição de rede do `/hangfire`, org e usuário de integração de produção, retenção (logs, DLQ,
+      histórico do Hangfire, execuções, lotes e exportações).
+- [ ] Revisão de segurança e de dados pessoais.
+
+## Definição de pronto (qualquer tarefa)
+
+- Compila sem warnings e sem símbolos proibidos.
+- Testes de unidade das regras, handlers e adapters novos; integração quando muda endpoint, banco, fila ou job.
+- `IntegrationHub.ArchitectureTests` verde.
+- Código simples, nomes no padrão (`Command` ou `Request`) e um tipo por arquivo.
+- Tabela nova declarada no `SchemaHelper`, com mapeamento em `Configurations/`.
+- Migration gerada quando muda o banco, e nunca aplicada fora do ambiente local.
+- Nenhuma chamada nova ao Salesforce sem pensar no custo de cota.
+- [Checklist de revisão](GUIA-DE-IMPLEMENTACAO.md#12-checklist-de-revisão) cumprido.
+- Documentação e ADR atualizados quando a decisão muda.
+
+## Decisões em aberto
+
+| Tema | Quando decidir |
+|---|---|
+| Versão do WolverineFx (6.67.0 estável ou 7.0, hoje em RC, com *node roles*) | Spike da Fase 0, com ADR |
+| Campos de cada objeto (cópias locais, consultas na hora e campos atualizáveis) | Antes da Fase 2, com o negócio |
+| Intervalo do sincronismo agendado (proposta: 15 min) e limite de registros por endpoint de lote (propostas: 2 mil em `atualizacoes-em-lote` e 10 mil em `atualizacoes-em-massa`) | Antes da Fase 3 |
+| Contato excluído no Salesforce: apagar os dados pessoais ao marcar, ou remover a linha depois de um prazo (LGPD) | Antes da Fase 3 |
+| Sincronização completa também agendada (por exemplo, semanal) ou só manual | Depois da Fase 3, olhando o custo de API |
+| Tabelas do Wolverine e do Hangfire em produção: criadas na subida (exige permissão de DDL) ou por script aplicado pelo pipeline | Fase 5 |
+| Org Salesforce de homologação e de produção, e quem administra o usuário de integração | Antes da Fase 5 |
+| Plataforma de deploy (containers, Kubernetes, nuvem) | Fase 5 |
+| RabbitMQ em produção: gerenciado (CloudAMQP, Amazon MQ), Kubernetes (Cluster Operator) ou VMs; cluster de 3 nós ou nó único | Fase 5, junto com o deploy |
+| Grafana auto-hospedado ou Grafana Cloud | Fase 5 |
+| Prazos de retenção | Fase 5 |
