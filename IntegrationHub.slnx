@@ -10,5 +10,7 @@
   <Folder Name="/src/Connectors/">
     <Project Path="src/Connectors/IntegrationHub.Connectors.Salesforce/IntegrationHub.Connectors.Salesforce.csproj" />
   </Folder>
-  <Folder Name="/tests/" />
+  <Folder Name="/tests/">
+    <Project Path="tests/IntegrationHub.ArchitectureTests/IntegrationHub.ArchitectureTests.csproj" />
+  </Folder>
 </Solution>
