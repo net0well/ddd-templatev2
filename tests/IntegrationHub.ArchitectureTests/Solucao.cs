@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace IntegrationHub.ArchitectureTests;
 
 public static class Solucao
@@ -10,6 +12,13 @@ public static class Solucao
         PastaSrc.GetFiles("*.csproj", SearchOption.AllDirectories)
             .Where(arquivo => !EstaEmPastaDeBuild(arquivo))
             .Select(ProjetoCsproj.Ler)
+            .ToList();
+
+    // O AppHost fica de fora: ele não tem código da aplicação e o projeto de testes não o referencia.
+    public static IReadOnlyList<Assembly> AssembliesDeSrc() =>
+        ProjetosDeSrc()
+            .Where(projeto => projeto.Nome != "IntegrationHub.AppHost")
+            .Select(projeto => Assembly.Load(projeto.Nome))
             .ToList();
 
     public static IReadOnlyList<FileInfo> ArquivosCsDeSrc() =>
