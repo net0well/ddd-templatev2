@@ -1,0 +1,55 @@
+# Architecture Decision Records
+
+Cada decisão relevante tem um ADR curto: contexto, decisão, consequências e alternativas. Um ADR aceito não é editado
+para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o status "Substituída por ADR-XXXX".
+
+> Os ADRs foram revisados em 03/12/2026 contra a documentação oficial, antes de existir código. A partir da Fase 0, vale
+> a regra acima.
+
+| # | Decisão | Status |
+|---|---|---|
+| [0001](0001-registrar-decisoes-com-adr.md) | Registrar decisões com ADR | Aceita |
+| [0002](0002-dotnet-10-lts.md) | .NET 10 (LTS) | Aceita |
+| [0003](0003-ddd-hexagonal-dois-processos.md) | DDD + hexagonal, com dois processos (Api e Jobs) | Aceita |
+| [0004](0004-wolverinefx-mediator-e-filas.md) | WolverineFx como mediator e para as filas | Aceita |
+| [0005](0005-sem-eventos-somente-comandos.md) | Sem eventos: somente comandos | Aceita |
+| [0006](0006-rabbitmq-filas-de-comando.md) | RabbitMQ com uma fila por comando | Aceita |
+| [0007](0007-transacao-e-outbox-do-wolverine.md) | Transação e outbox automáticos do Wolverine, sem `IUnitOfWork` | Aceita |
+| [0008](0008-hangfire-para-trabalho-por-horario.md) | Hangfire só para trabalho por horário | Aceita |
+| [0009](0009-postgresql-ef-core-projeto-persistence.md) | PostgreSQL + EF Core, `DbContext` único no projeto Persistence | Aceita |
+| [0010](0010-repository-por-entidade.md) | Repositório por entidade, sem repositório genérico | Aceita |
+| [0011](0011-leitura-com-query-services.md) | Leitura com query services | Aceita |
+| [0012](0012-controllers-e-mediator.md) | Controllers + mediator | Aceita |
+| [0013](0013-swagger-e-versionamento.md) | Swagger e versionamento de API | Aceita |
+| [0014](0014-problemdetails-excecoes-tipadas.md) | ProblemDetails e exceções tipadas | Aceita |
+| [0015](0015-keycloak-oidc.md) | Keycloak como provedor de identidade | Aceita |
+| [0016](0016-sem-gateway.md) | Sem gateway | Aceita |
+| [0017](0017-aspire-ambiente-local.md) | Aspire para o ambiente local | Aceita |
+| [0018](0018-conectores-um-projeto-por-sistema.md) | Um projeto de conector por sistema externo; na v1, só o Salesforce | Aceita |
+| [0019](0019-consultas-copia-local-ou-na-hora.md) | Consultas na cópia local para objetos sincronizados e na hora para os demais | Aceita |
+| [0020](0020-sincronismo-incremental-por-systemmodstamp.md) | Sincronismo incremental por `SystemModstamp` | Aceita |
+| [0021](0021-atualizacoes-rest-e-bulk.md) | Atualização imediata pela REST e lotes em endpoints separados (sObject Collections e Bulk API 2.0) | Aceita |
+| [0022](0022-organizacao-do-codigo.md) | Organização do código e nomes Command e Request | Aceita |
+| [0023](0023-injecao-por-interfaces-de-ciclo-de-vida.md) | Injeção por interfaces de ciclo de vida (Scrutor) | Aceita |
+| [0024](0024-nomes-em-portugues.md) | Ação em português, termo técnico em inglês | Aceita |
+| [0025](0025-timeprovider-e-guid-v7.md) | `TimeProvider` como relógio único e IDs Guid v7 | Aceita |
+| [0026](0026-bibliotecas-de-teste.md) | xUnit v3, FakeItEasy e Shouldly | Aceita |
+| [0027](0027-migrations-por-comando.md) | Migrations só por comando | Aceita |
+| [0028](0028-observabilidade-opentelemetry-grafana.md) | OpenTelemetry com Grafana, Loki, Tempo e Prometheus | Aceita |
+| [0029](0029-cache-do-token-do-salesforce.md) | Cache do token do Salesforce com HybridCache | Aceita |
+| [0030](0030-salesforce-fora-da-transacao.md) | Salesforce fora da transação: handler `[NonTransactional]` e gravação por `Request` | Aceita |
+| [0031](0031-exportacao-assincrona-com-arquivo-no-postgresql.md) | Exportação assíncrona pela fila, com o arquivo no PostgreSQL | Aceita |
+
+## Modelo
+
+```markdown
+# ADR-XXXX: Título curto da decisão
+
+- **Status:** Proposta | Aceita | Substituída por ADR-YYYY
+- **Data:** AAAA-MM-DD
+
+## Contexto
+## Decisão
+## Consequências
+## Alternativas consideradas
+```
