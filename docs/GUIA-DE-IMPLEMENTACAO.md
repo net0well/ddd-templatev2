@@ -1,0 +1,240 @@
+# Guia de implementação
+
+Receitas passo a passo para cada tipo de mudança, com a ordem dos arquivos, os testes e o que conferir. É a base do
+**plano** e das **tarefas** no fluxo de [SDD.md](SDD.md): um plano para este projeto deve seguir a receita do tipo de
+mudança, sem pular passos.
+
+**Exemplo de referência:** o objeto **Conta** tem todos os padrões (cópia local, sincronismo, consulta, atualização
+imediata, lote e exportação). Na dúvida, abra o arquivo equivalente de Conta e copie a estrutura.
+
+## 0. Antes de começar
+
+1. Leia os [princípios do README](../README.md#princípios-inegociáveis), as [convenções](CONVENCOES-CODIGO.md) e a seção do [domínio](DOMINIO.md) que a
+   mudança toca. Use os termos do [glossário](GLOSSARIO.md).
+2. Encontre a receita abaixo e o arquivo equivalente de Conta.
+3. Confira as [decisões em aberto](ROADMAP.md#decisões-em-aberto): se a mudança depende de uma, ela precisa ser
+   decidida antes.
+4. Confira as [armadilhas](#11-armadilhas-conhecidas) do tema.
+5. Se a mudança contraria um ADR, escreva um ADR novo antes do código.
+
+## 1. Mapa: que receita usar
+
+| Pedido | Receita |
+|---|---|
+| "Quero ter uma cópia local de outro objeto do Salesforce" | [2. Novo objeto sincronizado](#2-novo-objeto-sincronizado) |
+| "Quero consultar outro objeto do Salesforce" (sem cópia) | [3. Novo objeto consultado na hora](#3-novo-objeto-consultado-na-hora) |
+| "Quero filtrar a listagem por outro campo" | [4. Novo filtro numa cópia local](#4-novo-filtro-numa-cópia-local) |
+| "Quero mais um campo de um objeto sincronizado" | [5. Novo campo num objeto sincronizado](#5-novo-campo-num-objeto-sincronizado) |
+| "Quero alterar outro objeto (ou outro campo) no Salesforce" | [6. Novo objeto ou campo atualizável](#6-novo-objeto-ou-campo-atualizável) |
+| "Quero processar algo em segundo plano" | [7. Nova fila](#7-nova-fila) |
+| "Quero rodar algo todo dia às X" | [8. Novo job do Hangfire](#8-novo-job-do-hangfire) |
+| "Isso não pode acontecer se..." | [9. Nova regra de negócio](#9-nova-regra-de-negócio) |
+| "Quero exportar outro objeto" | [10. Exportação de outro objeto](#10-exportação-de-outro-objeto) |
+
+## 2. Novo objeto sincronizado
+
+Exemplo: passar **Leads** para cópia local (hoje são consultados na hora). Siga a ordem: cada passo compila sobre o
+anterior.
+
+| # | Camada | Arquivo | O que fazer |
+|---|---|---|---|
+| 1 | Domain | `Common/ObjetoCrm.cs` | Novo valor `Lead` |
+| 2 | Domain | `Leads/DadosLead.cs` | Record com `IdCrm`, os campos, `ModificadoNoCrmEm` e `ExcluidoNoCrm` |
+| 3 | Domain | `Leads/Lead.cs` | Copiar `Conta`: `Criar`, `AplicarDoCrm(dados, regravarIguais, agora)` e `Copiar` |
+| 4 | Domain | `Leads/ILeadRepository.cs` | `ObterPorIdsCrmAsync`, `MarcarNaoSincronizadosComoExcluidosAsync`, `Adicionar` |
+| 5 | Persistence | `SchemaHelper.cs` | Constante `Leads = "leads"` |
+| 6 | Persistence | `Configurations/LeadConfiguration.cs` | Tamanhos iguais aos do Salesforce; índices em `IdCrm` (único), `ModificadoNoCrmEm`, `SincronizadoEm`; `xmin` |
+| 7 | Persistence | `IntegrationHubDbContext.cs` | `DbSet<Lead> Leads` |
+| 8 | Persistence | `Repositories/LeadRepository.cs`, `Queries/LeadQueries.cs` | Copiar os de Conta |
+| 9 | Persistence | `Migrations/` | `dotnet ef migrations add CriarTabelaLeads ...`; revisar o SQL com `migrations script`; aplicar só no banco local |
+| 10 | Application | `Ports/ICrmLeadPort.cs` | `ListarAlteradasAsync(desde, depoisDoIdCrm, limite)` |
+| 11 | Application | `Abstractions/ILeadQueries.cs`, `TransferObjects/Leads/` | `ListarAsync`, `ObterAsync`, `ObterUltimaModificacaoNoCrmAsync`; `LeadDto`, `FiltroLeadsDto` |
+| 12 | Application | `Commands/Leads/SincronizarLeads/` | Command (só `ExecucaoId`) + handler `[NonTransactional]`, copiado de Conta |
+| 13 | Application | `Commands/Leads/GravarLeadsSincronizados/`, `ConcluirSincronizacaoDeLeads/` | Requests + handlers, copiados de Conta |
+| 14 | Application | `Commands/Sincronizacoes/SincronizacaoCommands.cs` | Novo caso no `switch` |
+| 15 | Application | `Queries/Leads/` | `ListarLeads`, `ObterLead` com validators (agora lendo a cópia local) |
+| 16 | Connector | `ExternalModels/LeadRegistro.cs`, `Mappers/LeadMapper.cs` | JSON do Salesforce (com `SystemModstamp` e `IsDeleted`) e `ParaDados` |
+| 17 | Connector | `Adapters/SalesforceLeadAdapter.cs` | Constante `Campos` e `ListarAlteradasAsync` com `SoqlHelper.FiltroAlteracao` |
+| 18 | Infrastructure | `DependencyInjection.cs` | `PublishMessage<SincronizarLeadsCommand>().ToRabbitQueue("sincronizar-leads")`; no Jobs, `ListenToRabbitQueue` com `ListenWithStrictOrdering` e circuit breaker |
+| 19 | Api | `Controllers/v1/LeadsController.cs` | `GET` (cópia local) e `POST sincronizacoes`, com policies e rate limit |
+| 20 | Salesforce | Permission Set do usuário de integração | Leitura no objeto e nos campos usados |
+| 21 | AppHost | `WireMock/mappings/salesforce-query-lead.json` | Resposta do `queryAll` com `FROM Lead` |
+
+**Testes:** domínio (`AplicarDoCrm` nos 6 casos), handlers de sincronismo, gravação e conclusão, adapter com WireMock,
+integração (sincronismo de ponta a ponta) e teste de arquitetura verde.
+
+**Documentos:** [DOMINIO.md](DOMINIO.md) (campos e endpoints), [PADROES-API.md](PADROES-API.md),
+[FILAS.md](FILAS.md) (tabela de filas), [SEGURANCA.md](SEGURANCA.md) (permissões), [ADR-0019](adr/0019-consultas-copia-local-ou-na-hora.md)
+(o objeto saiu da consulta na hora).
+
+**Na implantação:** aplicar a migration, subir Api e Jobs e rodar a primeira sincronização.
+
+## 3. Novo objeto consultado na hora
+
+Exemplo: consultar **Campanhas** (`Campaign`).
+
+| # | Camada | Arquivo | O que fazer |
+|---|---|---|---|
+| 1 | Application | `Ports/ICrmCampanhaPort.cs` | `ListarAsync(filtros, pular, quantidade)`, `ObterAsync(idCrm)` |
+| 2 | Application | `TransferObjects/Campanhas/CampanhaDto.cs` | Só os campos que a tela precisa |
+| 3 | Application | `Queries/Campanhas/ListarCampanhas/`, `ObterCampanha/` | Handlers `[NonTransactional]`; validators com `PaginaDentroDoLimiteDoCrm` e `IdCrm()` |
+| 4 | Connector | `ExternalModels/`, `Mappers/`, `Adapters/SalesforceCampanhaAdapter.cs` | `Campos` constante; filtros fixos com `SoqlHelper`; `ORDER BY ..., Id`; `LIMIT`/`OFFSET` |
+| 5 | Api | `Controllers/v1/CampanhasController.cs` | `GET` com `crm.leitura` e `[EnableRateLimiting(PoliticasDeLimite.Salesforce)]` |
+| 6 | Salesforce | Permission Set | Leitura no objeto e nos campos |
+| 7 | AppHost | Mapeamento do WireMock | `query` com `FROM Campaign` |
+
+**Testes:** handler (paginação com o registro a mais, 404), adapter (SOQL gerado e escapado), integração (200, 404,
+página além do limite, 503).
+
+## 4. Novo filtro numa cópia local
+
+1. Propriedade no `Listar<Objetos>Request` (e no `Filtro<Objetos>Dto`, se a exportação também filtrar).
+2. Regra no validator (tamanho, formato).
+3. Condição no método `Filtrar` do `<Objeto>Queries`; texto com `Like.ComecaCom`.
+4. Índice no `Configuration` + migration, se o filtro for usado em listagens grandes.
+5. Documentar a query string em [PADROES-API.md](PADROES-API.md).
+6. Teste de integração com o filtro.
+
+## 5. Novo campo num objeto sincronizado
+
+| # | Arquivo | O que fazer |
+|---|---|---|
+| 1 | Salesforce | Dar ao usuário de integração **permissão de leitura no campo** antes de tudo. Sem ela, o SOQL falha com `INVALID_FIELD` e o sincronismo do objeto inteiro para |
+| 2 | `Dados<Objeto>`, entidade (`Copiar` e propriedade) | Campo novo |
+| 3 | `Configuration` + migration | Coluna com o tamanho do Salesforce |
+| 4 | `ExternalModels/<Objeto>Registro`, `Mappers/<Objeto>Mapper.ParaDados` | Campo do JSON |
+| 5 | Adapter | Campo na constante `Campos` |
+| 6 | DTO de consulta e projeção `ParaDto` do `<Objeto>Queries` | Campo novo |
+| 7 | Mapeamento do WireMock e testes | Campo nas respostas e nas verificações |
+| 8 | [DOMINIO.md](DOMINIO.md) | Tabela de campos |
+
+**Na implantação, nesta ordem:**
+1. permissão do campo no Salesforce;
+2. migration;
+3. Api e Jobs;
+4. **sincronização completa** do objeto (`POST /api/v1/<objeto>/sincronizacoes?completa=true`).
+
+Sem o passo 4, só os registros alterados depois da implantação terão o campo preenchido.
+
+**Não sincronize campo de fórmula que depende de outro objeto:** ele muda sem alterar o `SystemModstamp`.
+
+## 6. Novo objeto ou campo atualizável
+
+| # | Camada | Arquivo | O que fazer |
+|---|---|---|---|
+| 1 | Application | `TransferObjects/<Assunto>/Campos<Objeto>Dto.cs`, `Atualizacao<Objeto>Dto.cs` | Só os campos permitidos, todos opcionais |
+| 2 | Application | `Commands/<Assunto>/Atualizar<Objeto>/Campos<Objeto>Validator.cs` | Pelo menos um campo; `TextoAlteravel(tamanho)`; formatos |
+| 3 | Application | `Ports/ICrm<Objeto>Port.cs` | `AtualizarAsync(idCrm, campos)` → `ResultadoAtualizacaoRegistroDto` |
+| 4 | Application | `Atualizar<Objeto>/`, `Atualizar<Objetos>EmLote/` | Requests, handlers e validators copiados de Conta |
+| 5 | Application | `Ports/IFormatadorAtualizacaoEmLote.cs` | Sobrecarga `GerarConteudo(IReadOnlyList<Atualizacao<Objeto>Dto>, via)` |
+| 6 | Connector | `Mappers/<Objeto>Mapper.ParaSalesforce` | Campo do hub → nome da API, **só os preenchidos** |
+| 7 | Connector | Adapter e formatador | `PATCH /sobjects/...`; colunas do CSV e JSON do Collections |
+| 8 | Api | Controller | `PATCH {idCrm}`, `POST atualizacoes-em-lote` (Collections) e `POST atualizacoes-em-massa` (Bulk), com `crm.atualizacao` e rate limit |
+| 9 | Salesforce | Permission Set | **Edição** no objeto e em cada campo |
+| 10 | AppHost | WireMock | `PATCH /sobjects`, `composite/sobjects` e Bulk para o objeto |
+
+**Testes:** validator (vazio, `#N/A`, tamanho), handler imediato (204, 404, 422), formatador (CSV com `LF` e JSON sem
+`null`), envio por Collections e por Bulk, integração.
+
+## 7. Nova fila
+
+1. `Commands/<Assunto>/<Acao>/<Acao>Command.cs`: `sealed record` só com IDs.
+2. `<Acao>Handler`:
+   - chama o Salesforce ou faz trabalho longo? `[NonTransactional]`, grava por `Request` com `InvokeAsync` e **não
+     envia mensagem**;
+   - senão: transação automática; pode enviar mensagens com `SendAsync`.
+3. O handler é **idempotente**: confere o status no banco antes de agir e ignora mensagem repetida ou atrasada.
+4. No `Infrastructure/DependencyInjection.cs`: `PublishMessage<...>().ToRabbitQueue("<acao-em-kebab>")` e, no Jobs,
+   `ListenToRabbitQueue` com paralelismo e circuit breaker (se chamar o Salesforce).
+5. Quem envia é um handler com transação, junto com o dado que dá origem ao trabalho (outbox).
+6. Pense na recuperação: se a mensagem for para a DLQ, o que fica no banco e quem resolve? Documente em
+   [FILAS.md](FILAS.md#7-quem-reprocessa-as-mensagens-com-erro).
+7. Testes: handler (incluindo a repetição) e o teste de arquitetura (todo `Command` tem rota).
+
+## 8. Novo job do Hangfire
+
+1. Precisa mesmo de horário? Se o gatilho é um acontecimento, use uma fila.
+2. `Application`: `<Acao>Request` + handler idempotente, com limite de itens por execução.
+3. `Jobs/RecurringJobs/<Acao>Job.cs`: só chama o mediator; `[DisableConcurrentExecution(timeoutInSeconds)]` com espera
+   **menor** que o intervalo; `[AutomaticRetry(Attempts = 0)]`.
+4. `AgendaDeJobs.Registrar`: `AddOrUpdate` com ID fixo em kebab-case e cron no fuso configurado.
+5. [JOBS.md](JOBS.md): tabela de jobs.
+6. Testes no handler (o job não tem lógica).
+
+## 9. Nova regra de negócio
+
+1. `Domain/<Assunto>/Rules/<Descricao>Rule.cs`: `Code` (`<assunto>.<descricao>`), `Message` em pt-BR e `IsBroken()`.
+2. `CheckRule(new ...Rule(...))` no método da entidade, antes de mudar o estado.
+3. Regra que depende de outra tabela (por exemplo "já existe execução em andamento") fica no handler, com
+   `ConflictException` ou `NotFoundException`.
+4. Testes: a regra válida e a violada (com o `Code`).
+5. [DOMINIO.md](DOMINIO.md): tabela de regras do assunto.
+
+## 10. Exportação de outro objeto
+
+1. `Filtro<Objetos>Dto` e `Exportar<Objetos>Request` + handler + validator (copiar de Conta).
+2. `I<Objeto>Queries.ListarParaExportacaoAsync(filtro)` com `AsAsyncEnumerable`.
+3. Novo caso no `switch` do `GerarExportacaoHandler`.
+4. `POST /api/v1/<objeto>/exportacoes` com `crm.exportacao`.
+5. Testes: geração com filtro, limite de linhas e download por outro usuário (404).
+
+## 11. Armadilhas conhecidas
+
+Cada linha foi conferida na documentação oficial (link na última coluna).
+
+| Armadilha | O que acontece | Como evitar | Fonte |
+|---|---|---|---|
+| `DateTime.Now`, `Guid.NewGuid()` ou `Guid.CreateVersion7()` sem parâmetro | Hora fora do `TimeProvider`; teste impossível | O build falha (`BannedSymbols.txt`) | [TimeProvider](https://learn.microsoft.com/dotnet/standard/datetime/timeprovider-overview), [CreateVersion7](https://learn.microsoft.com/dotnet/api/system.guid.createversion7?view=net-10.0) |
+| `DateTimeOffset` com offset diferente de zero no Npgsql | Exceção ao gravar em `timestamptz` | Sempre `relogio.GetUtcNow()` | [Npgsql date/time](https://www.npgsql.org/doc/types/datetime.html) |
+| `SendAsync` dentro de handler `[NonTransactional]` | No Wolverine 6, a mensagem pode ser descartada se a gravação no outbox falhar | Enviar só em handler com transação | [Durable messaging](https://wolverinefx.net/guide/durability/) |
+| `InvokeAsync` dentro de handler com transação | Segunda transação escondida | Só dentro de `[NonTransactional]` ([ADR-0030](adr/0030-salesforce-fora-da-transacao.md)) | [Best practices](https://wolverinefx.net/introduction/best-practices.html) |
+| Handler que devolve valor chamado com `InvokeAsync` sem `<T>` | O valor vira mensagem em cascata | `InvokeAsync<T>` | [Message Bus](https://wolverinefx.net/guide/messaging/message-bus.html) |
+| Repositório registrado por lambda ou não público | O Wolverine não vê o `DbContext`; handler fica sem transação | `public sealed` + marca `IInject*` | [Transactional middleware](https://wolverinefx.net/guide/durability/efcore/transactional-middleware.html) |
+| `MaximumParallelMessages` em consumidor `Inline` | Paralelismo ignorado | Consumidores duráveis (`UseDurableInboxOnAllListeners`) | [RabbitMQ listening](https://wolverinefx.net/guide/messaging/transports/rabbitmq/listening.html) |
+| `ListenWithStrictOrdering` em modo `Solo` | Cada processo consome a fila | `Balanced` fora do dev | [Exclusive node processing](https://wolverinefx.net/guide/messaging/exclusive-node-processing.html) |
+| Fila quorum sem DLQ | Mensagem descartada após 20 reentregas | DLQ por fila (`<fila>-erros`) | [Quorum Queues](https://www.rabbitmq.com/docs/quorum-queues) |
+| Chamada ao Salesforce dentro de transação | Conexão presa; progresso perdido | `[NonTransactional]` | [ADR-0030](adr/0030-salesforce-fora-da-transacao.md) |
+| `AddStandardResilienceHandler` sem `DisableForUnsafeHttpMethods` | Repete `POST`/`PATCH`; alteração duplicada | Sempre desligar para métodos não seguros | [HTTP resilience](https://learn.microsoft.com/dotnet/core/resilience/http-resilience) |
+| `HttpClient` tipado guardado num singleton | Conexões e DNS desatualizados | `IHttpClientFactory.CreateClient` dentro do singleton | [IHttpClientFactory](https://learn.microsoft.com/dotnet/core/extensions/httpclient-factory) |
+| Token num `IDistributedCache` | Token sai da memória do processo | `HybridCacheEntryFlags.DisableDistributedCache` | [HybridCache](https://learn.microsoft.com/aspnet/core/performance/caching/hybrid?view=aspnetcore-10.0) |
+| Valor do usuário concatenado no SOQL | Injeção de SOQL | `SoqlHelper.Texto`/`ComecaCom`; campos fixos | [Escape no SOQL](https://developer.salesforce.com/docs/atlas.en-us.soql_sosl.meta/soql_sosl/sforce_api_calls_soql_select_quotedstringescapes.htm) |
+| Achar que `LIMIT 2000` vem numa resposta só | Página incompleta | Seguir `nextRecordsUrl` até `done: true` | [Query](https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_query.htm) |
+| `OFFSET` acima de 2.000 | Erro `NUMBER_OUTSIDE_VALID_RANGE` | Validator `PaginaDentroDoLimiteDoCrm` | [OFFSET](https://developer.salesforce.com/docs/atlas.en-us.soql_sosl.meta/soql_sosl/sforce_api_calls_soql_select_offset.htm) |
+| Campo sem permissão para o usuário de integração | SOQL falha com `INVALID_FIELD` | Permissão antes da implantação | [Integration User](https://help.salesforce.com/s/articleView?id=platform.integration_user.htm&type=5) |
+| Campo novo sem sincronização completa | Registros antigos sem o campo | `?completa=true` depois da implantação | [Receita 5](#5-novo-campo-num-objeto-sincronizado) |
+| Campo de fórmula de outro objeto | Muda sem `SystemModstamp`; cópia desatualizada | Não sincronizar | [System Fields](https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/system_fields.htm) |
+| `null` no JSON da REST | Apaga o campo no Salesforce (não descrito no guia da REST; confirmado no spike da Fase 0) | Mapper só escreve campos preenchidos | [Update a Record](https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/dome_update_fields.htm) |
+| `#N/A` ou fim de linha CRLF no CSV do Bulk | Apaga o campo ou quebra o job | Validator recusa `#N/A`; `NewLine = "\n"` | [Prepare CSV](https://developer.salesforce.com/docs/platform/api-asynch/guide/datafiles-prepare-csv.html) |
+| Novo job do Bulk sem olhar o anterior | O mesmo lote aplicado duas vezes | Gravar o `JobIdCrm` antes do envio | [Job states](https://developer.salesforce.com/docs/platform/api-asynch/guide/bulk-api-2-job-states.html) |
+| Job `Failed` sem baixar `unprocessedrecords` | Registros não aplicados somem em silêncio | Baixar e registrar como falha | [Bulk API 2.0](https://developer.salesforce.com/docs/platform/api-asynch/guide/asynch-api-intro.html) |
+| `[DisableConcurrentExecution]` com espera longa | Execuções se acumulam; a que espera demais falha | Espera menor que o intervalo; jobs falhos não expiram | [Código do atributo](https://github.com/HangfireIO/Hangfire/blob/main/src/Hangfire.Core/DisableConcurrentExecutionAttribute.cs) |
+| Rate limiter sem `RejectionStatusCode` | Responde 503 em vez de 429 | `RejectionStatusCode = 429` | [Rate limiting](https://learn.microsoft.com/aspnet/core/performance/rate-limit?view=aspnetcore-10.0) |
+| `FallbackPolicy` ligada | Health checks pedem token | `AllowAnonymous()` nos health checks | [Policies](https://learn.microsoft.com/aspnet/core/security/authorization/policies?view=aspnetcore-10.0) |
+| `ExecuteUpdateAsync` junto com alterações rastreadas da mesma tabela | Sobrescrita ou erro de concorrência | Passo separado, com transação própria | [DOMINIO.md](DOMINIO.md#2-sincronismo) |
+| Design-time factory sem `UseSnakeCaseNamingConvention` | Migration com nomes errados | Repetir as opções do runtime | [Design-time DbContext](https://learn.microsoft.com/ef/core/cli/dbcontext-creation) |
+| Fuso IANA em container sem ICU | Exceção em `FindSystemTimeZoneById` | Imagem com ICU; sem `InvariantGlobalization` | [Globalization and ICU](https://learn.microsoft.com/dotnet/core/extensions/globalization-icu) |
+| Exemplo antigo do CsvHelper | Não compila na 34 | Seguir a documentação da 34 | [CsvHelper](https://joshclose.github.io/CsvHelper/writing.html) |
+| `AddServicosMarcados` chamado duas vezes no mesmo assembly | Registros duplicados | Uma vez por assembly | [Scrutor](https://github.com/khellang/Scrutor#scanning) |
+| Mensagens do FluentValidation em inglês | Texto para o usuário em inglês | `ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("pt-BR")` | [Localization](https://docs.fluentvalidation.net/en/latest/localization.html) |
+| Realm do Keycloak alterado e importado de novo | Importação pulada (o realm já existe) | Apagar o volume do Keycloak no dev | [Import/export](https://www.keycloak.org/server/importExport) |
+| Testcontainers sem tag de imagem | Versão diferente do AppHost | Tag fixa no builder | [Testcontainers](https://dotnet.testcontainers.org/modules/postgres/) |
+| WireMock com `url` e parâmetro de consulta | O mapeamento não casa | `urlPath` + `queryParameters` | [Request matching](https://wiremock.org/docs/request-matching/) |
+
+## 12. Checklist de revisão
+
+Antes de abrir o PR (e na revisão de quem aprova):
+
+- [ ] Segue a receita do tipo de mudança, sem passos pulados.
+- [ ] Nomes no padrão (`Command` para fila, `Request` para mediator), um tipo por arquivo, pastas certas.
+- [ ] Handler que chama o Salesforce ou faz trabalho longo tem `[NonTransactional]` e não envia mensagem.
+- [ ] Toda chamada ao Salesforce tem custo de API pensado (e documentado se for nova).
+- [ ] SOQL com campos fixos e valores escapados.
+- [ ] Toda operação pode ser repetida sem efeito duplicado (mensagem, job, chamada ao Salesforce).
+- [ ] Nada de `DateTime.Now`, `Guid.NewGuid()` ou `Guid.CreateVersion7()` sem parâmetro (o build garante).
+- [ ] Tabela nova no `SchemaHelper`, mapeamento em `Configurations/`, migration gerada e revisada, nunca aplicada fora
+      do ambiente local.
+- [ ] Dados pessoais fora dos logs; nada de SOQL, CSV ou corpo de resposta no log.
+- [ ] Endpoint novo com policy, `[EndpointSummary]`, `ProducesResponseType` e rate limit (se gasta cota).
+- [ ] Testes de unidade das regras, handlers e adapters; integração quando muda endpoint, banco, fila ou job.
+- [ ] `dotnet build` sem warnings e `dotnet test` verde (incluindo `IntegrationHub.ArchitectureTests`).
+- [ ] Documentação e ADR atualizados; termo novo no glossário.
