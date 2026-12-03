@@ -1,0 +1,29 @@
+# Build
+bin/
+obj/
+artifacts/
+[Dd]ebug/
+[Rr]elease/
+
+# Testes e cobertura
+TestResults/
+coverage*/
+*.coverage
+*.coveragexml
+
+# IDEs
+.vs/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.user
+*.suo
+*.DotSettings.user
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+
+# Configuração local
+appsettings.*.local.json
+.env
