@@ -1,0 +1,6 @@
+P:System.DateTime.Now;Use TimeProvider
+P:System.DateTime.UtcNow;Use TimeProvider
+P:System.DateTimeOffset.Now;Use TimeProvider
+P:System.DateTimeOffset.UtcNow;Use TimeProvider
+M:System.Guid.NewGuid;Use Guid.CreateVersion7(agora)
+M:System.Guid.CreateVersion7;Use Guid.CreateVersion7(agora) com o TimeProvider

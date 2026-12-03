@@ -60,7 +60,7 @@ algo tem um `DependencyInjection.cs` na raiz.
 | `Connectors.Salesforce` (e futuros conectores) | `Application` |
 | `Api` | `Application`, `Persistence`, `Infrastructure`, `Connectors.Salesforce` |
 | `Jobs` | `Application`, `Persistence`, `Infrastructure`, `Connectors.Salesforce` |
-| `AppHost` | `Api`, `Jobs` |
+| `AppHost` | `Api`, `Jobs` (registrados pelo caminho com `AddDotnetProject`, sem referência de projeto; [ADR-0032](adr/0032-aspire-17-ambiente-local.md)) |
 
 **Proibido:**
 - o `Domain` depender de qualquer pacote;
@@ -109,8 +109,11 @@ sobrecarga `CreateVersion7(DateTimeOffset)` continua liberada.
 
 ### `global.json`
 
-Fixa o SDK do .NET 10 (LTS, suportado até novembro de 2028). A versão exata é definida no scaffold; o `rollForward`
-padrão (`patch`) aceita só correções da mesma faixa.
+- **SDK:** .NET 10 (LTS, suportado até novembro de 2028), versão `10.0.404`, com `rollForward` `patch` (aceita só
+  correções da mesma faixa).
+- **Testes:** `"test": { "runner": "Microsoft.Testing.Platform" }`. O `xunit.v3` atual roda sobre o
+  Microsoft.Testing.Platform v2, que o `dotnet test` do SDK do .NET 10 só executa nesse modo
+  ([TESTES.md](TESTES.md#8-rodar)).
 
 ### `Directory.Packages.props`
 
@@ -130,10 +133,14 @@ NU1008). Todos são gratuitos. Versões conferidas em 03/12/2026:
 | `Microsoft.EntityFrameworkCore`, `.Design`, `Npgsql.EntityFrameworkCore.PostgreSQL` | 10.0.x | MIT / PostgreSQL |
 | `EFCore.NamingConventions` | Estável compatível com o EF Core 10 | Apache 2.0 |
 | `Microsoft.Extensions.Http.Resilience`, `Microsoft.Extensions.Caching.Hybrid`, `Microsoft.AspNetCore.Authentication.JwtBearer` | 10.x | MIT |
-| `Microsoft.CodeAnalysis.BannedApiAnalyzers` | Estável mais recente | MIT |
+| `Microsoft.CodeAnalysis.BannedApiAnalyzers` | 5.6.0 | MIT |
+| `Microsoft.Extensions.Hosting`, `Microsoft.Extensions.DependencyInjection` | 10.0.15 | MIT |
+| `Microsoft.CodeAnalysis.CSharp` (só nos testes de arquitetura) | 5.12.0 | MIT |
 | `OpenTelemetry.Extensions.Hosting` e instrumentações (ASP.NET Core, HttpClient, Npgsql, runtime) | Estável mais recente | Apache 2.0 |
-| `Aspire.Hosting.PostgreSQL`, `.RabbitMQ`, `.Keycloak` | 13.x (o Keycloak ainda em preview) | MIT |
-| `xunit.v3`, `Microsoft.Extensions.TimeProvider.Testing` | Estável mais recente | Apache 2.0 / MIT |
+| `Aspire.Hosting.AppHost`, `.Dotnet`, `.PostgreSQL`, `.RabbitMQ` | 17.0.0 ([ADR-0032](adr/0032-aspire-17-ambiente-local.md)) | MIT |
+| `Aspire.Hosting.Keycloak` | 17.0.0-preview.1.26567.5 (só existe em preview) | MIT |
+| `xunit.v3` | 4.0.3 (xUnit v3 sobre o Microsoft.Testing.Platform v2) | Apache 2.0 |
+| `Microsoft.Extensions.TimeProvider.Testing` | Estável mais recente | MIT |
 | `FakeItEasy` | 9.0.1 | MIT |
 | `Shouldly` | 4.3.0 | BSD-3 |
 | `Testcontainers.PostgreSql`, `Testcontainers.RabbitMq` | 4.17.0 | MIT |
@@ -146,15 +153,22 @@ ou 10.
 
 ## 5. Aspire
 
-| Recurso | Nome no AppHost | Porta |
-|---|---|---|
-| Api | `integrationhub-api` | 5000 |
-| Jobs | `integrationhub-jobs` | — |
-| PostgreSQL | `postgres`, banco `integrationhub-db` | 5432 (fixa) |
-| RabbitMQ | `rabbitmq` | 5672 (painel de gestão no dashboard) |
-| Keycloak | `keycloak` | 8080 |
-| WireMock (simula o Salesforce; desligável) | `wiremock` | Dinâmica |
-| Grafana LGTM (opcional) | `observabilidade` | 3000 (Grafana) |
+Aspire 17 ([ADR-0032](adr/0032-aspire-17-ambiente-local.md)). Toda imagem tem a tag fixada no AppHost com
+`WithImageTag`, para uma atualização do Aspire não trocar a versão sem aviso.
+
+| Recurso | Nome no AppHost | Imagem | Porta |
+|---|---|---|---|
+| Api | `integrationhub-api` | — | 5000 |
+| Jobs | `integrationhub-jobs` | — | — |
+| PostgreSQL | `postgres`, banco `integrationhub-db` | `postgres:18.6` | 5432 (fixa) |
+| pgAdmin | filho do `postgres` | `dpage/pgadmin4:9.19.0` | Dinâmica |
+| RabbitMQ | `rabbitmq` | `rabbitmq:4.4-management` | 5672 (painel de gestão no dashboard) |
+| Keycloak | `keycloak` | `quay.io/keycloak/keycloak:26.8` | 8080 |
+| WireMock (simula o Salesforce; desligável) | `wiremock` | `wiremock/wiremock:3.13.2` | Dinâmica |
+| Grafana LGTM (opcional) | `observabilidade` | `grafana/otel-lgtm` (tag fixada quando entrar) | 3000 (Grafana) |
+
+**Ao atualizar o Aspire:** conferir se as tags padrão da versão nova mudaram e decidir, uma a uma, se a imagem sobe
+junto (o volume do PostgreSQL, por exemplo, não aceita troca de versão principal sem migração dos dados).
 
 ## 6. Referências
 

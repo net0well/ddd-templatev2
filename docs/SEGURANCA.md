@@ -9,8 +9,9 @@ Sem gateway: autenticação, autorização, rate limit e CORS ficam na Api ([ADR
 |---|---|
 | Realm | `integrationhub`, importado de `src/IntegrationHub.AppHost/Realms/integrationhub-realm.json` |
 | Clients | `integrationhub-web` (público, PKCE) · `integrationhub-api` (audience) · `integrationhub-dev` (só dev, Direct Access Grants) |
-| Usuários de teste | `consulta.teste` (só `crm.leitura`) e `admin.teste` (todos os papéis) |
-| Audience | *Client scope* com Audience Mapper incluindo `integrationhub-api` no token |
+| Usuários de teste | `consulta.teste` (só `crm.leitura`) e `admin.teste` (todos os papéis), com nome, sobrenome e e-mail fictícios. A senha vem do parâmetro secreto `keycloak-senha-usuarios-teste` do AppHost (User Secrets), chega ao Keycloak pela variável `SENHA_USUARIOS_TESTE` e é usada no realm como `${SENHA_USUARIOS_TESTE}`; nenhuma senha fica no arquivo versionado |
+| Audience | *Client scope* `integrationhub-api-audience` com Audience Mapper incluindo `integrationhub-api` no token |
+| Client scopes do realm | `basic` (`sub`), `roles` (`realm_access.roles`), `profile` (só `preferred_username`) e o de audiência. Declarar `clientScopes` no arquivo do realm faz o Keycloak não criar os escopos padrão, por isso os usados estão no arquivo |
 
 | Papel | Permite |
 |---|---|

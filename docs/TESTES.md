@@ -194,14 +194,20 @@ Cada teste sobe um `WireMockServer` e aponta o `SalesforceClient` para ele.
 
 ```powershell
 dotnet test
-dotnet test --filter "FullyQualifiedName~Sincroniza"
+dotnet test --project tests/IntegrationHub.Application.Tests --filter-method "*Sincroniza*"
 ```
 
 Os testes de integração precisam do Docker em execução.
 
-- **xUnit v3:** os projetos de teste são executáveis (`OutputType Exe`), como pede o xUnit v3.
-- **Testcontainers:** fixe a tag da imagem no builder (por exemplo `new PostgreSqlBuilder("postgres:17")`), igual à
-  usada no AppHost.
+- **xUnit v3:** os projetos de teste são executáveis (`OutputType Exe`), só com o pacote `xunit.v3` e usings globais de
+  `Xunit` e `Shouldly` no `.csproj`.
+- **Microsoft.Testing.Platform:** o `xunit.v3` roda sobre o MTP v2, e o `global.json` liga o modo MTP do `dotnet test`
+  (`"test": { "runner": "Microsoft.Testing.Platform" }`). Os pacotes `xunit.runner.visualstudio` e
+  `Microsoft.NET.Test.Sdk`, do modo VSTest, não são usados.
+- **Filtros:** `--filter-class`, `--filter-method`, `--filter-namespace` e `--filter-trait`, do xUnit. Use com `--project`:
+  na solução inteira, um projeto sem teste no filtro termina com o código 8 ("nenhum teste executado").
+- **Testcontainers:** fixe a tag da imagem no builder, igual à usada no AppHost (por exemplo
+  `new PostgreSqlBuilder("postgres:18.6")`; a lista está em [ESTRUTURA-SOLUCAO.md](ESTRUTURA-SOLUCAO.md#5-aspire)).
 
 ## 9. Referências
 

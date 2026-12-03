@@ -24,7 +24,7 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0014](0014-problemdetails-excecoes-tipadas.md) | ProblemDetails e exceções tipadas | Aceita |
 | [0015](0015-keycloak-oidc.md) | Keycloak como provedor de identidade | Aceita |
 | [0016](0016-sem-gateway.md) | Sem gateway | Aceita |
-| [0017](0017-aspire-ambiente-local.md) | Aspire para o ambiente local | Aceita |
+| [0017](0017-aspire-ambiente-local.md) | Aspire para o ambiente local | Substituída por ADR-0032 |
 | [0018](0018-conectores-um-projeto-por-sistema.md) | Um projeto de conector por sistema externo; na v1, só o Salesforce | Aceita |
 | [0019](0019-consultas-copia-local-ou-na-hora.md) | Consultas na cópia local para objetos sincronizados e na hora para os demais | Aceita |
 | [0020](0020-sincronismo-incremental-por-systemmodstamp.md) | Sincronismo incremental por `SystemModstamp` | Aceita |
@@ -39,6 +39,7 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0029](0029-cache-do-token-do-salesforce.md) | Cache do token do Salesforce com HybridCache | Aceita |
 | [0030](0030-salesforce-fora-da-transacao.md) | Salesforce fora da transação: handler `[NonTransactional]` e gravação por `Request` | Aceita |
 | [0031](0031-exportacao-assincrona-com-arquivo-no-postgresql.md) | Exportação assíncrona pela fila, com o arquivo no PostgreSQL | Aceita |
+| [0032](0032-aspire-17-ambiente-local.md) | Aspire 17 para o ambiente local | Aceita |
 
 ## Modelo
 
