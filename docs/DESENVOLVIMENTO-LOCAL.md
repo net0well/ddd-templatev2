@@ -40,7 +40,7 @@ dotnet run --project src/IntegrationHub.AppHost
 | Api | `http://localhost:5000` |
 | Swagger | `http://localhost:5000/swagger` |
 | Painel do Hangfire | `http://localhost:5000/hangfire` (usuário e senha dos User Secrets) |
-| Keycloak | `http://localhost:8080` |
+| Keycloak | `https://localhost:8080` (HTTPS com o certificado de desenvolvimento, que o CLI do Aspire configura) |
 | RabbitMQ (painel de gestão) | Link no dashboard do Aspire |
 | Grafana (se ligado) | `http://localhost:3000` |
 | Dashboard do Aspire | Endereço exibido no terminal |
@@ -173,7 +173,7 @@ dotnet user-secrets set "Salesforce:UsarWireMock" "false" --project src/Integrat
 ## 5. Token para testar no Swagger
 
 ```powershell
-curl -X POST http://localhost:8080/realms/integrationhub/protocol/openid-connect/token `
+curl -X POST https://localhost:8080/realms/integrationhub/protocol/openid-connect/token `
   -d "client_id=integrationhub-dev" -d "grant_type=password" `
   -d "username=admin.teste" -d "password=<keycloak-senha-usuarios-teste>"
 ```
@@ -291,6 +291,9 @@ curl -o contas.csv http://localhost:5000/api/v1/exportacoes/<id>/arquivo -H "Aut
 | Erro de tabela inexistente | Migrations não aplicadas |
 | Job recorrente não aparece | O Jobs registra os recorrentes na subida; confira se ele iniciou |
 | Mudança no realm do Keycloak não aparece | O Keycloak pula a importação quando o realm já existe; apague o volume do Keycloak para importar de novo |
+| Parâmetros `ValueMissing` no painel, mesmo com os User Secrets gravados | O AppHost subiu fora do ambiente `Development` (falta o `Properties/launchSettings.json` dele), e os User Secrets só são lidos em `Development` |
+| RabbitMQ `Unhealthy`, com `user 'guest' - invalid credentials` no log | O volume foi criado com outra senha gerada (por exemplo, numa subida fora de `Development`, que não grava a senha). Apague o volume do RabbitMQ no dev; a senha gerada fica guardada (`aspire secret list`) |
+| `http://localhost:8080` corta a conexão | O Keycloak sobe em HTTPS: use `https://localhost:8080` |
 | Fuso `America/Sao_Paulo` não encontrado | Imagem sem ICU ou com `InvariantGlobalization` ligado |
 | Campo novo vazio nos registros antigos | Falta rodar a sincronização completa (`?completa=true`) |
 
@@ -298,7 +301,7 @@ curl -o contas.csv http://localhost:5000/api/v1/exportacoes/<id>/arquivo -H "Aut
 
 | Tema | Link oficial |
 |---|---|
-| Aspire | [What is Aspire?](https://aspire.dev/get-started/what-is-aspire/), [AppHost](https://aspire.dev/get-started/app-host/), [parâmetros e segredos](https://aspire.dev/fundamentals/external-parameters/), [volumes](https://aspire.dev/fundamentals/persist-data-volumes/) |
+| Aspire | [What is Aspire?](https://aspire.dev/get-started/what-is-aspire/), [AppHost](https://aspire.dev/get-started/app-host/), [parâmetros e segredos](https://aspire.dev/fundamentals/external-parameters/), [volumes](https://aspire.dev/fundamentals/persist-data-volumes/), [CLI](https://aspire.dev/get-started/install-cli/), [novidades do 17](https://aspire.dev/whats-new/aspire-17/) |
 | Integrações do Aspire | [PostgreSQL](https://aspire.dev/integrations/databases/postgres/postgres-host/) (fixe a tag da imagem antes do `WithDataVolume`), [RabbitMQ](https://aspire.dev/integrations/messaging/rabbitmq/rabbitmq-host/), [Keycloak](https://aspire.dev/integrations/security/keycloak/) (ainda em preview) |
 | Keycloak | [Importing and Exporting Realms](https://www.keycloak.org/server/importExport) |
 | WireMock | [Docker](https://wiremock.org/docs/standalone/docker/), [Request matching](https://wiremock.org/docs/request-matching/), [Response templating](https://wiremock.org/docs/response-templating/) |
