@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\IntegrationHub.Application\IntegrationHub.Application.csproj" />
+    <ProjectReference Include="..\IntegrationHub.Persistence\IntegrationHub.Persistence.csproj" />
+  </ItemGroup>
+
+</Project>
