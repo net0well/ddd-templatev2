@@ -124,35 +124,51 @@ Há dois jeitos, escolhidos pela chave `Salesforce:UsarWireMock` do AppHost:
 
 ### WireMock
 
-As respostas simuladas ficam em `src/IntegrationHub.AppHost/WireMock/mappings/`, um arquivo por chamada:
+As respostas simuladas ficam em `src/IntegrationHub.AppHost/WireMock/mappings/`, um arquivo por chamada, gravadas da
+org de desenvolvimento (dados fictícios, sem token, Consumer Key, Consumer Secret ou domínio reais):
 
 | Arquivo | Simula |
 |---|---|
-| `salesforce-token.json` | `POST /services/oauth2/token` |
-| `salesforce-query-account.json` (e de cada objeto) | `GET /services/data/*/query` e `/queryAll` com `FROM Account` |
-| `salesforce-sobjects-*.json` | `PATCH /sobjects/<Objeto>/{id}` (204, 404 e 400) |
-| `salesforce-collections.json` | `PATCH /composite/sobjects` com sucesso e falha por registro |
-| `salesforce-bulk-*.json` | Criar, enviar, fechar, abortar e consultar job em `/jobs/ingest`, `failedResults` e `unprocessedrecords` |
+| `salesforce-token.json` | `POST /services/oauth2/token`, com token falso e `instance_url` igual ao endereço do WireMock |
+| `salesforce-query-account.json`, `-contact`, `-opportunity`, `-lead` | `GET /services/data/*/query` e `/queryAll` com `FROM <Objeto>` no SOQL |
+| `salesforce-sobjects-204.json` | `PATCH /sobjects/<Objeto>/{id}` com sucesso (qualquer Id) |
+| `salesforce-sobjects-404.json` | O mesmo `PATCH` para um Id que nunca existiu: 404 `INVALID_CROSS_REFERENCE_KEY` |
+| `salesforce-sobjects-400.json` | O mesmo `PATCH` com `AccountNumber` no corpo: 400 `INVALID_FIELD_FOR_INSERT_UPDATE` |
+| `salesforce-collections.json` | `PATCH /composite/sobjects` com 3 registros e falha só no segundo |
+| `salesforce-bulk-criar`, `-enviar`, `-fechar`, `-abortar`, `-consultar` | Ciclo do job em `/jobs/ingest` (fechar e abortar casados pelo `state` do corpo) |
+| `salesforce-bulk-failedresults.json`, `-unprocessedrecords.json` | CSV de falhas de um job concluído e de não processados de um job `Failed` |
 
-- **Casar a consulta pelo SOQL:** use `urlPath` (não `url`) com `queryParameters.q` e `contains` ou `matches`, por
-  exemplo `"queryParameters": { "q": { "contains": "FROM Account" } }`.
-- **Respostas com dados do pedido:** use *response templating* (`{{request.query.q}}`) no mapeamento ou a opção
-  `--global-response-templating` do container.
+- **Casar a consulta pelo SOQL:** `urlPathPattern` (não `url`) com `queryParameters.q` e `contains`, por exemplo
+  `"queryParameters": { "q": { "contains": "FROM Account" } }`.
+- **Respostas com dados do pedido:** *response templating* só no mapeamento que precisa
+  (`"transformers": ["response-template"]` e `{{request.baseUrl}}` no token), sem ligar o modo global do container.
+- **Ordem de escolha:** os mapeamentos mais específicos (Id que não existe, corpo com `AccountNumber`) têm `priority`
+  menor que o de sucesso, que pega o resto.
 - **Reaproveitamento:** as mesmas respostas servem aos testes de conector e de integração ([TESTES.md](TESTES.md)).
 
 ### Org Developer Edition
 
 1. **Criar a org:** cadastro gratuito em `developer.salesforce.com/signup`. O endereço da org aparece em
    *Setup → My Domain* ("Current My Domain URL", algo como `https://<nome>.develop.my.salesforce.com`); é ele que vai
-   em `UrlDoDominio`. Se a org vier sem registros de exemplo, crie algumas contas, contatos e oportunidades.
-2. **Usuário de integração:** em *Setup → Users*, crie um usuário com a licença *Salesforce Integration* (a Developer
-   Edition traz uma) e o perfil *Minimum Access - API Only Integrations*. Dê a ele as permissões de
-   [SEGURANCA.md](SEGURANCA.md#4-acesso-ao-salesforce) por um *Permission Set*.
+   em `UrlDoDominio`. Se a org vier sem registros de exemplo, crie algumas contas, contatos, oportunidades e leads
+   fictícios. Com as listas de país e estado ligadas (o padrão), o endereço é gravado por `BillingCountryCode` e
+   `BillingStateCode` (`BR`, `PR`); o nome do país em `BillingCountry` é recusado.
+2. **Usuário de integração:** em *Setup → Users*, crie um usuário com a licença *Salesforce Integration* e o perfil
+   *Minimum Access - API Only Integrations*. A Developer Edition traz **uma** licença Salesforce Integration e uma
+   licença de conjunto de permissões *Salesforce API Integration*.
+   - O perfil já traz `API Enabled`.
+   - Atribua ao usuário a licença de conjunto de permissões *Salesforce API Integration* e crie o *Permission Set* com
+     essa licença, com as permissões de [SEGURANCA.md](SEGURANCA.md#4-acesso-ao-salesforce). Essa licença não aceita
+     `API Enabled` no conjunto, e nem precisa.
+   - Campos obrigatórios (`Name`, `StageName`, `CloseDate`, `Company`, `Status`) não têm permissão por campo: valem as do
+     objeto. O endereço é liberado pelo campo composto `Account.BillingAddress`, não por cidade, estado e país.
 3. **External Client App:** em *Setup → External Client App Manager → New External Client App*:
-   - habilite OAuth com o escopo `api`;
-   - habilite o fluxo **Client Credentials** e informe o usuário de integração como o usuário de execução do fluxo;
-   - copie o *Consumer Key* e o *Consumer Secret*.
-4. **Segredos** (na Api e no Jobs):
+   - habilite OAuth com o escopo `api` e marque **Habilitar fluxo de credenciais do cliente**;
+   - depois de criar, na aba *Políticas*, marque o fluxo de novo e informe o usuário de integração em
+     **Executar como (nome de usuário)**;
+   - em *Configurações → Configurações do OAuth → Chave e segredo do consumidor* (pede um código enviado por e-mail),
+     copie o *Consumer Key* e o *Consumer Secret*.
+4. **Segredos** (na Api e no Jobs, que já têm `UserSecretsId`):
 
 ```powershell
 foreach ($projeto in "src/IntegrationHub.Api", "src/IntegrationHub.Jobs") {
