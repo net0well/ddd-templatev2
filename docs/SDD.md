@@ -97,7 +97,7 @@ foram feitas com o GitHub Spec Kit e ficam só como histórico.
 
 ```markdown
 ## Quem usa
-Papéis do Keycloak (crm.leitura, crm.atualizacao, crm.sincronizacao, crm.exportacao) ou job agendado.
+Papéis do Keycloak (crm.leitura, crm.atualizacao, crm.sincronizacao, crm.exportacao, hub.admin) ou job agendado.
 
 ## Comportamento
 Passo a passo do ponto de vista de quem usa, incluindo o caminho feliz e os desvios (critérios EARS).
