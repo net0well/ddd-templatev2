@@ -3,8 +3,8 @@
 Aplicação em **.NET 10** que integra com o **Salesforce**, com **DDD**, **arquitetura hexagonal**, **CQRS com mediator**,
 **filas de comando no RabbitMQ** e **jobs agendados com Hangfire**. Um único PostgreSQL.
 
-> **Status:** documentação inicial (03/12/2026), revisada contra a documentação oficial do Salesforce, do Wolverine e da
-> Microsoft. O código ainda não existe; a ordem de construção está em [docs/ROADMAP.md](docs/ROADMAP.md) e o fluxo de
+> **Status:** Fase 0 e base da Fase 1 concluídas: Api com autenticação pelo Keycloak, Swagger por ambiente, ProblemDetails,
+> health checks e `GET /api/v1/status`. O que falta construir está em [docs/ROADMAP.md](docs/ROADMAP.md) e o fluxo de
 > desenvolvimento em [docs/SDD.md](docs/SDD.md).
 
 ## Visão rápida
@@ -17,7 +17,7 @@ Aplicação em **.NET 10** que integra com o **Salesforce**, com **DDD**, **arqu
 │ Consultas (cópia local ou Salesforce na hora)       │   │ Filas: sincronizar contas/contatos/oport.,  │
 │ Atualização imediata · pedidos de sincronismo,      │   │        enviar atualização em lote,          │
 │ lote e exportação                                   │   │        gerar exportação                     │
-│ Swagger · /status · Keycloak · ProblemDetails       │   │ Hangfire: sincronismo (15 min), lotes       │
+│ Swagger · status · Keycloak · ProblemDetails        │   │ Hangfire: sincronismo (15 min), lotes       │
 │ Envia comandos ─────────► RabbitMQ ──────────────────►│ (1 min), expiração de exportações (1 h)      │
 └────────────────────────┬────────────────────────────┘   └─────────────────┬───────────────────────────┘
                          └──────────────────► PostgreSQL ◄───────────────────┘
@@ -43,7 +43,7 @@ Aplicação em **.NET 10** que integra com o **Salesforce**, com **DDD**, **arqu
 | Tema | Escolha | ADR |
 |---|---|---|
 | Runtime | .NET 10 (LTS) | [0002](docs/adr/0002-dotnet-10-lts.md) |
-| Arquitetura | DDD + hexagonal, dois processos (Api e Jobs) | [0003](docs/adr/0003-ddd-hexagonal-dois-processos.md) |
+| Arquitetura | DDD + hexagonal: Api e Jobs, mais o projeto Web administrativo; base do domínio no SharedKernel | [0003](docs/adr/0003-ddd-hexagonal-dois-processos.md), [0035](docs/adr/0035-pagina-de-status-e-acesso-administrativo.md), [0036](docs/adr/0036-sharedkernel-e-organizacao-de-pastas.md) |
 | Mediator e filas | WolverineFx (MIT) | [0004](docs/adr/0004-wolverinefx-mediator-e-filas.md) |
 | Assíncrono | Comandos em filas do RabbitMQ, sem eventos | [0005](docs/adr/0005-sem-eventos-somente-comandos.md), [0006](docs/adr/0006-rabbitmq-filas-de-comando.md) |
 | Transação | Transação e outbox automáticos do Wolverine; Salesforce fora da transação | [0007](docs/adr/0007-transacao-e-outbox-do-wolverine.md), [0030](docs/adr/0030-salesforce-fora-da-transacao.md) |
