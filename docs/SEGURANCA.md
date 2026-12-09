@@ -30,12 +30,15 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         options.Authority = configuracao["Autenticacao:Authority"];
         options.Audience = configuracao["Autenticacao:Audience"];
         options.RequireHttpsMetadata = !ambiente.IsDevelopment();
+        options.IncludeErrorDetails = ambiente.IsDevelopment();
         options.MapInboundClaims = false;
         options.TokenValidationParameters.NameClaimType = "preferred_username";
         options.TokenValidationParameters.RoleClaimType = "role";
     });
 ```
 
+- **Motivo da recusa só no dev:** fora do `Development`, o 401 responde `WWW-Authenticate: Bearer`, sem dizer por que o
+  token foi recusado (vencido, assinatura, audiência).
 - **Papéis:** o `KeycloakRolesClaimsTransformation` (marcado com `IInjectTransient`) transforma `realm_access.roles` em
   claims `role`.
 - **Policies:** as constantes ficam em `Api/Authorization/Politicas.cs` (`CrmLeitura`, `CrmAtualizacao`,
@@ -43,7 +46,10 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 - **401 e 403 com código:** o `ProblemDetailsDeAutorizacao` (`IAuthorizationMiddlewareResultHandler`) responde token
   ausente ou inválido com 401 `comum.nao_autenticado` e papel faltando com 403 `comum.acesso_negado`, em ProblemDetails.
 - **Rotas novas nascem protegidas:** a `FallbackPolicy` exige usuário autenticado. As únicas rotas anônimas são:
-  - `/alive` e `/health`, mapeadas com `AllowAnonymous()` e sem detalhes das dependências no corpo;
+  - `/alive` e `/health`, mapeadas com `AllowAnonymous()` e sem detalhes das dependências no corpo. O `/health` abre
+    conexão com o RabbitMQ, chama o Keycloak e consulta o banco a cada chamada, e fica fora do rate limit: em homologação e
+    produção, o ingress libera o `/health` só para a rede interna (sondas da plataforma); o `/alive`, que não toca nas
+    dependências, pode ficar público;
   - o Swagger (tela e JSON), **só no `Development`**. No `Staging` só o JSON existe, com o papel `hub.admin`; em `Production`, nada.
 - **Configuração:** `Autenticacao:Authority` (URL do realm) e `Autenticacao:Audience` (`integrationhub-api`). No dev, o
   AppHost passa as duas para a Api.
@@ -126,6 +132,8 @@ mas não são gravados.
 - **HTTPS:** obrigatório fora do dev. O TLS termina no load balancer ou ingress.
 - **Cabeçalhos de segurança:** `X-Content-Type-Options: nosniff`, `Referrer-Policy` e HSTS fora do dev (entram no
   endurecimento de produção, na Fase 5).
+- **Host:** o `appsettings.json` versionado deixa `AllowedHosts` em `*`; em homologação e produção, a configuração do
+  ambiente define o domínio real da Api.
 - **Conexões internas:** RabbitMQ e PostgreSQL com usuário próprio da aplicação e TLS em produção.
 - **Salesforce:** sempre HTTPS, pelo domínio próprio da org (`https://<meu-dominio>.my.salesforce.com`).
 
@@ -136,8 +144,9 @@ mas não são gravados.
 | Desenvolvimento | User Secrets e parâmetros do Aspire |
 | Demais ambientes | Cofre de segredos da plataforma, lido como provedor de configuração |
 
-Connection strings, `Conectores:Salesforce:ClientId`, `Conectores:Salesforce:ClientSecret` e o secret do client do
-projeto Web **nunca** vão para `appsettings*.json`, para o banco ou para o log.
+Connection strings, `Conectores:Salesforce:ClientId` e `Conectores:Salesforce:ClientSecret` **nunca** vão para
+`appsettings*.json`, para o banco ou para o log. Se o projeto Web usar um client confidencial, o secret dele segue a
+mesma regra.
 
 Os User Secrets **não são criptografados** (ficam num arquivo do perfil do usuário) e só são lidos no ambiente
 `Development`: servem para o dev, nunca para servidor.
