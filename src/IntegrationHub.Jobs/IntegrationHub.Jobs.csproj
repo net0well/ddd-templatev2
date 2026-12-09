@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk.Worker">
 
+  <PropertyGroup>
+    <UserSecretsId>1076e563-ce8b-4412-8f86-50b399d35b8d</UserSecretsId>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\IntegrationHub.Application\IntegrationHub.Application.csproj" />
     <ProjectReference Include="..\IntegrationHub.Persistence\IntegrationHub.Persistence.csproj" />
