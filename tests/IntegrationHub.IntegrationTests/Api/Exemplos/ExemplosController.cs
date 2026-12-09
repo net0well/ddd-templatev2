@@ -13,4 +13,11 @@ public sealed class ExemplosController(IMessageBus bus) : ControllerBase
         await bus.InvokeAsync(request, cancellationToken);
         return NoContent();
     }
+
+    [HttpGet("erros/{erro}")]
+    public async Task<IActionResult> LancarErro(ErroExemplo erro, CancellationToken cancellationToken)
+    {
+        await bus.InvokeAsync(new LancarErroRequest(erro), cancellationToken);
+        return NoContent();
+    }
 }

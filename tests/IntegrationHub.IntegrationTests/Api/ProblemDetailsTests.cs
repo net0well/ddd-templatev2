@@ -1,0 +1,120 @@
+using System.Text.Json;
+using Alba;
+using IntegrationHub.IntegrationTests.Api.Exemplos;
+using Microsoft.AspNetCore.Hosting;
+
+namespace IntegrationHub.IntegrationTests.Api;
+
+public sealed class ProblemDetailsTests(AppDeTeste app, Infraestrutura infraestrutura) : IClassFixture<AppDeTeste>
+{
+    private const string TraceIdW3C = "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$";
+
+    [Fact]
+    public async Task DeveResponder404ComOCodigo_QuandoLancarNotFoundException()
+    {
+        var problema = await ProblemaAsync(app.Host, "/teste/erros/NaoEncontrado", 404);
+
+        problema.GetProperty("status").GetInt32().ShouldBe(404);
+        problema.GetProperty("codigo").GetString().ShouldBe("exemplos.exemplo_nao_encontrado");
+        problema.GetProperty("title").GetString().ShouldBe("Recurso não encontrado");
+        problema.GetProperty("detail").GetString().ShouldBe("Exemplo 001Xx000003DGb2AAG não encontrado.");
+        problema.GetProperty("traceId").GetString().ShouldNotBeNull().ShouldMatch(TraceIdW3C);
+    }
+
+    [Fact]
+    public async Task DeveResponder409ComOCodigo_QuandoLancarConflictException()
+    {
+        var problema = await ProblemaAsync(app.Host, "/teste/erros/Conflito", 409);
+
+        problema.GetProperty("codigo").GetString().ShouldBe("exemplos.exemplo_em_andamento");
+        problema.GetProperty("title").GetString().ShouldBe("Conflito");
+        problema.GetProperty("detail").GetString().ShouldBe("Já existe um exemplo em andamento.");
+    }
+
+    [Fact]
+    public async Task DeveResponder422ComOCodigoDaRegra_QuandoLancarBusinessRuleViolationException()
+    {
+        var problema = await ProblemaAsync(app.Host, "/teste/erros/RegraDeNegocio", 422);
+
+        problema.GetProperty("codigo").GetString().ShouldBe(RegraExemplo.Codigo);
+        problema.GetProperty("title").GetString().ShouldBe("Regra de negócio violada");
+        problema.GetProperty("detail").GetString().ShouldBe(RegraExemplo.Mensagem);
+    }
+
+    [Fact]
+    public async Task DeveResponder422RejeitadoPeloCrm_QuandoLancarRejeitadoPeloCrmException()
+    {
+        var problema = await ProblemaAsync(app.Host, "/teste/erros/RejeitadoPeloCrm", 422);
+
+        problema.GetProperty("codigo").GetString().ShouldBe("comum.rejeitado_pelo_crm");
+        problema.GetProperty("title").GetString().ShouldBe("Recusado pelo CRM");
+        problema.GetProperty("detail").GetString().ShouldBe("FIELD_CUSTOM_VALIDATION_EXCEPTION: O telefone deve ter DDD.");
+    }
+
+    [Fact]
+    public async Task DeveResponder409Concorrencia_QuandoLancarDbUpdateConcurrencyException()
+    {
+        var problema = await ProblemaAsync(app.Host, "/teste/erros/Concorrencia", 409);
+
+        problema.GetProperty("codigo").GetString().ShouldBe("comum.concorrencia");
+        problema.GetProperty("title").GetString().ShouldBe("Conflito");
+    }
+
+    [Fact]
+    public async Task DeveResponder503_QuandoOSistemaExternoFalhar()
+    {
+        var falhaHttp = await ProblemaAsync(app.Host, "/teste/erros/FalhaHttp", 503);
+        var execucaoRecusada = await ProblemaAsync(app.Host, "/teste/erros/ExecucaoRecusada", 503);
+
+        foreach (var problema in new[] { falhaHttp, execucaoRecusada })
+        {
+            problema.GetProperty("codigo").GetString().ShouldBe("comum.sistema_externo_indisponivel");
+            problema.GetProperty("title").GetString().ShouldBe("Sistema externo indisponível");
+            problema.GetProperty("detail").GetString().ShouldBe("Não foi possível consultar o CRM no momento.");
+        }
+    }
+
+    [Fact]
+    public async Task DeveResponder500SemDetalhe_QuandoOutraExcecaoEscaparForaDoDev()
+    {
+        await using var producao = await AppDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
+
+        var resultado = await producao.Scenario(cenario =>
+        {
+            cenario.Get.Url("/teste/erros/Inesperado");
+            cenario.StatusCodeShouldBe(500);
+        });
+
+        var corpo = await resultado.ReadAsTextAsync();
+        var problema = JsonDocument.Parse(corpo).RootElement;
+        problema.GetProperty("codigo").GetString().ShouldBe("comum.erro_interno");
+        problema.GetProperty("title").GetString().ShouldBe("Erro interno");
+        problema.TryGetProperty("detail", out _).ShouldBeFalse();
+        problema.GetProperty("traceId").GetString().ShouldNotBeNull().ShouldMatch(TraceIdW3C);
+        corpo.ShouldNotContain("segredo-do-banco");
+        corpo.ShouldNotContain(nameof(InvalidOperationException));
+        corpo.ShouldNotContain(nameof(LancarErroHandler));
+    }
+
+    [Fact]
+    public async Task DeveResponder404NaoEncontrado_QuandoARotaNaoExistir()
+    {
+        var problema = await ProblemaAsync(app.Host, "/teste/rota-que-nao-existe", 404);
+
+        problema.GetProperty("codigo").GetString().ShouldBe("comum.nao_encontrado");
+        problema.GetProperty("title").GetString().ShouldBe("Recurso não encontrado");
+        problema.GetProperty("traceId").GetString().ShouldNotBeNull().ShouldMatch(TraceIdW3C);
+    }
+
+    private static async Task<JsonElement> ProblemaAsync(IAlbaHost host, string url, int status)
+    {
+        var resultado = await host.Scenario(cenario =>
+        {
+            cenario.Get.Url(url);
+            cenario.StatusCodeShouldBe(status);
+            cenario.ContentTypeShouldBe("application/problem+json");
+        });
+
+        return await resultado.ReadAsJsonAsync<JsonElement>();
+    }
+}
