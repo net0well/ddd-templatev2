@@ -95,8 +95,21 @@ public sealed class AutorizacaoTests(AppDeTeste app) : IClassFixture<AppDeTeste>
             cenario.StatusCodeShouldBe(204);
         });
 
+        var alive = await app.Host.Scenario(cenario =>
+        {
+            cenario.Get.Url("/alive");
+            cenario.StatusCodeShouldBe(200);
+        });
+        var health = await app.Host.Scenario(cenario =>
+        {
+            cenario.Get.Url("/health");
+            cenario.StatusCodeShouldBe(200);
+        });
+
         var problema = await semToken.ReadAsJsonAsync<JsonElement>();
         problema.GetProperty("codigo").GetString().ShouldBe("comum.nao_autenticado");
+        (await alive.ReadAsTextAsync()).ShouldBe("Healthy");
+        (await health.ReadAsTextAsync()).ShouldBe("Healthy");
     }
 
     private static ClaimsPrincipal Usuario(IEnumerable<string> papeis) =>

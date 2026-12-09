@@ -32,10 +32,14 @@ public sealed class AppDeTeste(Infraestrutura infraestrutura) : IAsyncLifetime
         {
             builder.UseSetting("ConnectionStrings:integrationhub-db", infraestrutura.ConnectionStringDoPostgres);
             builder.UseSetting("ConnectionStrings:rabbitmq", infraestrutura.ConnectionStringDoRabbitMq);
+            builder.UseSetting("Autenticacao:Authority", infraestrutura.AuthorityDoKeycloak);
             builder.UseSetting("Autenticacao:Audience", TokenDeTeste.Audience);
             builder.ConfigureTestServices(services =>
             {
                 services.AddControllers().AddApplicationPart(typeof(AppDeTeste).Assembly);
+
+                // O Keycloak falso responde em HTTP também nos hosts de Staging e Production.
+                services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opcoes => opcoes.RequireHttpsMetadata = false);
 
                 // Valida os tokens de teste pela chave local, sem buscar a configuração no Keycloak.
                 services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opcoes =>

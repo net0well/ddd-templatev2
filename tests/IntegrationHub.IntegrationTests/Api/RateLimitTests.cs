@@ -47,6 +47,20 @@ public sealed class RateLimitTests(Infraestrutura infraestrutura)
         porUsuario.ShouldBe([204, 204, 204, 204, 204, 429]);
     }
 
+    [Fact]
+    public async Task DeveIgnorarOLimite_QuandoChamarOsHealthChecks()
+    {
+        await using var host = await IniciarAsync(limitePorUsuario: 2, limiteSalesforce: 30);
+
+        var alive = await SequenciaAsync(host, "/alive", "usuario-1", 4);
+        var health = await SequenciaAsync(host, "/health", "usuario-1", 4);
+        var rotaDaApi = await SequenciaAsync(host, "/teste/sem-politica", "usuario-1", 3);
+
+        alive.ShouldBe([200, 200, 200, 200]);
+        health.ShouldBe([200, 200, 200, 200]);
+        rotaDaApi.ShouldBe([204, 204, 429]);
+    }
+
     // Sem reposição durante o teste: o limite só volta depois de uma hora.
     private Task<IAlbaHost> IniciarAsync(int limitePorUsuario, int limiteSalesforce) =>
         AppDeTeste.IniciarAsync(infraestrutura, builder =>

@@ -6,13 +6,16 @@ using System.Threading.RateLimiting;
 using Asp.Versioning;
 using IntegrationHub.Api.Authorization;
 using IntegrationHub.Api.ErrorHandling;
+using IntegrationHub.Api.HealthChecks;
 using IntegrationHub.Application;
 using IntegrationHub.Application.Common.Lifetimes;
 using IntegrationHub.Connectors.Salesforce;
 using IntegrationHub.Infrastructure;
 using IntegrationHub.Persistence;
+using IntegrationHub.Persistence.Context;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -73,6 +76,8 @@ public static class DependencyInjection
             .AllowAnyMethod()));
         builder.Services.Configure<ForwardedHeadersOptions>(opcoes => ConfigurarProxyConfiavel(opcoes, builder.Configuration));
 
+        AdicionarHealthChecks(builder.Services);
+
         return builder;
     }
 
@@ -85,9 +90,32 @@ public static class DependencyInjection
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseRateLimiter();
+        MapearHealthChecks(app);
         app.MapControllers();
 
         return app;
+    }
+
+    private static void AdicionarHealthChecks(IServiceCollection services)
+    {
+        var tempoLimite = TimeSpan.FromSeconds(3);
+
+        services.AddHttpClient<KeycloakHealthCheck>();
+        services.AddHealthChecks()
+            .AddDbContextCheck<IntegrationHubDbContext>(Dependencias.PostgreSql, tags: [Dependencias.Tag])
+            .AddCheck<RabbitMqHealthCheck>(Dependencias.RabbitMq, failureStatus: null, tags: [Dependencias.Tag], timeout: tempoLimite)
+            .AddCheck<KeycloakHealthCheck>(Dependencias.Keycloak, failureStatus: null, tags: [Dependencias.Tag], timeout: tempoLimite);
+    }
+
+    // Anônimos e fora do rate limit; respondem só Healthy ou Unhealthy, sem nome nem erro das dependências.
+    private static void MapearHealthChecks(WebApplication app)
+    {
+        app.MapHealthChecks("/alive", new HealthCheckOptions { Predicate = _ => false })
+            .AllowAnonymous()
+            .DisableRateLimiting();
+        app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = registro => registro.Tags.Contains(Dependencias.Tag) })
+            .AllowAnonymous()
+            .DisableRateLimiting();
     }
 
     // Nomes em camelCase, enum como texto e propriedade nula mantida no JSON.
