@@ -371,11 +371,13 @@ Location: /api/v1/atualizacoes-em-lote/0193a5d0-1c2e-7f00-8b1a-55c0e2a9d311
 | 429 | Limite de requisições excedido | `comum.limite_requisicoes` | Rate limiter (com `Retry-After`). O ASP.NET Core responde 503 por padrão; o hub configura `RejectionStatusCode = 429` |
 | 500 | Erro interno | `comum.erro_interno` | Qualquer outra exceção; o `detail` traz a mensagem só no `Development` |
 | 503 | Sistema externo indisponível | `comum.sistema_externo_indisponivel` | `HttpRequestException` ou `ExecutionRejectedException` do Polly ao chamar o Salesforce |
-| Outro 4xx | (o do ASP.NET Core) | `comum.requisicao_invalida` | Erro gerado pelo próprio ASP.NET Core sem exceção da aplicação (por exemplo 405 e 415) |
+| Outro 4xx | Requisição inválida | `comum.requisicao_invalida` | Erro gerado pelo próprio ASP.NET Core sem exceção da aplicação (por exemplo 405 e 415) |
 
 - **Conversão única:** exceções pelo `ProblemDetailsExceptionHandler` (`IExceptionHandler`); 401 e 403 pelo
   `ProblemDetailsDeAutorizacao`; 429 pelo `OnRejected` do rate limiter; os demais erros do ASP.NET Core (rota
   inexistente, corpo inválido) ganham título, `codigo` e `traceId` no `CustomizeProblemDetails`.
+- **Corpo que não pôde ser lido** (JSON inválido ou tipo errado): 400 `comum.validacao`, com a mensagem fixa "Valor ausente
+  ou em formato inválido." em cada campo, nunca a mensagem do System.Text.Json (que cita tipos .NET).
 - **Todo erro tem `traceId`** (o `Activity.Current.Id`, no formato W3C).
 - **Log:** o 500 é registrado como `Error` e o 503 como `Warning`; os demais não vão para o log.
 - **Para o front:** ele decide pelo **status** e pelo **`codigo`**, nunca pelo texto. O `traceId` leva ao log e ao trace
