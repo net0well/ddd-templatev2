@@ -13,7 +13,7 @@ public static class DependencyInjection
 
         builder.Services
             .AddApplication(builder.Configuration)
-            .AddPersistence()
+            .AddPersistence(builder.Configuration)
             .AddInfrastructure()
             .AddSalesforceConnector();
 
