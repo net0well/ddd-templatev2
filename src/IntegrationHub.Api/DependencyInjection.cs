@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using IntegrationHub.Api.Authorization;
 using IntegrationHub.Api.ErrorHandling;
 using IntegrationHub.Application;
 using IntegrationHub.Application.Common.Lifetimes;
@@ -7,6 +8,7 @@ using IntegrationHub.Infrastructure;
 using IntegrationHub.Infrastructure.Mensageria;
 using IntegrationHub.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Wolverine;
 
 namespace IntegrationHub.Api;
@@ -40,6 +42,15 @@ public static class DependencyInjection
                 opcoes.TokenValidationParameters.NameClaimType = "preferred_username";
                 opcoes.TokenValidationParameters.RoleClaimType = "role";
             });
+
+        // Rota nova nasce protegida: sem policy declarada, ainda exige usuário autenticado.
+        builder.Services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
+            .AddPolicy(Politicas.CrmLeitura, politica => politica.RequireRole(Politicas.CrmLeitura))
+            .AddPolicy(Politicas.CrmAtualizacao, politica => politica.RequireRole(Politicas.CrmAtualizacao))
+            .AddPolicy(Politicas.CrmSincronizacao, politica => politica.RequireRole(Politicas.CrmSincronizacao))
+            .AddPolicy(Politicas.CrmExportacao, politica => politica.RequireRole(Politicas.CrmExportacao))
+            .AddPolicy(Politicas.HubAdmin, politica => politica.RequireRole(Politicas.HubAdmin));
 
         return builder;
     }

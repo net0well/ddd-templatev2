@@ -1,3 +1,4 @@
+using IntegrationHub.Api.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
@@ -25,4 +26,11 @@ public sealed class ExemplosController(IMessageBus bus) : ControllerBase
     [HttpGet("autenticado")]
     [Authorize]
     public IActionResult Autenticado() => Ok(User.Identity?.Name);
+
+    [HttpGet("politicas/hub-admin")]
+    [Authorize(Policy = Politicas.HubAdmin)]
+    public IActionResult HubAdmin() => NoContent();
+
+    [HttpGet("sem-politica")]
+    public IActionResult SemPolitica() => NoContent();
 }

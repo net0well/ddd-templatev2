@@ -16,6 +16,7 @@ public sealed class ValidacaoTests(AppDeTeste app) : IClassFixture<AppDeTeste>
         var resultado = await app.Host.Scenario(cenario =>
         {
             cenario.Post.Json(request).ToUrl("/teste/validacao");
+            cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", []));
             cenario.StatusCodeShouldBe(400);
         });
 

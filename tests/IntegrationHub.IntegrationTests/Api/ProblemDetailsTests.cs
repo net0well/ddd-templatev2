@@ -82,6 +82,7 @@ public sealed class ProblemDetailsTests(AppDeTeste app, Infraestrutura infraestr
         var resultado = await producao.Scenario(cenario =>
         {
             cenario.Get.Url("/teste/erros/Inesperado");
+            cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", []));
             cenario.StatusCodeShouldBe(500);
         });
 
@@ -111,6 +112,7 @@ public sealed class ProblemDetailsTests(AppDeTeste app, Infraestrutura infraestr
         var resultado = await host.Scenario(cenario =>
         {
             cenario.Get.Url(url);
+            cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", []));
             cenario.StatusCodeShouldBe(status);
             cenario.ContentTypeShouldBe("application/problem+json");
         });
