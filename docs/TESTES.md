@@ -2,8 +2,8 @@
 
 Bibliotecas: **xUnit v3**, **FakeItEasy** e **Shouldly** ([ADR-0026](adr/0026-bibliotecas-de-teste.md)). Integração
 com **Testcontainers** (PostgreSQL e RabbitMQ) e **Alba**. O Salesforce é simulado com **WireMock.Net**. Arquitetura
-verificada por testes próprios (leitura dos `.csproj`, reflexão e Roslyn); o **ArchUnitNET** entra se as regras sobre
-tipos pedirem.
+verificada por testes próprios (leitura dos `.csproj`, reflexão e Roslyn), sem ArchUnitNET
+([ADR-0037](adr/0037-testes-de-arquitetura-proprios.md)).
 
 **Testes automáticos nunca chamam o Salesforce de verdade:** não gastam cota, não dependem de internet e não alteram
 dados de uma org.
@@ -167,30 +167,36 @@ Cada teste sobe um `WireMockServer` e aponta o `SalesforceClient` para ele.
 
 ## 7. Testes de arquitetura
 
-| Regra |
-|---|
-| `SharedKernel` não depende de nenhum pacote nem projeto |
-| `Domain` depende só do `SharedKernel`, sem pacote |
-| `Application` não depende de `Persistence`, `Infrastructure`, conector, EF Core nem ASP.NET Core |
-| O conector depende só de `Application` e não acessa o banco |
-| `Api` e `Jobs` não se referenciam |
-| Tipos em `ExternalModels` só são usados dentro do conector |
-| Tipos terminados em `Command` têm rota para uma fila do RabbitMQ |
-| Tipos terminados em `Request` não têm rota para fila |
-| Handlers são classes `sealed` com um método `Handle` |
-| Handlers que recebem um `I*Port` (ou o `IGeradorCsv`) têm `[NonTransactional]` |
-| Handlers com `[NonTransactional]` não chamam `IMessageBus.SendAsync` |
-| Handlers sem `[NonTransactional]` não chamam `IMessageBus.InvokeAsync` |
-| Validators de lote e de atualização imediata usam o mesmo `Campos<Objeto>Validator` |
-| Nenhuma interface tem mais de uma classe marcada com `IInject*` |
-| Repositórios, queries e adapters são marcados com `IInjectScoped` |
-| Tipos em `TransferObjects` terminam em `Dto` e são `record` |
-| Controllers em `Controllers.v<n>` herdam `ApiControllerBase` e têm `[ApiVersion]` |
-| Não existe repositório genérico |
-| Na raiz de cada projeto de `src/` só ficam `DependencyInjection.cs` e `Program.cs` |
-| Os tipos-base ficam nas pastas combinadas (`SharedKernel`, `Domain/Crm`, `Application/Common/*`, `Persistence/Context` e `Helpers`) |
+Testes próprios, sem ArchUnitNET ([ADR-0037](adr/0037-testes-de-arquitetura-proprios.md)). A coluna "Desde" diz se a
+regra já é conferida ou em que fase entra, junto com o código que ela protege.
 
-**Um tipo por arquivo:** verificado por um teste que compara o nome de cada tipo público com o nome do arquivo.
+| Regra | Desde |
+|---|---|
+| Cada projeto só referencia os projetos permitidos ([ESTRUTURA-SOLUCAO.md](ESTRUTURA-SOLUCAO.md#3-referências-permitidas)) | Em vigor |
+| `SharedKernel` não depende de nenhum pacote nem projeto | Em vigor |
+| `Domain` depende só do `SharedKernel`, sem pacote | Em vigor |
+| `Application` não depende de `Persistence`, `Infrastructure`, conector, EF Core nem ASP.NET Core | Em vigor |
+| O conector depende só de `Application` e não usa pacote de banco nem de web | Em vigor |
+| `Api` e `Jobs` não se referenciam | Em vigor |
+| Nenhuma interface tem mais de uma classe marcada com `IInject*` | Em vigor |
+| Controllers da Api ficam em `Controllers.v<n>`, herdam `ApiControllerBase` e têm `[ApiVersion]` | Em vigor |
+| Na raiz de cada projeto de `src/` só ficam `DependencyInjection.cs` e `Program.cs` | Em vigor |
+| Os tipos-base ficam nas pastas combinadas (`SharedKernel`, `Domain/Crm`, `Application/Common/*`, `Persistence/Context` e `Helpers`) | Em vigor |
+| No máximo um tipo de primeiro nível por arquivo, com o nome do arquivo | Em vigor |
+| Tipos em `TransferObjects` terminam em `Dto` e são `record` | Fase 2 |
+| Tipos em `ExternalModels` só são usados dentro do conector | Fase 2 |
+| Handlers que recebem um `I*Port` (ou o `IGeradorCsv`) têm `[NonTransactional]` | Fase 2 |
+| Repositórios, queries e adapters são marcados com `IInjectScoped` | Fase 2 |
+| Handlers são classes `sealed` com um método `Handle` | Fase 3 |
+| Tipos terminados em `Command` têm rota para uma fila do RabbitMQ | Fase 3 |
+| Tipos terminados em `Request` não têm rota para fila | Fase 3 |
+| Handlers com `[NonTransactional]` não chamam `IMessageBus.SendAsync` | Fase 3 |
+| Handlers sem `[NonTransactional]` não chamam `IMessageBus.InvokeAsync` | Fase 3 |
+| Não existe repositório genérico | Fase 3 |
+| Validators de lote e de atualização imediata usam o mesmo `Campos<Objeto>Validator` | Fase 4 |
+
+**Um tipo por arquivo:** verificado por um teste (Roslyn) que aceita no máximo um tipo de primeiro nível por arquivo, com
+o nome do arquivo, qualquer que seja a visibilidade.
 **Namespace igual à pasta:** o build barra a diferença (IDE0130 com `TreatWarningsAsErrors`).
 
 `DateTime.Now`, `DateTime.UtcNow` e `Guid.NewGuid` não precisam de teste: o `BannedSymbols.txt` já faz a compilação falhar.
