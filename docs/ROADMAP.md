@@ -7,7 +7,8 @@ passa pelo fluxo de [SDD.md](SDD.md) (spec → plano → tarefas).
 
 - [x] Repositório: `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `BannedSymbols.txt`, `.editorconfig`
       e `IntegrationHub.slnx`.
-- [x] Escolher a ferramenta de SDD: GitHub Spec Kit ([SDD.md](SDD.md#1-ferramenta)).
+- [x] Escolher a ferramenta de SDD: TLC Spec-Driven ([SDD.md](SDD.md#1-ferramenta)); as funcionalidades 001 e 002
+      usaram o GitHub Spec Kit.
 - [x] Projetos com as referências permitidas e `IntegrationHub.ArchitectureTests`.
 - [x] Interfaces de ciclo de vida + `AddInjectableServices` (Scrutor).
 - [x] AppHost: PostgreSQL, RabbitMQ, Keycloak (realm `integrationhub`) e WireMock, com tags de imagem fixas
