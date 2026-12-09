@@ -1,4 +1,5 @@
 using IntegrationHub.Application.Common.Lifetimes;
+using IntegrationHub.Persistence.Context;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 

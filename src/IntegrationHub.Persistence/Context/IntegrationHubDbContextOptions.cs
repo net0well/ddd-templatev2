@@ -1,6 +1,7 @@
+using IntegrationHub.Persistence.Helpers;
 using Microsoft.EntityFrameworkCore;
 
-namespace IntegrationHub.Persistence;
+namespace IntegrationHub.Persistence.Context;
 
 // Usado pela Api e pela factory do dotnet ef, para a migration sair com as mesmas opções do runtime.
 public static class IntegrationHubDbContextOptions

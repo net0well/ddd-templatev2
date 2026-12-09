@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
-namespace IntegrationHub.Persistence;
+namespace IntegrationHub.Persistence.Context;
 
 public sealed class IntegrationHubDbContextFactory : IDesignTimeDbContextFactory<IntegrationHubDbContext>
 {

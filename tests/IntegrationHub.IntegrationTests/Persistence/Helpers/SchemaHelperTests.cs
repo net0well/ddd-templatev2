@@ -1,6 +1,6 @@
-using IntegrationHub.Persistence;
+using IntegrationHub.Persistence.Helpers;
 
-namespace IntegrationHub.IntegrationTests.Persistence;
+namespace IntegrationHub.IntegrationTests.Persistence.Helpers;
 
 public sealed class SchemaHelperTests
 {

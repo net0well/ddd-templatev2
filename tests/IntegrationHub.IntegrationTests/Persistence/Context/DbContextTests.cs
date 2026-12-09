@@ -1,5 +1,6 @@
 using IntegrationHub.IntegrationTests.Persistence.Exemplos;
 using IntegrationHub.Persistence;
+using IntegrationHub.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -7,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace IntegrationHub.IntegrationTests.Persistence;
+namespace IntegrationHub.IntegrationTests.Persistence.Context;
 
 public sealed class DbContextTests(Infraestrutura infraestrutura)
 {

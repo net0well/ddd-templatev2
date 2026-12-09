@@ -1,4 +1,4 @@
-namespace IntegrationHub.Persistence;
+namespace IntegrationHub.Persistence.Helpers;
 
 public static class SchemaHelper
 {

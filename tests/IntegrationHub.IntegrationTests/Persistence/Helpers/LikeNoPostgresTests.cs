@@ -1,8 +1,8 @@
 using IntegrationHub.IntegrationTests.Persistence.Exemplos;
-using IntegrationHub.Persistence;
+using IntegrationHub.Persistence.Helpers;
 using Microsoft.EntityFrameworkCore;
 
-namespace IntegrationHub.IntegrationTests.Persistence;
+namespace IntegrationHub.IntegrationTests.Persistence.Helpers;
 
 public sealed class LikeNoPostgresTests(Infraestrutura infraestrutura)
 {
