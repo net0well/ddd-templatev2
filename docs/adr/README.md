@@ -10,7 +10,7 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 |---|---|---|
 | [0001](0001-registrar-decisoes-com-adr.md) | Registrar decisões com ADR | Aceita |
 | [0002](0002-dotnet-10-lts.md) | .NET 10 (LTS) | Aceita |
-| [0003](0003-ddd-hexagonal-dois-processos.md) | DDD + hexagonal, com dois processos (Api e Jobs) | Aceita (complementada pelo 0035) |
+| [0003](0003-ddd-hexagonal-dois-processos.md) | DDD + hexagonal, com dois processos (Api e Jobs) | Aceita (complementada pelos 0035 e 0036) |
 | [0004](0004-wolverinefx-mediator-e-filas.md) | WolverineFx como mediator e para as filas | Aceita |
 | [0005](0005-sem-eventos-somente-comandos.md) | Sem eventos: somente comandos | Aceita |
 | [0006](0006-rabbitmq-filas-de-comando.md) | RabbitMQ com uma fila por comando | Aceita |
@@ -29,7 +29,7 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0019](0019-consultas-copia-local-ou-na-hora.md) | Consultas na cópia local para objetos sincronizados e na hora para os demais | Aceita |
 | [0020](0020-sincronismo-incremental-por-systemmodstamp.md) | Sincronismo incremental por `SystemModstamp` | Aceita |
 | [0021](0021-atualizacoes-rest-e-bulk.md) | Atualização imediata pela REST e lotes em endpoints separados (sObject Collections e Bulk API 2.0) | Aceita (não processados de job abortado: ADR-0034) |
-| [0022](0022-organizacao-do-codigo.md) | Organização do código e nomes Command e Request | Aceita |
+| [0022](0022-organizacao-do-codigo.md) | Organização do código e nomes Command e Request | Aceita (complementada pelo 0036) |
 | [0023](0023-injecao-por-interfaces-de-ciclo-de-vida.md) | Injeção por interfaces de ciclo de vida (Scrutor) | Aceita |
 | [0024](0024-nomes-em-portugues.md) | Ação em português, termo técnico em inglês | Aceita |
 | [0025](0025-timeprovider-e-guid-v7.md) | `TimeProvider` como relógio único e IDs Guid v7 | Aceita |
@@ -43,6 +43,7 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0033](0033-wolverinefx-6-67.md) | WolverineFx 6.67 | Aceita |
 | [0034](0034-nao-processados-de-job-bulk-abortado.md) | Não processados de job Bulk abortado calculados pelo hub (complementa o ADR-0021) | Aceita |
 | [0035](0035-pagina-de-status-e-acesso-administrativo.md) | Página de status, papel `hub.admin`, Swagger por ambiente e projeto Web administrativo | Aceita |
+| [0036](0036-sharedkernel-e-organizacao-de-pastas.md) | SharedKernel com a base do domínio e nada solto na raiz dos projetos | Aceita |
 
 ## Modelo
 
