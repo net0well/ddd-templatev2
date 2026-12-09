@@ -1,13 +1,17 @@
 using System.Security.Claims;
 using System.Text.Json;
+using Alba;
 using IntegrationHub.Api.Authorization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace IntegrationHub.IntegrationTests.Api;
 
-public sealed class AutorizacaoTests(AppDeTeste app) : IClassFixture<AppDeTeste>
+public sealed class AutorizacaoTests(AppDeTeste app, Infraestrutura infraestrutura) : IClassFixture<AppDeTeste>
 {
+    private static readonly string[] RotasQuePodemSerAnonimas = ["/alive", "/health", "/swagger/v1/swagger.json", "/swagger/index.html"];
+
     [Fact]
     public async Task DeveResponder401NaoAutenticado_QuandoNaoHouverToken()
     {
@@ -95,21 +99,34 @@ public sealed class AutorizacaoTests(AppDeTeste app) : IClassFixture<AppDeTeste>
             cenario.StatusCodeShouldBe(204);
         });
 
-        var alive = await app.Host.Scenario(cenario =>
-        {
-            cenario.Get.Url("/alive");
-            cenario.StatusCodeShouldBe(200);
-        });
-        var health = await app.Host.Scenario(cenario =>
-        {
-            cenario.Get.Url("/health");
-            cenario.StatusCodeShouldBe(200);
-        });
+        await using var homologacao = await AppDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Staging"));
+        await using var producao = await AppDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
+
+        var noDesenvolvimento = await StatusSemTokenAsync(app.Host);
+        var naHomologacao = await StatusSemTokenAsync(homologacao);
+        var naProducao = await StatusSemTokenAsync(producao);
 
         var problema = await semToken.ReadAsJsonAsync<JsonElement>();
         problema.GetProperty("codigo").GetString().ShouldBe("comum.nao_autenticado");
-        (await alive.ReadAsTextAsync()).ShouldBe("Healthy");
-        (await health.ReadAsTextAsync()).ShouldBe("Healthy");
+        noDesenvolvimento.ShouldBe([200, 200, 200, 200]);
+        naHomologacao.ShouldBe([200, 200, 401, 401]);
+        naProducao.ShouldBe([200, 200, 401, 401]);
+    }
+
+    private static async Task<List<int>> StatusSemTokenAsync(IAlbaHost host)
+    {
+        var status = new List<int>();
+        foreach (var rota in RotasQuePodemSerAnonimas)
+        {
+            var resultado = await host.Scenario(cenario =>
+            {
+                cenario.Get.Url(rota);
+                cenario.IgnoreStatusCode();
+            });
+            status.Add(resultado.Context.Response.StatusCode);
+        }
+
+        return status;
     }
 
     private static ClaimsPrincipal Usuario(IEnumerable<string> papeis) =>

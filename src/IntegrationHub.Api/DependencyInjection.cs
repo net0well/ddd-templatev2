@@ -7,6 +7,7 @@ using Asp.Versioning;
 using IntegrationHub.Api.Authorization;
 using IntegrationHub.Api.ErrorHandling;
 using IntegrationHub.Api.HealthChecks;
+using IntegrationHub.Api.Swagger;
 using IntegrationHub.Application;
 using IntegrationHub.Application.Common.Lifetimes;
 using IntegrationHub.Connectors.Salesforce;
@@ -19,6 +20,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.OpenApi;
 using Npgsql;
 using OpenTelemetry;
 using OpenTelemetry.Logs;
@@ -31,6 +33,8 @@ namespace IntegrationHub.Api;
 
 public static class DependencyInjection
 {
+    private const string EsquemaBearer = "Bearer";
+
     public static WebApplicationBuilder AddIntegrationHubApi(this WebApplicationBuilder builder)
     {
         builder.Services.AddSingleton(TimeProvider.System);
@@ -52,7 +56,12 @@ public static class DependencyInjection
                 opcoes.ApiVersionReader = new UrlSegmentApiVersionReader();
                 opcoes.ReportApiVersions = true;
             })
-            .AddMvc();
+            .AddMvc()
+            .AddApiExplorer(opcoes =>
+            {
+                opcoes.GroupNameFormat = "'v'VVV";
+                opcoes.SubstituteApiVersionInUrl = true;
+            });
         builder.Services.AddProblemDetails(opcoes => opcoes.CustomizeProblemDetails = CompletarProblemDetails);
         builder.Services.AddExceptionHandler<ProblemDetailsExceptionHandler>();
 
@@ -84,6 +93,7 @@ public static class DependencyInjection
         builder.Services.Configure<ForwardedHeadersOptions>(opcoes => ConfigurarProxyConfiavel(opcoes, builder.Configuration));
 
         AdicionarHealthChecks(builder.Services);
+        AdicionarSwagger(builder.Services);
 
         return builder;
     }
@@ -98,6 +108,7 @@ public static class DependencyInjection
         app.UseAuthorization();
         app.UseRateLimiter();
         MapearHealthChecks(app);
+        MapearSwagger(app);
         app.MapControllers();
 
         return app;
@@ -147,6 +158,44 @@ public static class DependencyInjection
         app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = registro => registro.Tags.Contains(Dependencias.Tag) })
             .AllowAnonymous()
             .DisableRateLimiting();
+    }
+
+    private static void AdicionarSwagger(IServiceCollection services)
+    {
+        services.ConfigureOptions<ConfigurarSwaggerPorVersao>();
+        services.AddSwaggerGen(opcoes =>
+        {
+            opcoes.AddSecurityDefinition(EsquemaBearer, new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                Description = "Token de acesso emitido pelo Keycloak."
+            });
+            opcoes.AddSecurityRequirement(documento => new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference(EsquemaBearer, documento)] = []
+            });
+        });
+    }
+
+    // Tela e JSON sem login só no Development; no Staging só o JSON, com login; em Production, nada.
+    private static void MapearSwagger(WebApplication app)
+    {
+        if (app.Environment.IsDevelopment())
+        {
+            app.MapSwagger().AllowAnonymous();
+            app.MapSwaggerUI("swagger", opcoes =>
+                {
+                    foreach (var versao in app.DescribeApiVersions())
+                        opcoes.SwaggerEndpoint($"/swagger/{versao.GroupName}/swagger.json", versao.GroupName);
+                })
+                .AllowAnonymous();
+        }
+        else if (app.Environment.IsStaging())
+        {
+            app.MapSwagger().RequireAuthorization();
+        }
     }
 
     // Nomes em camelCase, enum como texto e propriedade nula mantida no JSON.
