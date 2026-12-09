@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using IntegrationHub.Api.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,9 @@ using Wolverine;
 
 namespace IntegrationHub.IntegrationTests.Api.Exemplos;
 
+// Rotas só de teste, fora da API versionada.
 [ApiController]
+[ApiVersionNeutral]
 [Route("teste")]
 public sealed class ExemplosController(IMessageBus bus) : ControllerBase
 {
@@ -38,6 +41,9 @@ public sealed class ExemplosController(IMessageBus bus) : ControllerBase
     [HttpGet("salesforce")]
     [EnableRateLimiting(PoliticasDeLimite.Salesforce)]
     public IActionResult Salesforce() => NoContent();
+
+    [HttpGet("json")]
+    public RespostaExemplo Json() => new("Exemplo de resposta", ErroExemplo.RejeitadoPeloCrm, null);
 
     [HttpGet("requisicao")]
     public DadosDaRequisicaoExemplo Requisicao() =>

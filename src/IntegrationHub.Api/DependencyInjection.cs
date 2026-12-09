@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using Asp.Versioning;
 using IntegrationHub.Api.Authorization;
 using IntegrationHub.Api.ErrorHandling;
 using IntegrationHub.Application;
@@ -32,7 +35,14 @@ public static class DependencyInjection
 
         builder.Host.UseWolverine(opts => opts.ConfigurarWolverineComum());
 
-        builder.Services.AddControllers();
+        builder.Services.AddControllers().AddJsonOptions(opcoes => ConfigurarJson(opcoes.JsonSerializerOptions));
+        builder.Services.AddApiVersioning(opcoes =>
+            {
+                opcoes.DefaultApiVersion = new ApiVersion(1, 0);
+                opcoes.ApiVersionReader = new UrlSegmentApiVersionReader();
+                opcoes.ReportApiVersions = true;
+            })
+            .AddMvc();
         builder.Services.AddProblemDetails(opcoes => opcoes.CustomizeProblemDetails = CompletarProblemDetails);
         builder.Services.AddExceptionHandler<ProblemDetailsExceptionHandler>();
 
@@ -78,6 +88,14 @@ public static class DependencyInjection
         app.MapControllers();
 
         return app;
+    }
+
+    // Nomes em camelCase, enum como texto e propriedade nula mantida no JSON.
+    private static void ConfigurarJson(JsonSerializerOptions json)
+    {
+        json.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+        json.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
+        json.Converters.Add(new JsonStringEnumConverter());
     }
 
     private static void ConfigurarProxyConfiavel(ForwardedHeadersOptions opcoes, IConfiguration configuracao)
