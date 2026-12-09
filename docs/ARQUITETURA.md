@@ -21,7 +21,7 @@ todo trabalho assíncrono é um comando numa fila com nome próprio ([ADR-0005](
         │ HTTPS
         ▼
 ┌────────────────── IntegrationHub.Api (:5000) ───────────────────┐  REST (consultas na hora,  ┌────────────┐
-│ Controllers v1 · Swagger (só dev) · /alive · /health            │──────────────────────────►│            │
+│ Controllers v1 · Swagger por ambiente · /alive · /health        │──────────────────────────►│            │
 │ JWT Keycloak · rate limit · CORS · ProblemDetails               │  atualização imediata)     │            │
 │ Mediator (InvokeAsync): consultas, atualização imediata,        │                            │ Salesforce │
 │   pedidos de sincronismo, lote e exportação                     │                            │            │

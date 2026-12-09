@@ -162,7 +162,7 @@ NU1008). Todos são gratuitos. Versões conferidas em 03/12/2026 e atualizadas n
 | `Alba` | 9.0.0 | Apache 2.0 |
 | `WireMock.Net` | 2.36.0 | Apache 2.0 |
 | `Microsoft.AspNetCore.Mvc.Testing` (testes de integração, com o Alba) | 10.0.15 | MIT |
-| `TngTech.ArchUnitNET` (+ `.xUnitV3`) | 0.13.5 (ainda não usado; entra se as regras sobre tipos pedirem) | Apache 2.0 |
+| `TngTech.ArchUnitNET` (+ `.xUnitV3`) | 0.13.5 (fora por enquanto; [ADR-0037](adr/0037-testes-de-arquitetura-proprios.md)) | Apache 2.0 |
 
 **Atualizar pacote:** só com motivo, uma biblioteca por vez, lendo as notas da versão. O WolverineFx 6 e 7 exige .NET 9
 ou 10.
@@ -178,7 +178,7 @@ Aspire 17 ([ADR-0032](adr/0032-aspire-17-ambiente-local.md)). Toda imagem tem a 
 | Jobs | `integrationhub-jobs` | — | — |
 | PostgreSQL | `postgres`, banco `integrationhub-db` | `postgres:18.6` | 5432 (fixa) |
 | pgAdmin | filho do `postgres` | `dpage/pgadmin4:9.19.0` | Dinâmica |
-| RabbitMQ | `rabbitmq` | `rabbitmq:4.4-management` | 5672 (painel de gestão no dashboard) |
+| RabbitMQ | `rabbitmq` | `rabbitmq:4.4-management` | Dinâmica no host (5672 no container); painel de gestão no dashboard |
 | Keycloak | `keycloak` | `quay.io/keycloak/keycloak:26.8` | 8080 |
 | WireMock (simula o Salesforce; desligável) | `wiremock` | `wiremock/wiremock:3.13.2` | Dinâmica |
 | Grafana LGTM (opcional) | `observabilidade` | `grafana/otel-lgtm` (tag fixada quando entrar) | 3000 (Grafana) |
