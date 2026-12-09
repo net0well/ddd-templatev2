@@ -5,7 +5,7 @@
     "urlPathPattern": "/services/data/v[0-9.]+/(query|queryAll)/?",
     "queryParameters": {
       "q": {
-        "contains": "FROM Account"
+        "matches": ".*FROM Account(\\s.*)?"
       }
     }
   },
@@ -123,7 +123,7 @@
           "BillingCity": "Curitiba",
           "BillingState": "Paraná",
           "BillingCountry": "Brazil",
-          "SystemModstamp": "2026-12-09T16:54:30.000+0000",
+          "SystemModstamp": "2026-12-09T17:58:20.000+0000",
           "IsDeleted": false
         }
       ]

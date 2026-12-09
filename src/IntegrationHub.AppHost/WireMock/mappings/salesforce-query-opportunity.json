@@ -5,7 +5,7 @@
     "urlPathPattern": "/services/data/v[0-9.]+/(query|queryAll)/?",
     "queryParameters": {
       "q": {
-        "contains": "FROM Opportunity"
+        "matches": ".*FROM Opportunity(\\s.*)?"
       }
     }
   },
