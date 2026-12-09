@@ -19,6 +19,12 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Npgsql;
+using OpenTelemetry;
+using OpenTelemetry.Logs;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 using Wolverine;
 
 namespace IntegrationHub.Api;
@@ -28,6 +34,7 @@ public static class DependencyInjection
     public static WebApplicationBuilder AddIntegrationHubApi(this WebApplicationBuilder builder)
     {
         builder.Services.AddSingleton(TimeProvider.System);
+        AdicionarTelemetria(builder);
 
         builder.Services
             .AddApplication(builder.Configuration)
@@ -94,6 +101,30 @@ public static class DependencyInjection
         app.MapControllers();
 
         return app;
+    }
+
+    // O endpoint OTLP vem da variável padrão OTEL_EXPORTER_OTLP_ENDPOINT.
+    private static void AdicionarTelemetria(WebApplicationBuilder builder)
+    {
+        builder.Services.AddOpenTelemetry()
+            .ConfigureResource(recurso => recurso.AddService("integrationhub-api"))
+            .WithTracing(tracing => tracing
+                .AddAspNetCoreInstrumentation()
+                .AddHttpClientInstrumentation()
+                .AddNpgsql()
+                .AddSource("Wolverine"))
+            .WithMetrics(metrics => metrics
+                .AddAspNetCoreInstrumentation()
+                .AddHttpClientInstrumentation()
+                .AddRuntimeInstrumentation()
+                .AddMeter("Wolverine"))
+            .UseOtlpExporter();
+
+        builder.Logging.AddOpenTelemetry(logs =>
+        {
+            logs.IncludeFormattedMessage = true;
+            logs.IncludeScopes = true;
+        });
     }
 
     private static void AdicionarHealthChecks(IServiceCollection services)

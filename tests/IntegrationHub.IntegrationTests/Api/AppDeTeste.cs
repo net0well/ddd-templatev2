@@ -34,6 +34,8 @@ public sealed class AppDeTeste(Infraestrutura infraestrutura) : IAsyncLifetime
             builder.UseSetting("ConnectionStrings:rabbitmq", infraestrutura.ConnectionStringDoRabbitMq);
             builder.UseSetting("Autenticacao:Authority", infraestrutura.AuthorityDoKeycloak);
             builder.UseSetting("Autenticacao:Audience", TokenDeTeste.Audience);
+            builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", infraestrutura.EnderecoDoColetorDeTelemetria);
+            builder.UseSetting("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf");
             builder.ConfigureTestServices(services =>
             {
                 services.AddControllers().AddApplicationPart(typeof(AppDeTeste).Assembly);
