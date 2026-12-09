@@ -6,5 +6,5 @@ namespace IntegrationHub.Infrastructure;
 public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services) =>
-        services.AddServicosMarcados(typeof(DependencyInjection).Assembly);
+        services.AddInjectableServices(typeof(DependencyInjection).Assembly);
 }

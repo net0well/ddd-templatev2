@@ -218,7 +218,7 @@ Cada linha foi conferida na documentação oficial (link na última coluna).
 | Design-time factory sem `UseSnakeCaseNamingConvention` | Migration com nomes errados | Repetir as opções do runtime | [Design-time DbContext](https://learn.microsoft.com/ef/core/cli/dbcontext-creation) |
 | Fuso IANA em container sem ICU | Exceção em `FindSystemTimeZoneById` | Imagem com ICU; sem `InvariantGlobalization` | [Globalization and ICU](https://learn.microsoft.com/dotnet/core/extensions/globalization-icu) |
 | Exemplo antigo do CsvHelper | Não compila na 34 | Seguir a documentação da 34 | [CsvHelper](https://joshclose.github.io/CsvHelper/writing.html) |
-| `AddServicosMarcados` chamado duas vezes no mesmo assembly | Registros duplicados | Uma vez por assembly | [Scrutor](https://github.com/khellang/Scrutor#scanning) |
+| `AddInjectableServices` chamado duas vezes no mesmo assembly | Registros duplicados | Uma vez por assembly | [Scrutor](https://github.com/khellang/Scrutor#scanning) |
 | Mensagens do FluentValidation em inglês | Texto para o usuário em inglês | `ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("pt-BR")` | [Localization](https://docs.fluentvalidation.net/en/latest/localization.html) |
 | Realm do Keycloak alterado e importado de novo | Importação pulada (o realm já existe) | Apagar o volume do Keycloak no dev | [Import/export](https://www.keycloak.org/server/importExport) |
 | Testcontainers sem tag de imagem | Versão diferente do AppHost; o construtor sem imagem (`new PostgreSqlBuilder()`) também é obsoleto e vira erro de build | Construtor com a imagem e a tag do AppHost (`new PostgreSqlBuilder("postgres:18.6")`) | [Testcontainers](https://dotnet.testcontainers.org/modules/postgres/) |

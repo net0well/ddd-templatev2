@@ -3,9 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace IntegrationHub.Application.Common.Lifetimes;
 
-public static class ServicosMarcadosExtensions
+public static class InjectableServicesExtensions
 {
-    public static IServiceCollection AddServicosMarcados(this IServiceCollection services, Assembly assembly) =>
+    public static IServiceCollection AddInjectableServices(this IServiceCollection services, Assembly assembly) =>
         services.Scan(scan => scan
             .FromAssemblies(assembly)
             .AddClasses(classes => classes.AssignableTo<IInjectScoped>())

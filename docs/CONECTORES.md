@@ -206,7 +206,7 @@ public static class DependencyInjection
                 resiliencia.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(90);
             });
 
-        services.AddServicosMarcados(typeof(DependencyInjection).Assembly);
+        services.AddInjectableServices(typeof(DependencyInjection).Assembly);
 
         return services;
     }

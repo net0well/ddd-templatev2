@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace IntegrationHub.Application.Tests.Common.Lifetimes;
 
-public sealed class ServicosMarcadosExtensionsTests
+public sealed class InjectableServicesExtensionsTests
 {
     private readonly ServiceCollection _services = new();
 
@@ -15,9 +15,9 @@ public sealed class ServicosMarcadosExtensionsTests
     public void DeveRegistrarPelaInterfaceNoCicloDaMarca_QuandoClasseForMarcada(
         Type servico, Type implementacao, ServiceLifetime ciclo)
     {
-        var assembly = typeof(ServicosMarcadosExtensionsTests).Assembly;
+        var assembly = typeof(InjectableServicesExtensionsTests).Assembly;
 
-        _services.AddServicosMarcados(assembly);
+        _services.AddInjectableServices(assembly);
 
         var registro = _services.Where(descritor => descritor.ServiceType == servico).ShouldHaveSingleItem();
         registro.ImplementationType.ShouldBe(implementacao);
@@ -27,9 +27,9 @@ public sealed class ServicosMarcadosExtensionsTests
     [Fact]
     public void DeveNaoRegistrarAsInterfacesMarcadoras_QuandoClassesForemMarcadas()
     {
-        var assembly = typeof(ServicosMarcadosExtensionsTests).Assembly;
+        var assembly = typeof(InjectableServicesExtensionsTests).Assembly;
 
-        _services.AddServicosMarcados(assembly);
+        _services.AddInjectableServices(assembly);
 
         _services.ShouldNotContain(descritor => descritor.ServiceType == typeof(IInjectScoped)
             || descritor.ServiceType == typeof(IInjectTransient)

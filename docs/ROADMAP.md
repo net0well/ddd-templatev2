@@ -9,7 +9,7 @@ passa pelo fluxo de [SDD.md](SDD.md) (spec → plano → tarefas).
       e `IntegrationHub.slnx`.
 - [x] Escolher a ferramenta de SDD: GitHub Spec Kit ([SDD.md](SDD.md#1-ferramenta)).
 - [x] Projetos com as referências permitidas e `IntegrationHub.ArchitectureTests`.
-- [x] Interfaces de ciclo de vida + `AddServicosMarcados` (Scrutor).
+- [x] Interfaces de ciclo de vida + `AddInjectableServices` (Scrutor).
 - [x] AppHost: PostgreSQL, RabbitMQ, Keycloak (realm `integrationhub`) e WireMock, com tags de imagem fixas
       ([ADR-0032](adr/0032-aspire-17-ambiente-local.md)).
 - [ ] **Org Salesforce Developer Edition** com usuário de integração e External Client App (client credentials); gravar

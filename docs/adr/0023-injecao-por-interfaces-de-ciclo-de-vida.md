@@ -12,7 +12,7 @@ Registrar cada repositório, query service e adapter à mão no `DependencyInjec
 - **Interfaces marcadoras** em `Application/Common/Lifetimes`: `IInjectScoped`, `IInjectTransient` e `IInjectSingleton`.
 - **A classe declara o próprio ciclo de vida** implementando uma delas
   (`ContaRepository : IContaRepository, IInjectScoped`).
-- **Registro:** uma extensão `AddServicosMarcados(assembly)` usa o **Scrutor** (7.x, MIT) para registrar pelas interfaces
+- **Registro:** uma extensão `AddInjectableServices(assembly)` usa o **Scrutor** (7.x, MIT) para registrar pelas interfaces
   implementadas. Cada `DependencyInjection.cs` chama a extensão para o próprio assembly.
 - **Não são marcados:** `DbContext`, `HttpClient` tipado, `DelegatingHandler`, options, handlers e jobs.
 - **Registro pelo tipo, nunca por lambda:** o Wolverine descobre que um handler usa o banco pelas dependências
