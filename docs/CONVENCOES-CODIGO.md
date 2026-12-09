@@ -2,7 +2,7 @@
 
 As decisões estão nos ADRs [0022](adr/0022-organizacao-do-codigo.md), [0023](adr/0023-injecao-por-interfaces-de-ciclo-de-vida.md),
 [0024](adr/0024-nomes-em-portugues.md), [0025](adr/0025-timeprovider-e-guid-v7.md) e
-[0030](adr/0030-salesforce-fora-da-transacao.md). O passo a passo de cada tipo de mudança está no
+[0030](adr/0030-salesforce-fora-da-transacao.md) e [0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md). O passo a passo de cada tipo de mudança está no
 [GUIA-DE-IMPLEMENTACAO.md](GUIA-DE-IMPLEMENTACAO.md).
 
 ## 1. Regras gerais
@@ -16,7 +16,12 @@ As decisões estão nos ADRs [0022](adr/0022-organizacao-do-codigo.md), [0023](a
 Demais regras:
 
 - **Um tipo por arquivo**, com o arquivo nomeado como o tipo.
-- **Namespace igual ao caminho da pasta**, no escopo do arquivo (`namespace X;`).
+- **Namespace igual ao caminho da pasta**, no escopo do arquivo (`namespace X;`); o build barra a diferença (IDE0130).
+- **Nada solto na raiz:** na raiz de cada projeto de `src/` só ficam o `DependencyInjection.cs` e, nos executáveis, o
+  `Program.cs`. Todo o resto vai para uma pasta do assunto; pastas técnicas em inglês (`Context/`, `Helpers/`,
+  `Exceptions/`...). O teste `OrganizacaoTests` confere.
+- **Compartilhado:** tipo-base sem dependência (entidade, regra, exceção de domínio) fica no `IntegrationHub.SharedKernel`;
+  peça compartilhada que precisa de pacote fica no `Application/Common`, na pasta do assunto.
 - **Classes:** `sealed` por padrão. Command, Request, Response e DTO são `sealed record`.
 - **Visibilidade:** repositórios, query services, adapters e handlers são `public` (o Scrutor só registra tipos públicos,
   e o Wolverine precisa enxergar as dependências).
@@ -154,11 +159,18 @@ public static class InjectableServicesExtensions
 
 ## 6. Domain
 
+A base do domínio fica no projeto `IntegrationHub.SharedKernel`, sem pacote e sem referência. O `Domain` referencia só ele.
+
+```
+IntegrationHub.SharedKernel/
+├─ Primitives/   Entity.cs
+├─ Rules/        IBusinessRule.cs
+└─ Exceptions/   DomainException.cs · BusinessRuleViolationException.cs
+```
+
 ```
 IntegrationHub.Domain/
-├─ Common/
-│  ├─ Entity.cs · IBusinessRule.cs · DomainException.cs · BusinessRuleViolationException.cs
-│  └─ ObjetoCrm.cs
+├─ Crm/               ObjetoCrm.cs
 ├─ Contas/            Conta.cs · DadosConta.cs · IContaRepository.cs
 ├─ Contatos/          Contato.cs · DadosContato.cs · IContatoRepository.cs
 ├─ Oportunidades/     Oportunidade.cs · DadosOportunidade.cs · IOportunidadeRepository.cs
@@ -208,11 +220,13 @@ public sealed class SomenteSincronizacaoEmAndamentoPodeMudarRule(StatusSincroniz
 IntegrationHub.Application/
 ├─ DependencyInjection.cs
 ├─ Common/
-│  ├─ NotFoundException.cs · ConflictException.cs · RejeitadoPeloCrmException.cs
-│  ├─ PagedResponse.cs · Validacoes.cs
-│  ├─ IntegrationHubMetrics.cs                  (métricas próprias, IInjectSingleton, criado por IMeterFactory)
+│  ├─ Exceptions/  NotFoundException.cs · ConflictException.cs · RejeitadoPeloCrmException.cs
+│  ├─ Pagination/  PagedResponse.cs
+│  ├─ Validation/  Validacoes.cs
 │  ├─ Options/     SincronismoOptions.cs · AtualizacoesEmLoteOptions.cs · ExportacoesOptions.cs
-│  └─ Lifetimes/   IInjectScoped.cs · IInjectTransient.cs · IInjectSingleton.cs · InjectableServicesExtensions.cs
+│  ├─ Lifetimes/   IInjectScoped.cs · IInjectTransient.cs · IInjectSingleton.cs · InjectableServicesExtensions.cs
+│  ├─ Status/      SituacaoDependencia.cs
+│  └─ Metrics/     IntegrationHubMetrics.cs   (métricas próprias, IInjectSingleton, criado por IMeterFactory)
 ├─ Ports/
 │  ├─ ICrmContaPort.cs · ICrmContatoPort.cs · ICrmOportunidadePort.cs     (leitura incremental e atualização imediata)
 │  ├─ ICrmLeadPort.cs · ICrmCasoPort.cs · ICrmProdutoPort.cs              (consulta na hora)
@@ -474,7 +488,7 @@ public sealed class AtualizarContasEmLoteValidator : AbstractValidator<Atualizar
 }
 ```
 
-`Common/Validacoes.cs` guarda as regras repetidas:
+`Common/Validation/Validacoes.cs` guarda as regras repetidas:
 - `IdCrm()`: 18 caracteres alfanuméricos;
 - `TextoAlteravel(tamanho)`: se informado, não vazio, sem `#N/A` e dentro do tamanho;
 - `PaginaDentroDoLimiteDoCrm(...)`: no máximo 2.000 registros pulados.
@@ -526,7 +540,7 @@ public sealed class ObterContaHandler(IContaQueries contas)
 ```
 
 ```csharp
-namespace IntegrationHub.Application.Common;
+namespace IntegrationHub.Application.Common.Pagination;
 
 public sealed record PagedResponse<T>(IReadOnlyList<T> Itens, int Pagina, int TamanhoPagina, bool TemProximaPagina)
 {
@@ -585,10 +599,13 @@ marca `Falhou`.
 
 ```
 IntegrationHub.Persistence/
-├─ IntegrationHubDbContext.cs
-├─ IntegrationHubDbContextFactory.cs        (só para o dotnet ef)
-├─ SchemaHelper.cs
-├─ Like.cs                                  (escapa % e _ nas buscas por texto)
+├─ Context/
+│  ├─ IntegrationHubDbContext.cs
+│  ├─ IntegrationHubDbContextOptions.cs     (opções iguais no runtime e no dotnet ef)
+│  └─ IntegrationHubDbContextFactory.cs     (só para o dotnet ef)
+├─ Helpers/
+│  ├─ SchemaHelper.cs
+│  └─ Like.cs                               (escapa % e _ nas buscas por texto)
 ├─ Configurations/
 │  ├─ ContaConfiguration.cs · ContatoConfiguration.cs · OportunidadeConfiguration.cs
 │  └─ ExecucaoSincronizacaoConfiguration.cs · AtualizacaoEmLoteConfiguration.cs · ExportacaoConfiguration.cs
@@ -603,7 +620,7 @@ IntegrationHub.Persistence/
 ```
 
 ```csharp
-namespace IntegrationHub.Persistence;
+namespace IntegrationHub.Persistence.Helpers;
 
 public static class SchemaHelper
 {
@@ -757,8 +774,10 @@ IntegrationHub.Connectors.Salesforce/
 ├─ Adapters/        SalesforceContaAdapter · SalesforceContatoAdapter · SalesforceOportunidadeAdapter
 │                   SalesforceLeadAdapter · SalesforceCasoAdapter · SalesforceProdutoAdapter
 │                   SalesforceAtualizacaoEmLoteAdapter · SalesforceFormatadorAtualizacaoEmLote
-├─ Autenticacao/    ISalesforceTokenProvider · SalesforceTokenProvider · SalesforceAutenticacaoHandler
-├─ SalesforceClient.cs · SalesforceUsoDaApiHandler.cs · SalesforceOptions.cs · SoqlHelper.cs
+├─ Authentication/  ISalesforceTokenProvider · SalesforceTokenProvider · SalesforceAutenticacaoHandler
+├─ Http/            SalesforceClient · SalesforceUsoDaApiHandler
+├─ Options/         SalesforceOptions
+├─ Helpers/         SoqlHelper
 ├─ ExternalModels/  (formato JSON do Salesforce, um tipo por arquivo)
 ├─ Mappers/         ContaMapper · ContatoMapper · ... · CsvMapper · ColecaoMapper
 └─ DependencyInjection.cs
@@ -772,13 +791,15 @@ Detalhes em [CONECTORES.md](CONECTORES.md).
 IntegrationHub.Api/
 ├─ Controllers/
 │  ├─ ApiControllerBase.cs
-│  └─ v1/  ContasController · ContatosController · OportunidadesController
+│  └─ v1/  StatusController
+│          ContasController · ContatosController · OportunidadesController
 │          LeadsController · CasosController · ProdutosController
 │          SincronizacoesController · AtualizacoesEmLoteController · ExportacoesController
-├─ Authorization/  Politicas · KeycloakRolesClaimsTransformation
-├─ ErrorHandling/  ProblemDetailsExceptionHandler
+├─ Authorization/  Politicas · PoliticasDeLimite · KeycloakRolesClaimsTransformation
+├─ ErrorHandling/  ProblemDetailsExceptionHandler · ProblemDetailsDeAutorizacao · CodigosDeErro · TitulosDeErro
+├─ HealthChecks/   RabbitMqHealthCheck · KeycloakHealthCheck · Dependencias (nomes e tag)
+├─ Status/         InformacoesDaAplicacao · VerificadorDeDependencias
 ├─ Swagger/        ConfigurarSwaggerPorVersao
-├─ Hangfire/       HangfireBasicAuthFilter
 ├─ Properties/launchSettings.json   (porta 5000)
 ├─ appsettings.json · appsettings.Development.json
 ├─ DependencyInjection.cs
@@ -913,11 +934,11 @@ Jobs/Program.cs ─► Jobs/DependencyInjection.cs ─┘
 
 | Projeto | O que registra |
 |---|---|
-| `Api` | Telemetria, health checks, autenticação, policies, rate limit, CORS, controllers, ProblemDetails, versionamento, Swagger, painel do Hangfire, Wolverine (sem consumir filas) e as camadas de baixo |
+| `Api` | Telemetria, health checks, autenticação, policies, rate limit, CORS, proxy confiável, controllers, ProblemDetails, versionamento, Swagger, Wolverine (sem consumir filas) e as camadas de baixo. O painel do Hangfire fica no projeto Web ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) |
 | `Jobs` | Telemetria, servidor do Hangfire e jobs recorrentes, Wolverine (consumindo as filas) e as camadas de baixo |
 | `Application` | Options (`SincronismoOptions`, `AtualizacoesEmLoteOptions`, `ExportacoesOptions`), idioma pt-BR do FluentValidation e `AddInjectableServices` do próprio assembly |
 | `Persistence` | `IntegrationHubDbContext` (integrado ao Wolverine) e `AddInjectableServices` |
-| `Infrastructure` | Configuração comum do Wolverine (persistência, RabbitMQ, filas, políticas de erro), armazenamento do Hangfire e `AddInjectableServices` (gerador de CSV) |
+| `Infrastructure` | `ConfigurarWolverineComum` (validação, descoberta dos handlers e, a partir da Fase 3, persistência, RabbitMQ, filas e políticas de erro), armazenamento do Hangfire e `AddInjectableServices` (gerador de CSV) |
 | `Connectors.Salesforce` | Options, HybridCache, `HttpClient` com autenticação e resiliência, e `AddInjectableServices` |
 
 ```csharp
