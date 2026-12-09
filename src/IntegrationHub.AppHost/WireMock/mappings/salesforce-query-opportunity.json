@@ -1,0 +1,109 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/services/data/v[0-9.]+/(query|queryAll)/?",
+    "queryParameters": {
+      "q": {
+        "contains": "FROM Opportunity"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=UTF-8"
+    },
+    "jsonBody": {
+      "totalSize": 5,
+      "done": true,
+      "records": [
+        {
+          "attributes": {
+            "type": "Opportunity",
+            "url": "/services/data/v68.0/sobjects/Opportunity/006gL00000aqXzFQAU"
+          },
+          "Id": "006gL00000aqXzFQAU",
+          "AccountId": "001gL00002ICAD7QAP",
+          "Name": "Oportunidade Teste 01",
+          "StageName": "Prospecting",
+          "Amount": 10000.0,
+          "CloseDate": "2027-01-15",
+          "Probability": 10.0,
+          "IsClosed": false,
+          "IsWon": false,
+          "SystemModstamp": "2026-12-09T16:21:48.000+0000",
+          "IsDeleted": false
+        },
+        {
+          "attributes": {
+            "type": "Opportunity",
+            "url": "/services/data/v68.0/sobjects/Opportunity/006gL00000aqXzGQAU"
+          },
+          "Id": "006gL00000aqXzGQAU",
+          "AccountId": "001gL00002ICAD8QAP",
+          "Name": "Oportunidade Teste 02",
+          "StageName": "Qualification",
+          "Amount": 20000.0,
+          "CloseDate": "2027-02-15",
+          "Probability": 10.0,
+          "IsClosed": false,
+          "IsWon": false,
+          "SystemModstamp": "2026-12-09T16:21:48.000+0000",
+          "IsDeleted": false
+        },
+        {
+          "attributes": {
+            "type": "Opportunity",
+            "url": "/services/data/v68.0/sobjects/Opportunity/006gL00000aqXzHQAU"
+          },
+          "Id": "006gL00000aqXzHQAU",
+          "AccountId": "001gL00002ICAD9QAP",
+          "Name": "Oportunidade Teste 03",
+          "StageName": "Negotiation/Review",
+          "Amount": 30000.0,
+          "CloseDate": "2027-03-15",
+          "Probability": 90.0,
+          "IsClosed": false,
+          "IsWon": false,
+          "SystemModstamp": "2026-12-09T16:21:48.000+0000",
+          "IsDeleted": false
+        },
+        {
+          "attributes": {
+            "type": "Opportunity",
+            "url": "/services/data/v68.0/sobjects/Opportunity/006gL00000aqXzIQAU"
+          },
+          "Id": "006gL00000aqXzIQAU",
+          "AccountId": "001gL00002ICADAQA5",
+          "Name": "Oportunidade Teste 04",
+          "StageName": "Closed Won",
+          "Amount": 40000.0,
+          "CloseDate": "2027-04-15",
+          "Probability": 100.0,
+          "IsClosed": true,
+          "IsWon": true,
+          "SystemModstamp": "2026-12-09T16:21:48.000+0000",
+          "IsDeleted": false
+        },
+        {
+          "attributes": {
+            "type": "Opportunity",
+            "url": "/services/data/v68.0/sobjects/Opportunity/006gL00000aqXzJQAU"
+          },
+          "Id": "006gL00000aqXzJQAU",
+          "AccountId": "001gL00002ICADBQA5",
+          "Name": "Oportunidade Teste 05",
+          "StageName": "Closed Lost",
+          "Amount": 50000.0,
+          "CloseDate": "2027-05-15",
+          "Probability": 0.0,
+          "IsClosed": true,
+          "IsWon": false,
+          "SystemModstamp": "2026-12-09T16:21:48.000+0000",
+          "IsDeleted": false
+        }
+      ]
+    }
+  }
+}

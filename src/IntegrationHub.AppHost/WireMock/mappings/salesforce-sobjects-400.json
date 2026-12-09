@@ -1,0 +1,27 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "PATCH",
+    "urlPathPattern": "/services/data/v[0-9.]+/sobjects/[A-Za-z]+/[A-Za-z0-9]{15,18}",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$.AccountNumber"
+      }
+    ]
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "Content-Type": "application/json;charset=UTF-8"
+    },
+    "jsonBody": [
+      {
+        "message": "Unable to create/update fields: AccountNumber. Please check the security settings of this field and verify that it is read/write for your profile or permission set.",
+        "errorCode": "INVALID_FIELD_FOR_INSERT_UPDATE",
+        "fields": [
+          "AccountNumber"
+        ]
+      }
+    ]
+  }
+}

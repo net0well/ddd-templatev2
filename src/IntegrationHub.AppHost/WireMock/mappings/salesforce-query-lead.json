@@ -1,0 +1,80 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/services/data/v[0-9.]+/(query|queryAll)/?",
+    "queryParameters": {
+      "q": {
+        "contains": "FROM Lead"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=UTF-8"
+    },
+    "jsonBody": {
+      "totalSize": 4,
+      "done": true,
+      "records": [
+        {
+          "attributes": {
+            "type": "Lead",
+            "url": "/services/data/v68.0/sobjects/Lead/00QgL00000m8lSjUAI"
+          },
+          "Id": "00QgL00000m8lSjUAI",
+          "Name": "Lara Teste",
+          "Company": "Empresa Teste A",
+          "Email": "lara.teste@example.com",
+          "Phone": "+55 11 5555-0300",
+          "Status": "Open - Not Contacted",
+          "LeadSource": "Web",
+          "CreatedDate": "2026-12-09T16:21:33.000+0000"
+        },
+        {
+          "attributes": {
+            "type": "Lead",
+            "url": "/services/data/v68.0/sobjects/Lead/00QgL00000m8lSkUAI"
+          },
+          "Id": "00QgL00000m8lSkUAI",
+          "Name": "Marcos Exemplo",
+          "Company": "Empresa Teste B",
+          "Email": "marcos.exemplo@example.com",
+          "Phone": "+55 11 5555-0310",
+          "Status": "Working - Contacted",
+          "LeadSource": "Phone Inquiry",
+          "CreatedDate": "2026-12-09T16:21:33.000+0000"
+        },
+        {
+          "attributes": {
+            "type": "Lead",
+            "url": "/services/data/v68.0/sobjects/Lead/00QgL00000m8lSlUAI"
+          },
+          "Id": "00QgL00000m8lSlUAI",
+          "Name": "Nina Ficticia",
+          "Company": "Empresa Teste C",
+          "Email": "nina.ficticia@example.com",
+          "Phone": "+55 11 5555-0320",
+          "Status": "Open - Not Contacted",
+          "LeadSource": "Partner Referral",
+          "CreatedDate": "2026-12-09T16:21:33.000+0000"
+        },
+        {
+          "attributes": {
+            "type": "Lead",
+            "url": "/services/data/v68.0/sobjects/Lead/00QgL00000m8lSmUAI"
+          },
+          "Id": "00QgL00000m8lSmUAI",
+          "Name": "Otavio Amostra",
+          "Company": "Empresa Teste D",
+          "Email": "otavio.amostra@example.com",
+          "Phone": "+55 11 5555-0330",
+          "Status": "Working - Contacted",
+          "LeadSource": "Web",
+          "CreatedDate": "2026-12-09T16:21:33.000+0000"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "PUT",
+    "urlPathPattern": "/services/data/v[0-9.]+/jobs/ingest/[A-Za-z0-9]{15,18}/batches"
+  },
+  "response": {
+    "status": 201
+  }
+}

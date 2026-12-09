@@ -1,0 +1,132 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/services/data/v[0-9.]+/(query|queryAll)/?",
+    "queryParameters": {
+      "q": {
+        "contains": "FROM Account"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=UTF-8"
+    },
+    "jsonBody": {
+      "totalSize": 6,
+      "done": true,
+      "records": [
+        {
+          "attributes": {
+            "type": "Account",
+            "url": "/services/data/v68.0/sobjects/Account/001gL00002ICAD8QAP"
+          },
+          "Id": "001gL00002ICAD8QAP",
+          "Name": "Conta Teste 02 Ltda",
+          "AccountNumber": "CT-1002",
+          "Type": "Prospect",
+          "Industry": "Manufacturing",
+          "Phone": "+55 11 5555-0102",
+          "Website": "https://conta2.example.com",
+          "BillingCity": "Sao Paulo",
+          "BillingState": "São Paulo",
+          "BillingCountry": "Brazil",
+          "SystemModstamp": "2026-12-09T16:21:48.000+0000",
+          "IsDeleted": false
+        },
+        {
+          "attributes": {
+            "type": "Account",
+            "url": "/services/data/v68.0/sobjects/Account/001gL00002ICAD9QAP"
+          },
+          "Id": "001gL00002ICAD9QAP",
+          "Name": "Conta Teste 03 Ltda",
+          "AccountNumber": "CT-1003",
+          "Type": "Customer - Direct",
+          "Industry": "Technology",
+          "Phone": "+55 11 5555-0103",
+          "Website": "https://conta3.example.com",
+          "BillingCity": "Belo Horizonte",
+          "BillingState": "Minas Gerais",
+          "BillingCountry": "Brazil",
+          "SystemModstamp": "2026-12-09T16:21:48.000+0000",
+          "IsDeleted": false
+        },
+        {
+          "attributes": {
+            "type": "Account",
+            "url": "/services/data/v68.0/sobjects/Account/001gL00002ICADAQA5"
+          },
+          "Id": "001gL00002ICADAQA5",
+          "Name": "Conta Teste 04 Ltda",
+          "AccountNumber": "CT-1004",
+          "Type": "Prospect",
+          "Industry": "Retail",
+          "Phone": "+55 11 5555-0104",
+          "Website": "https://conta4.example.com",
+          "BillingCity": "Porto Alegre",
+          "BillingState": "Rio Grande do Sul",
+          "BillingCountry": "Brazil",
+          "SystemModstamp": "2026-12-09T16:21:48.000+0000",
+          "IsDeleted": false
+        },
+        {
+          "attributes": {
+            "type": "Account",
+            "url": "/services/data/v68.0/sobjects/Account/001gL00002ICADBQA5"
+          },
+          "Id": "001gL00002ICADBQA5",
+          "Name": "Conta Teste 05 Ltda",
+          "AccountNumber": "CT-1005",
+          "Type": "Customer - Direct",
+          "Industry": "Energy",
+          "Phone": "+55 11 5555-0105",
+          "Website": "https://conta5.example.com",
+          "BillingCity": "Campinas",
+          "BillingState": "São Paulo",
+          "BillingCountry": "Brazil",
+          "SystemModstamp": "2026-12-09T16:21:48.000+0000",
+          "IsDeleted": false
+        },
+        {
+          "attributes": {
+            "type": "Account",
+            "url": "/services/data/v68.0/sobjects/Account/001gL00002IDMCDQA5"
+          },
+          "Id": "001gL00002IDMCDQA5",
+          "Name": "Conta Lixeira Teste",
+          "AccountNumber": null,
+          "Type": null,
+          "Industry": null,
+          "Phone": null,
+          "Website": null,
+          "BillingCity": null,
+          "BillingState": null,
+          "BillingCountry": "Brazil",
+          "SystemModstamp": "2026-12-09T16:48:18.000+0000",
+          "IsDeleted": true
+        },
+        {
+          "attributes": {
+            "type": "Account",
+            "url": "/services/data/v68.0/sobjects/Account/001gL00002ICAD7QAP"
+          },
+          "Id": "001gL00002ICAD7QAP",
+          "Name": "Conta Teste 01 Ltda",
+          "AccountNumber": "CT-1001",
+          "Type": "Customer - Direct",
+          "Industry": "Agriculture",
+          "Phone": "+55 11 5555-0101",
+          "Website": "https://conta1.example.com",
+          "BillingCity": "Curitiba",
+          "BillingState": "Paraná",
+          "BillingCountry": "Brazil",
+          "SystemModstamp": "2026-12-09T16:54:30.000+0000",
+          "IsDeleted": false
+        }
+      ]
+    }
+  }
+}
