@@ -300,14 +300,13 @@ curl -o contas.csv http://localhost:5000/api/v1/exportacoes/<id>/arquivo -H "Aut
 
 - **Sincronismo agendado e acompanhamento dos lotes:** rodam sozinhos no Jobs. Para não esperar, use "Trigger now" no
   painel do Hangfire.
-- **Filas:** o painel do RabbitMQ mostra as quatro filas e as filas `-erros`.
+- **Filas:** o painel do RabbitMQ mostra as cinco filas e as filas `-erros`.
 
 ## 9. Problemas comuns
 
 | Sintoma | Causa provável |
 |---|---|
 | 401 com token válido | Falta o Audience Mapper ou o `Authority` difere do `iss` do token |
-| 401 no painel do Hangfire | Senha não configurada nos User Secrets da Api |
 | `invalid_client` ou `invalid_grant` ao pedir o token do Salesforce | Consumer Key ou Secret errados, ou o fluxo Client Credentials sem o usuário de integração configurado |
 | 401 do Salesforce mesmo depois de renovar o token | Usuário de integração sem `API Enabled`, ou app sem o escopo `api` |
 | `REQUEST_LIMIT_EXCEEDED` | Cota diária da org esgotada; volte ao WireMock até a janela de 24 h liberar |
