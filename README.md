@@ -17,7 +17,7 @@ Aplicação em **.NET 10** que integra com o **Salesforce**, com **DDD**, **arqu
 │ Consultas (cópia local ou Salesforce na hora)       │   │ Filas: sincronizar contas/contatos/oport.,  │
 │ Atualização imediata · pedidos de sincronismo,      │   │        enviar atualização em lote,          │
 │ lote e exportação                                   │   │        gerar exportação                     │
-│ Swagger · /hangfire · Keycloak · ProblemDetails     │   │ Hangfire: sincronismo (15 min), lotes       │
+│ Swagger · /status · Keycloak · ProblemDetails       │   │ Hangfire: sincronismo (15 min), lotes       │
 │ Envia comandos ─────────► RabbitMQ ──────────────────►│ (1 min), expiração de exportações (1 h)      │
 └────────────────────────┬────────────────────────────┘   └─────────────────┬───────────────────────────┘
                          └──────────────────► PostgreSQL ◄───────────────────┘
