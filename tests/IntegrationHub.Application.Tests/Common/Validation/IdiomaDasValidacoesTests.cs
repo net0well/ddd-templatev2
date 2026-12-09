@@ -1,10 +1,10 @@
 using System.Globalization;
 using FluentValidation;
-using IntegrationHub.Application.Tests.Common.Exemplos;
+using IntegrationHub.Application.Tests.Common.Validation.Exemplos;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace IntegrationHub.Application.Tests.Common;
+namespace IntegrationHub.Application.Tests.Common.Validation;
 
 public sealed class IdiomaDasValidacoesTests
 {

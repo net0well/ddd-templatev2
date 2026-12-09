@@ -1,4 +1,4 @@
-namespace IntegrationHub.Application.Common;
+namespace IntegrationHub.Application.Common.Pagination;
 
 public sealed record PagedResponse<T>(IReadOnlyList<T> Itens, int Pagina, int TamanhoPagina, bool TemProximaPagina)
 {

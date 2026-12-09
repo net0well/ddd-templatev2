@@ -1,4 +1,4 @@
-namespace IntegrationHub.Application.Common;
+namespace IntegrationHub.Application.Common.Exceptions;
 
 public sealed class NotFoundException(string codigo, string mensagem) : Exception(mensagem)
 {

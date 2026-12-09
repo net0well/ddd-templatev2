@@ -1,4 +1,4 @@
-using IntegrationHub.Application.Common;
+using IntegrationHub.Application.Common.Status;
 
 namespace IntegrationHub.Application.TransferObjects.Status;
 

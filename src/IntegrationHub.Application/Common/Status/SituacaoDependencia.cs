@@ -1,4 +1,4 @@
-namespace IntegrationHub.Application.Common;
+namespace IntegrationHub.Application.Common.Status;
 
 public enum SituacaoDependencia
 {

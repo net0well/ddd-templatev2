@@ -1,4 +1,4 @@
-using IntegrationHub.Application.Common;
+using IntegrationHub.Application.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Polly.CircuitBreaker;
 

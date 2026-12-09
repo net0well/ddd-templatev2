@@ -1,8 +1,8 @@
 using FluentValidation;
-using IntegrationHub.Application.Common;
-using IntegrationHub.Application.Tests.Common.Exemplos;
+using IntegrationHub.Application.Common.Validation;
+using IntegrationHub.Application.Tests.Common.Validation.Exemplos;
 
-namespace IntegrationHub.Application.Tests.Common;
+namespace IntegrationHub.Application.Tests.Common.Validation;
 
 public sealed class ValidacoesTests
 {

@@ -1,5 +1,5 @@
 using FluentValidation;
-using IntegrationHub.Application.Common;
+using IntegrationHub.Application.Common.Validation;
 
 namespace IntegrationHub.IntegrationTests.Api.Exemplos;
 

@@ -1,6 +1,6 @@
-using IntegrationHub.Application.Common;
+using IntegrationHub.Application.Common.Exceptions;
 
-namespace IntegrationHub.Application.Tests.Common;
+namespace IntegrationHub.Application.Tests.Common.Exceptions;
 
 public sealed class ExcecoesTests
 {

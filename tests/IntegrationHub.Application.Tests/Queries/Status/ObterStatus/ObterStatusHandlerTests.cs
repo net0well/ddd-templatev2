@@ -1,6 +1,6 @@
 using FakeItEasy;
 using IntegrationHub.Application.Abstractions;
-using IntegrationHub.Application.Common;
+using IntegrationHub.Application.Common.Status;
 using IntegrationHub.Application.Queries.Status.ObterStatus;
 using IntegrationHub.Application.TransferObjects.Status;
 

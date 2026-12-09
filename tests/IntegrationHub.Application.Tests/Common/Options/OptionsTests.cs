@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
-namespace IntegrationHub.Application.Tests.Common;
+namespace IntegrationHub.Application.Tests.Common.Options;
 
 public sealed class OptionsTests
 {

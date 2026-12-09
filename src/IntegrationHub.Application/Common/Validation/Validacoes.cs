@@ -1,6 +1,6 @@
 using FluentValidation;
 
-namespace IntegrationHub.Application.Common;
+namespace IntegrationHub.Application.Common.Validation;
 
 public static class Validacoes
 {

@@ -1,6 +1,6 @@
-using IntegrationHub.Application.Common;
+using IntegrationHub.Application.Common.Pagination;
 
-namespace IntegrationHub.Application.Tests.Common;
+namespace IntegrationHub.Application.Tests.Common.Pagination;
 
 public sealed class PagedResponseTests
 {
