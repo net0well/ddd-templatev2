@@ -5,6 +5,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Data e hora UTC do build, mostrada pelo status junto com a versão (que já traz o commit). -->
+    <AssemblyMetadata Include="DataDaVersao" Value="$([System.DateTime]::UtcNow.ToString('o'))" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\IntegrationHub.Application\IntegrationHub.Application.csproj" />
     <ProjectReference Include="..\IntegrationHub.Persistence\IntegrationHub.Persistence.csproj" />
     <ProjectReference Include="..\IntegrationHub.Infrastructure\IntegrationHub.Infrastructure.csproj" />
