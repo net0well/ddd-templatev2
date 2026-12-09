@@ -70,7 +70,8 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 |---|---|
 | App | **External Client App** só para o hub, com OAuth, escopo `api` e fluxo **client credentials**. Desde o Spring '26, criar Connected Apps novas é restrito |
 | Usuário de execução (o "integration user" do app) | **Usuário de integração** dedicado: licença *Salesforce Integration* e perfil *Minimum Access - API Only Integrations*, com as permissões dadas por *Permission Set*. Nunca um usuário pessoal. A Developer Edition traz uma licença Salesforce Integration |
-| Permissões do usuário de integração | `API Enabled`; leitura em `Account`, `Contact`, `Opportunity`, `Lead`, `Case`, `Product2`, `Pricebook2` e `PricebookEntry`; edição em `Account`, `Contact` e `Opportunity`, **só nos campos** que o hub atualiza |
+| Permissões do usuário de integração | `API Enabled`, que vem do perfil *Minimum Access - API Only Integrations* (a licença *Salesforce API Integration* do Permission Set não aceita essa permissão); leitura em `Account`, `Contact`, `Opportunity`, `Lead`, `Case`, `Product2` e `Pricebook2` (`PricebookEntry` segue as permissões de `Product2` e `Pricebook2`); edição em `Account`, `Contact` e `Opportunity`, **só nos campos** que o hub atualiza |
+| Permissão por campo | Leitura nos campos lidos e edição só em `Account.Phone`, `Website` e `Industry`, `Contact.Email`, `Phone` e `Title` e `Opportunity.Amount`. Campos obrigatórios (`Name`, `StageName`, `CloseDate`, `Company`, `Status`) não têm permissão por campo e seguem a do objeto; o endereço é liberado por `Account.BillingAddress` |
 | Proibido | `Modify All Data`, `View All Data`, `Bulk API Hard Delete` e permissão de exclusão |
 | Credenciais | `ClientId` e `ClientSecret` em segredo ([seção 8](#8-segredos)); troca periódica do secret |
 | Token | Só em memória, em cada processo ([CONECTORES.md](CONECTORES.md#2-autenticação-e-cache-do-token)) |
