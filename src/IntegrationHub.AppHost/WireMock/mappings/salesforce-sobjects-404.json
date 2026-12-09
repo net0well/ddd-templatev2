@@ -1,0 +1,20 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "PATCH",
+    "urlPathPattern": "/services/data/v[0-9.]+/sobjects/[A-Za-z]+/003gL00001ZZZZZQA5"
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "Content-Type": "application/json;charset=UTF-8"
+    },
+    "jsonBody": [
+      {
+        "message": "invalid cross reference id",
+        "errorCode": "INVALID_CROSS_REFERENCE_KEY",
+        "fields": []
+      }
+    ]
+  }
+}

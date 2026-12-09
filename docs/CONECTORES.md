@@ -35,13 +35,19 @@ externo, mas ele continua atrás de ports: o núcleo não sabe que é o Salesfor
   de integração** com o mínimo de permissões ([SEGURANCA.md](SEGURANCA.md#4-acesso-ao-salesforce)).
 - **Pedido do token:** `POST https://<meu-dominio>.my.salesforce.com/services/oauth2/token` com
   `grant_type=client_credentials`, `client_id` e `client_secret`. **Tem de ser o domínio da org:** `login.salesforce.com`
-  não é aceito nesse fluxo.
+  não é aceito nesse fluxo (responde 400 `invalid_grant`, "request not supported on this domain").
 - **Resposta:** `access_token`, `instance_url`, `id`, `token_type`, `scope`, `issued_at` e `signature`. **Não tem
   `expires_in` nem refresh token.**
+- **Mesmo token enquanto a sessão vale:** pedir o token de novo devolve o **mesmo** `access_token`. A Api e o Jobs, cada
+  um com o seu cache, usam a mesma sessão do usuário de integração; se ela expira ou é revogada, os dois recebem 401 e
+  renovam.
 - **Validade:** o token vale pelo tempo de sessão definido, nesta ordem, na política do app, no perfil do usuário ou nas
   configurações de sessão da org (padrão de 2 horas, configurável de 15 minutos a 24 horas). A validade é **renovada a
-  cada uso** (cada chamada zera o tempo de inatividade). Isso vale para o token padrão; se o External Client App emitir
-  tokens JWT, a validade passa a ser fixa, e o hub não liga essa opção.
+  cada uso** (cada chamada zera o tempo de inatividade): com o limite de 15 min, um token parado 16 min recebe 401
+  `INVALID_SESSION_ID`, e um token usado a cada 10 min continua valendo. Isso vale para o token padrão; se o External
+  Client App emitir tokens JWT, a validade passa a ser fixa, e o hub não liga essa opção.
+- **Depois do 401:** o pedido de token seguinte devolve um token que funciona, às vezes **com o mesmo valor** do que
+  expirou. Por isso o hub nunca compara tokens para saber se mudaram; só descarta o do cache e pede outro.
 
 ### Como o hub reaproveita o token
 
@@ -61,7 +67,7 @@ resposta 401 ─► descarta o token do cache, pede outro e repete a chamada uma
 | **Validade no cache configurável** (`DuracaoDoToken`, padrão 50 min) | Sem `expires_in`, o hub usa um tempo menor que a sessão da org. Se a org usar sessão mais curta, reduza o valor |
 | **401 renova uma vez** | Cobre sessão encerrada antes do previsto (secret trocado, sessão revogada, política mais curta). Um segundo 401 vira erro: é problema de credencial ou permissão |
 | **HybridCache, não `IMemoryCache`** | Protege contra a "corrida": dez chamadas simultâneas com o cache vazio fazem um único pedido de token |
-| **Cache por processo** | A Api e o Jobs (e cada réplica) têm o seu token. O HybridCache usa sozinho qualquer `IDistributedCache` registrado (Redis, por exemplo), então a entrada do token leva `DisableDistributedCache`: ele nunca sai da memória do processo |
+| **Cache por processo** | A Api e o Jobs (e cada réplica) têm o seu cache, com o mesmo token enquanto a sessão vale. O HybridCache usa sozinho qualquer `IDistributedCache` registrado (Redis, por exemplo), então a entrada do token leva `DisableDistributedCache`: ele nunca sai da memória do processo |
 | **Nunca no log** | O token e o `client_secret` não aparecem em log, trace nem mensagem de erro |
 
 ```csharp
@@ -206,7 +212,7 @@ public static class DependencyInjection
                 resiliencia.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(90);
             });
 
-        services.AddServicosMarcados(typeof(DependencyInjection).Assembly);
+        services.AddInjectableServices(typeof(DependencyInjection).Assembly);
 
         return services;
     }
@@ -366,6 +372,8 @@ O SOQL gerado em cada momento:
   Salesforce.
 - **Mapeamento:** `ContaMapper.ParaDados` converte o `SystemModstamp` (vem como `2026-12-03T13:10:42.000+0000`) para
   `DateTimeOffset` UTC e `IsDeleted` para `ExcluidoNoCrm`.
+- **Precisão:** o `SystemModstamp` vem sempre com `.000` (sem milissegundos), por isso o literal até os segundos do
+  `SoqlHelper.DataHora` não repete nem perde registros, mesmo com vários registros empatados no mesmo segundo.
 
 ## 7. Atualização imediata (um registro)
 
@@ -378,14 +386,16 @@ O SOQL gerado em cada momento:
 | Resposta do Salesforce | `ResultadoAtualizacaoRegistroDto` | Resposta do hub |
 |---|---|---|
 | 204 | `Encontrado: true, Erro: null` | 204 |
-| 404 `NOT_FOUND`, ou erro com o código `ENTITY_IS_DELETED` (o status HTTP desse caso não é documentado; o adapter decide pelo código) | `Encontrado: false` | 404 |
+| 404, com `ENTITY_IS_DELETED` (registro na lixeira, ou apagado de vez há pouco) ou `INVALID_CROSS_REFERENCE_KEY` (Id que nunca existiu); o adapter decide pelo status 404, não pelo código | `Encontrado: false` | 404 |
 | 400 com erro de regra (`FIELD_CUSTOM_VALIDATION_EXCEPTION`, `REQUIRED_FIELD_MISSING`, `INVALID_FIELD`...) | `Encontrado: true, Erro: "<código>: <mensagem>"` | 422 `comum.rejeitado_pelo_crm` |
 | 401 | O handler de autenticação renova o token e repete uma vez | — |
 | 403 `REQUEST_LIMIT_EXCEEDED`, 5xx, timeout, rede | Exceção | 503 |
 
-- **Nulo nunca é enviado:** um campo com `null` no JSON (`"Phone": null`) pode limpar o campo no Salesforce. O guia da
-  REST não descreve esse comportamento, então ele é confirmado no spike da Fase 0. Seja qual for o resultado, o mapper
-  (`ContaMapper.ParaSalesforce`) só escreve os campos preenchidos do `CamposContaDto`.
+- **Nulo nunca é enviado:** um campo com `null` no JSON (`"Phone": null`) responde 204 e **apaga** o campo no
+  Salesforce, o que o guia da REST não descreve. Por isso o mapper (`ContaMapper.ParaSalesforce`) só escreve os campos
+  preenchidos do `CamposContaDto`.
+- **Campo sem permissão de edição:** 400 `INVALID_FIELD_FOR_INSERT_UPDATE`, convertido em 422 como os demais erros de
+  regra.
 - **Custo:** 1 chamada à API.
 
 ## 8. Lote pequeno: sObject Collections
@@ -413,7 +423,9 @@ PATCH /services/data/v68.0/composite/sobjects
 
 - **`allOrNone: false`:** cada registro é aplicado ou recusado sozinho; as recusas viram `FalhaAtualizacao`.
 - **Resultado por posição:** a resposta segue a ordem dos registros enviados. O adapter usa o `IdCrm` do registro
-  enviado na mesma posição, porque a falha pode vir sem `id`.
+  enviado na mesma posição, porque a falha pode vir sem `id` (é o caso de `ENTITY_IS_DELETED`; a falha de campo sem
+  permissão, `INVALID_FIELD_FOR_INSERT_UPDATE`, vem com o `id`).
+- **Registro sem `id`:** só ele falha, com `MISSING_ARGUMENT`; os demais são gravados.
 - **Conteúdo guardado:** o formatador grava no lote a lista de registros já no formato acima (JSON, só campos
   preenchidos). O adapter divide em grupos de 200 (`Chunk(200)`) e envia um grupo por vez.
 - **Custo:** 2.000 registros = 10 chamadas, com o resultado na hora, sem acompanhamento.
@@ -432,8 +444,9 @@ O lote pedido em `POST /api/v1/<objeto>/atualizacoes-em-massa` (até `MaximoDeRe
 | 2. Enviar os dados | `PUT /jobs/ingest/{id}/batches` com o CSV (`Content-Type: text/csv`). O hub envia o lote inteiro numa única requisição (decisão do projeto: 10.000 registros cabem com folga nos 150 MB por job) | Mesmo handler |
 | 3. Fechar o envio | `PATCH /jobs/ingest/{id}` com `{"state":"UploadComplete"}`; o Salesforce começa a processar | Mesmo handler |
 | 4. Acompanhar | `GET /jobs/ingest/{id}`: `state`, `numberRecordsProcessed`, `numberRecordsFailed`, `errorMessage` | `AcompanharAtualizacoesEmLoteHandler` (job do Hangfire, a cada 1 min) |
-| 5. Falhas | `GET /jobs/ingest/{id}/failedResults/`: CSV com `sf__Id`, `sf__Error` e as colunas enviadas | Mesmo handler, se `numberRecordsFailed > 0` |
-| 6. Não processados | `GET /jobs/ingest/{id}/unprocessedrecords/`: as colunas enviadas | Mesmo handler, se o job terminou `Failed` ou `Aborted` |
+| 5. Falhas | `GET /jobs/ingest/{id}/failedResults/`: CSV com `"sf__Id","sf__Error"` (entre aspas) e as colunas enviadas | Mesmo handler, se `numberRecordsFailed > 0` |
+| 6. Não processados | `GET /jobs/ingest/{id}/unprocessedrecords/`: as colunas enviadas | Mesmo handler, se o job terminou `Failed`. Em job `Aborted` essa chamada responde 500 `UNKNOWN_EXCEPTION` sempre |
+| 7. Sucessos | `GET /jobs/ingest/{id}/successfulResults/`: CSV com `"sf__Id","sf__Created"` (entre aspas) e as colunas enviadas; vazio se nada foi processado | Mesmo handler, só se o job terminou `Aborted`, para calcular os não processados ([ADR-0034](adr/0034-nao-processados-de-job-bulk-abortado.md)) |
 | Abortar | `PATCH /jobs/ingest/{id}` com `{"state":"Aborted"}` | Usado só para job que ficou `Open` numa tentativa interrompida |
 
 ```csharp
@@ -539,13 +552,15 @@ Id,Email,Phone,Title
 | `UploadComplete`, `InProgress` | Na fila ou processando | Continua `EnviadaAoCrm` |
 | `JobComplete` | Terminou; pode ter falhas por registro | `Concluida` ou `ConcluidaComFalhas` |
 | `Failed` | Não terminou; o que já foi aplicado **não é desfeito** | `Falhou`, com `errorMessage`, as falhas e os não processados |
-| `Aborted` | Cancelado | `Falhou`, com os não processados |
+| `Aborted` | Cancelado (de fora do hub; o hub só aborta job `Open` e cria outro) | `Falhou`, com as falhas e os não processados calculados: os `IdsCrm` do lote fora do `successfulResults` e do `failedResults` |
 
 - **Falhas por registro:** o adapter lê o `failedResults` e devolve só `IdCrm` (coluna `Id` enviada) e `Erro`
   (`sf__Error`, no formato `CODIGO:mensagem`). As demais colunas, que podem ter dados pessoais, são descartadas. A
   ordem das linhas não é garantida, por isso tudo é pelo `Id`.
-- **Não processados:** só existem em job `Failed` ou `Aborted` e **não aparecem** no `failedResults`. Sem baixá-los, o
-  lote esconderia registros que não foram aplicados. Viram `FalhaAtualizacao(IdCrm, "NAO_PROCESSADO: ...")`.
+- **Não processados:** só existem em job `Failed` ou `Aborted` e **não aparecem** no `failedResults`. Sem registrá-los,
+  o lote esconderia registros que não foram aplicados. Em `Failed` vêm do `unprocessedrecords`; em `Aborted` são
+  calculados pelo hub, porque o `unprocessedrecords` responde 500. Viram
+  `FalhaAtualizacao(IdCrm, "NAO_PROCESSADO: ...")`.
 - **Prazo:** resultados e jobs terminados são apagados pelo Salesforce depois de **7 dias**; um job pode ficar `Open` por
   no máximo **24 horas**. O acompanhamento a cada minuto fica bem dentro disso.
 - **Sem aviso de término:** o Salesforce não publica evento de fim de job de ingestão, então o acompanhamento é por
@@ -610,7 +625,8 @@ tem alerta em 80% ([OBSERVABILIDADE.md](OBSERVABILIDADE.md#6-alertas-grafana)).
   - nunca registram o SOQL com valores, o CSV, o JSON enviado nem o corpo das respostas;
   - a instrumentação HTTP do OpenTelemetry mascara os valores da query string (onde vai o SOQL) por padrão; essa
     máscara não é desligada.
-- **Conteúdo do lote:** apagado da `AtualizacaoEmLote` assim que o lote é enviado ou finalizado.
+- **Conteúdo do lote:** apagado da `AtualizacaoEmLote` assim que o lote é enviado ou finalizado. Só os `IdsCrm`, sem
+  outros campos, ficam até a finalização ([ADR-0034](adr/0034-nao-processados-de-job-bulk-abortado.md)).
 
 ## 13. Como evoluir
 
@@ -624,7 +640,39 @@ tem alerta em 80% ([OBSERVABILIDADE.md](OBSERVABILIDADE.md#6-alertas-grafana)).
 | Carga inicial muito grande | Bulk API 2.0 Query (`/jobs/query`, operação `queryAll`) no adapter, sem mudar o port |
 | Outro sistema externo | Novo projeto `IntegrationHub.Connectors.<Sistema>`, referenciando só o `Application`; registrado na Api e no Jobs |
 
-## 14. Referências
+## 14. Pontos validados no spike da Fase 0
+
+Validados na org Developer Edition, API v68.0, como o usuário de integração (client credentials), com dados fictícios.
+
+- [x] **Token:** campos `access_token`, `instance_url`, `id`, `token_type`, `scope`, `issued_at` e `signature`, sem
+      `expires_in` nem refresh token; `login.salesforce.com` responde 400 `invalid_grant`; pedidos seguidos devolvem o
+      mesmo token enquanto a sessão vale; com o limite de sessão da External Client App em 15 min, o token parado
+      16 min recebe 401 `INVALID_SESSION_ID`, e o usado a cada 10 min por 30 min recebe 200 em todas as chamadas;
+      depois do 401, o token novo pode ter o mesmo valor do que expirou.
+- [x] **`queryAll` com paginação por chave:** de 2 em 2, com `SystemModstamp >= x AND (SystemModstamp > x OR Id > y)` e
+      `ORDER BY SystemModstamp, Id`, a junção das páginas é igual à consulta única, sem perder nem repetir,
+      inclusive com 4 contas empatadas no mesmo `SystemModstamp`; a conta na lixeira vem com `IsDeleted = true` e o
+      `query` não a traz.
+- [x] **Precisão do `SystemModstamp`:** formato `yyyy-MM-ddTHH:mm:ss.fff+0000`, sempre com `.000` nos 25 registros
+      lidos; o literal até os segundos (`2026-12-09T16:22:11Z`) é aceito, e o com milissegundos também.
+- [x] **`PATCH` de um registro:** 204 sem corpo; `"Phone": null` responde 204 e apaga o campo; conta na lixeira e
+      contato apagado de vez (lixeira esvaziada) respondem 404 `ENTITY_IS_DELETED`; Id que nunca existiu responde 404
+      `INVALID_CROSS_REFERENCE_KEY` (`NOT_FOUND` não apareceu); campo sem permissão responde 400
+      `INVALID_FIELD_FOR_INSERT_UPDATE`.
+- [x] **sObject Collections:** resultados na ordem do pedido; só o item com problema falha; item sem `id` falha com
+      `MISSING_ARGUMENT`; item na lixeira falha com `ENTITY_IS_DELETED` e `id: null`.
+- [x] **Bulk API 2.0:** `Open` ao criar com CSV e `LF`; job de 5 linhas com 1 Id inexistente termina `JobComplete` com 5
+      processados e 1 falha; `failedResults` com `"sf__Id","sf__Error",Id,Title`; job com coluna inexistente termina
+      `Failed` ("InvalidBatch : Field name not found") e o `unprocessedrecords` devolve as linhas; job abortado fica
+      `Aborted`, e o `unprocessedrecords` dele responde 500 `UNKNOWN_EXCEPTION` sempre
+      ([ADR-0034](adr/0034-nao-processados-de-job-bulk-abortado.md)); num job abortado depois do `UploadComplete`, o
+      `successfulResults` e o `failedResults` respondem 200.
+- [x] **Consumo:** o spike inteiro, somando as execuções únicas (gravação dos mapeamentos e medição de sessão), gasta
+      perto de 130 chamadas a `/services/data`, abaixo do limite de 200 por execução definido para o spike e longe das
+      15 mil por 24 h da Developer Edition. O pedido de token e o `userinfo` não são `/services/data`. O cabeçalho
+      `Sforce-Limit-Info` não serve para medir chamada a chamada: o número dele não muda a cada chamada.
+
+## 15. Referências
 
 | Tema | Link oficial |
 |---|---|
@@ -644,6 +692,7 @@ tem alerta em 80% ([OBSERVABILIDADE.md](OBSERVABILIDADE.md#6-alertas-grafana)).
 | Preparar o CSV | [Prepare CSV Files](https://developer.salesforce.com/docs/platform/api-asynch/guide/datafiles-prepare-csv.html) |
 | Estados do job | [Job States](https://developer.salesforce.com/docs/platform/api-asynch/guide/bulk-api-2-job-states.html) |
 | Resultados com falha | [Get Job Failed Record Results](https://developer.salesforce.com/docs/platform/api-asynch/guide/get-job-failed-results.html) |
+| Resultados com sucesso e não processados | [Get Job Successful Record Results](https://developer.salesforce.com/docs/platform/api-asynch/guide/get-job-successful-results.html), [Get Job Unprocessed Record Results](https://developer.salesforce.com/docs/platform/api-asynch/guide/get-job-unprocessed-results.html) |
 | Limites de API e do Bulk | [Limites de API](https://developer.salesforce.com/docs/platform/salesforce-app-limits-cheatsheet/guide/salesforce-app-limits-platform-api.html), [limites do Bulk API](https://developer.salesforce.com/docs/platform/salesforce-app-limits-cheatsheet/guide/salesforce-app-limits-platform-bulkapi.html) |
 | Header de uso da API | [Limit Info Header](https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/headers_api_usage.htm) |
 | Códigos de erro (401, 403 `REQUEST_LIMIT_EXCEEDED`) | [Status Codes and Error Responses](https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/errorcodes.htm) |

@@ -88,7 +88,7 @@ public sealed class ContaTests
 | `AtualizarContaHandler` e `CamposContaValidator` | 204 quando atualizado; 404 quando não encontrado; `RejeitadoPeloCrmException` com a mensagem; recusa corpo sem campo, texto vazio e `#N/A` |
 | `Atualizar<Objetos>EmLoteHandler` e validator | Cria o lote com a via recebida e o conteúdo gerado para ela, e envia o comando; recusa lote vazio, acima do limite da via (2.000 no Collections, 10.000 no Bulk) e com `idCrm` repetido |
 | `EnviarAtualizacaoEmLoteHandler` | Envia só lote `Recebida`; Collections finaliza com as falhas; Bulk grava o job antes de enviar o CSV; com job já fechado só registra o envio; com job aberto aborta e cria outro; rejeição na criação finaliza como `Falhou` |
-| `AcompanharAtualizacoesEmLoteHandler` | Não grava nada enquanto o job processa; baixa falhas só quando há falhas; em `Failed`/`Aborted` baixa também os não processados; resolve lote `Recebida` com job antigo |
+| `AcompanharAtualizacoesEmLoteHandler` | Não grava nada enquanto o job processa; baixa falhas só quando há falhas; em `Failed` baixa também os não processados; em `Aborted` calcula os não processados pelos `IdsCrm` do lote menos o `successfulResults` e o `failedResults`; resolve lote `Recebida` com job antigo |
 | `ExpirarAtualizacoesNaoEnviadasHandler` | Marca `Falhou` só os lotes sem job e depois do tempo máximo |
 | `GerarExportacaoHandler` e `FinalizarExportacaoHandler` | Gera só exportação `Solicitada`; usa os filtros gravados; acima do máximo de linhas finaliza como `Falhou` |
 | `BaixarArquivoExportacaoHandler` | 404 para outro usuário, para exportação não concluída e para expirada |

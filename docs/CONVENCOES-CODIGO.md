@@ -74,7 +74,7 @@ IntegrationHub.Application/Common/Lifetimes/
 ├─ IInjectScoped.cs
 ├─ IInjectTransient.cs
 ├─ IInjectSingleton.cs
-└─ ServicosMarcadosExtensions.cs
+└─ InjectableServicesExtensions.cs
 ```
 
 ```csharp
@@ -90,9 +90,9 @@ public sealed class ContaRepository(IntegrationHubDbContext contexto) : IContaRe
 ```csharp
 namespace IntegrationHub.Application.Common.Lifetimes;
 
-public static class ServicosMarcadosExtensions
+public static class InjectableServicesExtensions
 {
-    public static IServiceCollection AddServicosMarcados(this IServiceCollection services, Assembly assembly) =>
+    public static IServiceCollection AddInjectableServices(this IServiceCollection services, Assembly assembly) =>
         services.Scan(scan => scan
             .FromAssemblies(assembly)
             .AddClasses(classes => classes.AssignableTo<IInjectScoped>())
@@ -116,7 +116,7 @@ public static class ServicosMarcadosExtensions
 **Regras:**
 - **Uma implementação por interface.** Se duas classes marcadas implementarem a mesma interface, a última vence; um
   teste de arquitetura barra isso.
-- **Uma varredura por assembly.** O Scrutor acrescenta registros (não substitui), então `AddServicosMarcados` é chamado
+- **Uma varredura por assembly.** O Scrutor acrescenta registros (não substitui), então `AddInjectableServices` é chamado
   uma única vez por assembly.
 - **Registro pelo tipo, nunca por lambda:** o Wolverine gera o código de cada handler olhando as dependências registradas,
   e é assim que descobre que ele usa banco. Um repositório registrado com `AddScoped(sp => ...)` é "opaco" para ele: o
@@ -212,7 +212,7 @@ IntegrationHub.Application/
 │  ├─ PagedResponse.cs · Validacoes.cs
 │  ├─ IntegrationHubMetrics.cs                  (métricas próprias, IInjectSingleton, criado por IMeterFactory)
 │  ├─ Options/     SincronismoOptions.cs · AtualizacoesEmLoteOptions.cs · ExportacoesOptions.cs
-│  └─ Lifetimes/   IInjectScoped.cs · IInjectTransient.cs · IInjectSingleton.cs · ServicosMarcadosExtensions.cs
+│  └─ Lifetimes/   IInjectScoped.cs · IInjectTransient.cs · IInjectSingleton.cs · InjectableServicesExtensions.cs
 ├─ Ports/
 │  ├─ ICrmContaPort.cs · ICrmContatoPort.cs · ICrmOportunidadePort.cs     (leitura incremental e atualização imediata)
 │  ├─ ICrmLeadPort.cs · ICrmCasoPort.cs · ICrmProdutoPort.cs              (consulta na hora)
@@ -419,7 +419,8 @@ public sealed class AtualizarContasEmLoteHandler(
     {
         var conteudo = formatador.GerarConteudo(request.Registros, request.Via);
         var lote = AtualizacaoEmLote.Criar(
-            ObjetoCrm.Conta, request.Via, request.Registros.Count, conteudo, request.SolicitadaPor, relogio.GetUtcNow());
+            ObjetoCrm.Conta, request.Via, [.. request.Registros.Select(r => r.IdCrm)], conteudo, request.SolicitadaPor,
+            relogio.GetUtcNow());
         atualizacoes.Adicionar(lote);
 
         await bus.SendAsync(new EnviarAtualizacaoEmLoteCommand(lote.Id));
@@ -914,10 +915,10 @@ Jobs/Program.cs ─► Jobs/DependencyInjection.cs ─┘
 |---|---|
 | `Api` | Telemetria, health checks, autenticação, policies, rate limit, CORS, controllers, ProblemDetails, versionamento, Swagger, painel do Hangfire, Wolverine (sem consumir filas) e as camadas de baixo |
 | `Jobs` | Telemetria, servidor do Hangfire e jobs recorrentes, Wolverine (consumindo as filas) e as camadas de baixo |
-| `Application` | Options (`SincronismoOptions`, `AtualizacoesEmLoteOptions`, `ExportacoesOptions`), idioma pt-BR do FluentValidation e `AddServicosMarcados` do próprio assembly |
-| `Persistence` | `IntegrationHubDbContext` (integrado ao Wolverine) e `AddServicosMarcados` |
-| `Infrastructure` | Configuração comum do Wolverine (persistência, RabbitMQ, filas, políticas de erro), armazenamento do Hangfire e `AddServicosMarcados` (gerador de CSV) |
-| `Connectors.Salesforce` | Options, HybridCache, `HttpClient` com autenticação e resiliência, e `AddServicosMarcados` |
+| `Application` | Options (`SincronismoOptions`, `AtualizacoesEmLoteOptions`, `ExportacoesOptions`), idioma pt-BR do FluentValidation e `AddInjectableServices` do próprio assembly |
+| `Persistence` | `IntegrationHubDbContext` (integrado ao Wolverine) e `AddInjectableServices` |
+| `Infrastructure` | Configuração comum do Wolverine (persistência, RabbitMQ, filas, políticas de erro), armazenamento do Hangfire e `AddInjectableServices` (gerador de CSV) |
+| `Connectors.Salesforce` | Options, HybridCache, `HttpClient` com autenticação e resiliência, e `AddInjectableServices` |
 
 ```csharp
 // IntegrationHub.Api/Program.cs

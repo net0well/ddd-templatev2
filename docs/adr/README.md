@@ -28,7 +28,7 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0018](0018-conectores-um-projeto-por-sistema.md) | Um projeto de conector por sistema externo; na v1, só o Salesforce | Aceita |
 | [0019](0019-consultas-copia-local-ou-na-hora.md) | Consultas na cópia local para objetos sincronizados e na hora para os demais | Aceita |
 | [0020](0020-sincronismo-incremental-por-systemmodstamp.md) | Sincronismo incremental por `SystemModstamp` | Aceita |
-| [0021](0021-atualizacoes-rest-e-bulk.md) | Atualização imediata pela REST e lotes em endpoints separados (sObject Collections e Bulk API 2.0) | Aceita |
+| [0021](0021-atualizacoes-rest-e-bulk.md) | Atualização imediata pela REST e lotes em endpoints separados (sObject Collections e Bulk API 2.0) | Aceita (não processados de job abortado: ADR-0034) |
 | [0022](0022-organizacao-do-codigo.md) | Organização do código e nomes Command e Request | Aceita |
 | [0023](0023-injecao-por-interfaces-de-ciclo-de-vida.md) | Injeção por interfaces de ciclo de vida (Scrutor) | Aceita |
 | [0024](0024-nomes-em-portugues.md) | Ação em português, termo técnico em inglês | Aceita |
@@ -41,6 +41,7 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0031](0031-exportacao-assincrona-com-arquivo-no-postgresql.md) | Exportação assíncrona pela fila, com o arquivo no PostgreSQL | Aceita |
 | [0032](0032-aspire-17-ambiente-local.md) | Aspire 17 para o ambiente local | Aceita |
 | [0033](0033-wolverinefx-6-67.md) | WolverineFx 6.67 | Aceita |
+| [0034](0034-nao-processados-de-job-bulk-abortado.md) | Não processados de job Bulk abortado calculados pelo hub (complementa o ADR-0021) | Aceita |
 
 ## Modelo
 

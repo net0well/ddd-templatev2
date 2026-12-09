@@ -1,0 +1,35 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/services/data/v[0-9.]+/jobs/ingest/[A-Za-z0-9]{15,18}"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=UTF-8"
+    },
+    "jsonBody": {
+      "id": "750gL00000xHHwwQAG",
+      "operation": "update",
+      "object": "Contact",
+      "createdById": "005gL00000Rz9A5QAJ",
+      "createdDate": "2026-12-09T17:54:12.000+0000",
+      "systemModstamp": "2026-12-09T17:54:22.000+0000",
+      "state": "JobComplete",
+      "concurrencyMode": "Parallel",
+      "contentType": "CSV",
+      "apiVersion": 68.0,
+      "jobType": "V2Ingest",
+      "lineEnding": "LF",
+      "columnDelimiter": "COMMA",
+      "numberRecordsProcessed": 5,
+      "numberRecordsFailed": 1,
+      "retries": 0,
+      "totalProcessingTime": 206,
+      "apiActiveProcessingTime": 70,
+      "apexProcessingTime": 1,
+      "isPkChunkingSupported": false
+    }
+  }
+}

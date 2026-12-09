@@ -1,0 +1,174 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/services/data/v[0-9.]+/(query|queryAll)/?",
+    "queryParameters": {
+      "q": {
+        "matches": ".*FROM Contact(\\s.*)?"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=UTF-8"
+    },
+    "jsonBody": {
+      "totalSize": 10,
+      "done": true,
+      "records": [
+        {
+          "attributes": {
+            "type": "Contact",
+            "url": "/services/data/v68.0/sobjects/Contact/003gL00001MkfZKQAZ"
+          },
+          "Id": "003gL00001MkfZKQAZ",
+          "AccountId": "001gL00002ICAD9QAP",
+          "FirstName": "Elisa",
+          "LastName": "Modelo",
+          "Email": "elisa.modelo@example.com",
+          "Phone": "+55 11 5555-0220",
+          "Title": "Gerente de Compras",
+          "SystemModstamp": "2026-12-09T16:21:48.000+0000",
+          "IsDeleted": false
+        },
+        {
+          "attributes": {
+            "type": "Contact",
+            "url": "/services/data/v68.0/sobjects/Contact/003gL00001MkfZLQAZ"
+          },
+          "Id": "003gL00001MkfZLQAZ",
+          "AccountId": "001gL00002ICAD9QAP",
+          "FirstName": "Fabio",
+          "LastName": "Teste",
+          "Email": "fabio.teste@example.com",
+          "Phone": "+55 11 5555-0221",
+          "Title": "Comprador",
+          "SystemModstamp": "2026-12-09T16:21:48.000+0000",
+          "IsDeleted": false
+        },
+        {
+          "attributes": {
+            "type": "Contact",
+            "url": "/services/data/v68.0/sobjects/Contact/003gL00001MkfZMQAZ"
+          },
+          "Id": "003gL00001MkfZMQAZ",
+          "AccountId": "001gL00002ICADAQA5",
+          "FirstName": "Gabriela",
+          "LastName": "Exemplo",
+          "Email": "gabriela.exemplo@example.com",
+          "Phone": "+55 11 5555-0230",
+          "Title": "Gerente de Compras",
+          "SystemModstamp": "2026-12-09T16:21:48.000+0000",
+          "IsDeleted": false
+        },
+        {
+          "attributes": {
+            "type": "Contact",
+            "url": "/services/data/v68.0/sobjects/Contact/003gL00001MkfZNQAZ"
+          },
+          "Id": "003gL00001MkfZNQAZ",
+          "AccountId": "001gL00002ICADAQA5",
+          "FirstName": "Heitor",
+          "LastName": "Ficticio",
+          "Email": "heitor.ficticio@example.com",
+          "Phone": "+55 11 5555-0231",
+          "Title": "Comprador",
+          "SystemModstamp": "2026-12-09T16:21:48.000+0000",
+          "IsDeleted": false
+        },
+        {
+          "attributes": {
+            "type": "Contact",
+            "url": "/services/data/v68.0/sobjects/Contact/003gL00001MkfZOQAZ"
+          },
+          "Id": "003gL00001MkfZOQAZ",
+          "AccountId": "001gL00002ICADBQA5",
+          "FirstName": "Iara",
+          "LastName": "Amostra",
+          "Email": "iara.amostra@example.com",
+          "Phone": "+55 11 5555-0240",
+          "Title": "Gerente de Compras",
+          "SystemModstamp": "2026-12-09T16:21:48.000+0000",
+          "IsDeleted": false
+        },
+        {
+          "attributes": {
+            "type": "Contact",
+            "url": "/services/data/v68.0/sobjects/Contact/003gL00001MkfZPQAZ"
+          },
+          "Id": "003gL00001MkfZPQAZ",
+          "AccountId": "001gL00002ICADBQA5",
+          "FirstName": "Joao",
+          "LastName": "Modelo",
+          "Email": "joao.modelo@example.com",
+          "Phone": "+55 11 5555-0241",
+          "Title": "Comprador",
+          "SystemModstamp": "2026-12-09T16:21:48.000+0000",
+          "IsDeleted": false
+        },
+        {
+          "attributes": {
+            "type": "Contact",
+            "url": "/services/data/v68.0/sobjects/Contact/003gL00001MkfZGQAZ"
+          },
+          "Id": "003gL00001MkfZGQAZ",
+          "AccountId": "001gL00002ICAD7QAP",
+          "FirstName": "Ana",
+          "LastName": "Teste",
+          "Email": "ana.teste@example.com",
+          "Phone": "+55 11 5555-0200",
+          "Title": "Gerente de Compras",
+          "SystemModstamp": "2026-12-09T17:58:40.000+0000",
+          "IsDeleted": false
+        },
+        {
+          "attributes": {
+            "type": "Contact",
+            "url": "/services/data/v68.0/sobjects/Contact/003gL00001MkfZHQAZ"
+          },
+          "Id": "003gL00001MkfZHQAZ",
+          "AccountId": "001gL00002ICAD7QAP",
+          "FirstName": "Bruno",
+          "LastName": "Exemplo",
+          "Email": "bruno.exemplo@example.com",
+          "Phone": "+55 11 5555-0201",
+          "Title": "Comprador",
+          "SystemModstamp": "2026-12-09T17:58:40.000+0000",
+          "IsDeleted": false
+        },
+        {
+          "attributes": {
+            "type": "Contact",
+            "url": "/services/data/v68.0/sobjects/Contact/003gL00001MkfZIQAZ"
+          },
+          "Id": "003gL00001MkfZIQAZ",
+          "AccountId": "001gL00002ICAD8QAP",
+          "FirstName": "Carla",
+          "LastName": "Ficticia",
+          "Email": "carla.ficticia@example.com",
+          "Phone": "+55 11 5555-0210",
+          "Title": "Gerente de Compras",
+          "SystemModstamp": "2026-12-09T17:58:40.000+0000",
+          "IsDeleted": false
+        },
+        {
+          "attributes": {
+            "type": "Contact",
+            "url": "/services/data/v68.0/sobjects/Contact/003gL00001MkfZJQAZ"
+          },
+          "Id": "003gL00001MkfZJQAZ",
+          "AccountId": "001gL00002ICAD8QAP",
+          "FirstName": "Diego",
+          "LastName": "Amostra",
+          "Email": "diego.amostra@example.com",
+          "Phone": "+55 11 5555-0211",
+          "Title": "Comprador",
+          "SystemModstamp": "2026-12-09T17:58:40.000+0000",
+          "IsDeleted": false
+        }
+      ]
+    }
+  }
+}

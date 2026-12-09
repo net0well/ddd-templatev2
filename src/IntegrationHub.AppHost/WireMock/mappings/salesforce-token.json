@@ -1,0 +1,25 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "POST",
+    "urlPath": "/services/oauth2/token"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=UTF-8"
+    },
+    "jsonBody": {
+      "access_token": "token-falso-do-wiremock",
+      "instance_url": "{{request.baseUrl}}",
+      "id": "{{request.baseUrl}}/id/00D000000000000AAA/005000000000000AAA",
+      "token_type": "Bearer",
+      "scope": "api",
+      "issued_at": "1796838847749",
+      "signature": "assinatura-falsa"
+    },
+    "transformers": [
+      "response-template"
+    ]
+  }
+}
