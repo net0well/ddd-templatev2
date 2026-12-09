@@ -1,6 +1,7 @@
 using IntegrationHub.Api.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Wolverine;
 
 namespace IntegrationHub.IntegrationTests.Api.Exemplos;
@@ -33,4 +34,8 @@ public sealed class ExemplosController(IMessageBus bus) : ControllerBase
 
     [HttpGet("sem-politica")]
     public IActionResult SemPolitica() => NoContent();
+
+    [HttpGet("salesforce")]
+    [EnableRateLimiting(PoliticasDeLimite.Salesforce)]
+    public IActionResult Salesforce() => NoContent();
 }

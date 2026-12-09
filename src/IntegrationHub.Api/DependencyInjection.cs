@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.Threading.RateLimiting;
 using IntegrationHub.Api.Authorization;
 using IntegrationHub.Api.ErrorHandling;
 using IntegrationHub.Application;
@@ -9,6 +11,8 @@ using IntegrationHub.Infrastructure.Mensageria;
 using IntegrationHub.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Wolverine;
 
 namespace IntegrationHub.Api;
@@ -52,6 +56,8 @@ public static class DependencyInjection
             .AddPolicy(Politicas.CrmExportacao, politica => politica.RequireRole(Politicas.CrmExportacao))
             .AddPolicy(Politicas.HubAdmin, politica => politica.RequireRole(Politicas.HubAdmin));
 
+        builder.Services.AddRateLimiter(opcoes => ConfigurarLimites(opcoes, builder.Configuration));
+
         return builder;
     }
 
@@ -61,9 +67,60 @@ public static class DependencyInjection
         app.UseStatusCodePages();
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UseRateLimiter();
         app.MapControllers();
 
         return app;
+    }
+
+    private static void ConfigurarLimites(RateLimiterOptions opcoes, IConfiguration configuracao)
+    {
+        var porUsuario = configuracao.GetSection("Seguranca:RateLimit:PorUsuario");
+        var salesforce = configuracao.GetSection("Seguranca:RateLimit:Salesforce");
+
+        opcoes.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        opcoes.OnRejected = ResponderLimiteExcedidoAsync;
+
+        opcoes.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(contexto =>
+            RateLimitPartition.GetTokenBucketLimiter(Particao(PoliticasDeLimite.PorUsuario, contexto), _ => new TokenBucketRateLimiterOptions
+            {
+                TokenLimit = porUsuario.GetValue<int>("Limite"),
+                TokensPerPeriod = porUsuario.GetValue<int>("Reposicao"),
+                ReplenishmentPeriod = porUsuario.GetValue<TimeSpan>("PeriodoReposicao"),
+                QueueLimit = 0
+            }));
+
+        opcoes.AddPolicy(PoliticasDeLimite.Salesforce, contexto =>
+            RateLimitPartition.GetFixedWindowLimiter(Particao(PoliticasDeLimite.Salesforce, contexto), _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = salesforce.GetValue<int>("Limite"),
+                Window = salesforce.GetValue<TimeSpan>("Janela"),
+                QueueLimit = 0
+            }));
+    }
+
+    // A partição é o sub do token já validado, nunca um valor que o cliente escolhe; sem usuário, o IP.
+    private static string Particao(string politica, HttpContext contexto) =>
+        contexto.User.FindFirst("sub")?.Value is { } sub
+            ? $"{politica}:usuario:{sub}"
+            : $"{politica}:ip:{contexto.Connection.RemoteIpAddress}";
+
+    private static async ValueTask ResponderLimiteExcedidoAsync(OnRejectedContext contexto, CancellationToken cancellationToken)
+    {
+        if (contexto.Lease.TryGetMetadata(MetadataName.RetryAfter, out var espera))
+            contexto.HttpContext.Response.Headers.RetryAfter = Math.Ceiling(espera.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+
+        var problemDetails = contexto.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>();
+        await problemDetails.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = contexto.HttpContext,
+            ProblemDetails = new ProblemDetails
+            {
+                Status = StatusCodes.Status429TooManyRequests,
+                Title = TitulosDeErro.LimiteDeRequisicoesExcedido,
+                Extensions = { ["codigo"] = CodigosDeErro.LimiteDeRequisicoes }
+            }
+        });
     }
 
     // Todo erro sai com traceId; o que o ASP.NET Core gera sozinho (rota inexistente, corpo inválido) ganha título e código.
