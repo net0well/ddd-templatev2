@@ -17,7 +17,8 @@ public static class TokenDeTeste
         IEnumerable<string> papeis,
         string audience = Audience,
         SecurityKey? chave = null,
-        TimeSpan? validade = null)
+        TimeSpan? validade = null,
+        string? nome = null)
     {
         var expiraEm = TimeProvider.System.GetUtcNow().UtcDateTime + (validade ?? TimeSpan.FromMinutes(5));
         var descritor = new SecurityTokenDescriptor
@@ -31,7 +32,7 @@ public static class TokenDeTeste
             Claims = new Dictionary<string, object>
             {
                 ["sub"] = sub,
-                ["preferred_username"] = sub,
+                ["preferred_username"] = nome ?? sub,
                 ["realm_access"] = new Dictionary<string, object> { ["roles"] = papeis.ToArray() }
             }
         };

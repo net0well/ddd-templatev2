@@ -26,25 +26,35 @@ public sealed class RateLimitTests(Infraestrutura infraestrutura)
     public async Task DeveAtenderOutroUsuario_QuandoUmEstiverLimitado()
     {
         await using var host = await IniciarAsync(limitePorUsuario: 2, limiteSalesforce: 30);
-        await ChamarAsync(host, "/teste/sem-politica", "usuario-1", 204);
-        await ChamarAsync(host, "/teste/sem-politica", "usuario-1", 204);
-        await ChamarAsync(host, "/teste/sem-politica", "usuario-1", 429);
+        // Mesmo nome e sub diferente: a partição tem de ser pelo sub, não pelo nome.
+        var primeiro = TokenDeTeste.Gerar("usuario-1", [], nome: "mesmo.nome");
+        var segundo = TokenDeTeste.Gerar("usuario-2", [], nome: "mesmo.nome");
 
-        var outroUsuario = await ChamarAsync(host, "/teste/sem-politica", "usuario-2", 204);
+        var doPrimeiro = new List<int>();
+        for (var chamada = 0; chamada < 3; chamada++)
+            doPrimeiro.Add(await StatusAsync(host, "/teste/sem-politica", primeiro));
+        var doSegundo = await StatusAsync(host, "/teste/sem-politica", segundo);
 
-        outroUsuario.Context.Response.StatusCode.ShouldBe(204);
+        doPrimeiro.ShouldBe([204, 204, 429]);
+        doSegundo.ShouldBe(204);
     }
 
     [Fact]
     public async Task DeveUsarOsLimitesDaConfiguracao_QuandoMontarAsPoliticas()
     {
-        await using var host = await IniciarAsync(limitePorUsuario: 5, limiteSalesforce: 2);
+        await using var host = await IniciarAsync(limitePorUsuario: 5, limiteSalesforce: 2, periodo: "00:00:01");
 
         var salesforce = await SequenciaAsync(host, "/teste/salesforce", "usuario-1", 3);
         var porUsuario = await SequenciaAsync(host, "/teste/sem-politica", "usuario-2", 6);
+        // A janela e o período de reposição também vêm da configuração: passado 1 s, os dois voltam a atender.
+        await Task.Delay(TimeSpan.FromSeconds(2.5), TestContext.Current.CancellationToken);
+        var salesforceDepois = await SequenciaAsync(host, "/teste/salesforce", "usuario-1", 1);
+        var porUsuarioDepois = await SequenciaAsync(host, "/teste/sem-politica", "usuario-2", 1);
 
         salesforce.ShouldBe([204, 204, 429]);
         porUsuario.ShouldBe([204, 204, 204, 204, 204, 429]);
+        salesforceDepois.ShouldBe([204]);
+        porUsuarioDepois.ShouldBe([204]);
     }
 
     [Fact]
@@ -61,16 +71,28 @@ public sealed class RateLimitTests(Infraestrutura infraestrutura)
         rotaDaApi.ShouldBe([204, 204, 429]);
     }
 
-    // Sem reposição durante o teste: o limite só volta depois de uma hora.
-    private Task<IAlbaHost> IniciarAsync(int limitePorUsuario, int limiteSalesforce) =>
+    // Por padrão, sem reposição durante o teste: o limite só volta depois de uma hora.
+    private Task<IAlbaHost> IniciarAsync(int limitePorUsuario, int limiteSalesforce, string periodo = "01:00:00") =>
         AppDeTeste.IniciarAsync(infraestrutura, builder =>
         {
             builder.UseSetting("Seguranca:RateLimit:PorUsuario:Limite", limitePorUsuario.ToString());
             builder.UseSetting("Seguranca:RateLimit:PorUsuario:Reposicao", "1");
-            builder.UseSetting("Seguranca:RateLimit:PorUsuario:PeriodoReposicao", "01:00:00");
+            builder.UseSetting("Seguranca:RateLimit:PorUsuario:PeriodoReposicao", periodo);
             builder.UseSetting("Seguranca:RateLimit:Salesforce:Limite", limiteSalesforce.ToString());
-            builder.UseSetting("Seguranca:RateLimit:Salesforce:Janela", "01:00:00");
+            builder.UseSetting("Seguranca:RateLimit:Salesforce:Janela", periodo);
         });
+
+    private static async Task<int> StatusAsync(IAlbaHost host, string url, string token)
+    {
+        var resultado = await host.Scenario(cenario =>
+        {
+            cenario.Get.Url(url);
+            cenario.WithBearerToken(token);
+            cenario.IgnoreStatusCode();
+        });
+
+        return resultado.Context.Response.StatusCode;
+    }
 
     private static async Task<List<int>> SequenciaAsync(IAlbaHost host, string url, string usuario, int chamadas)
     {
