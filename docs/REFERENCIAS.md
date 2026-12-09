@@ -15,7 +15,7 @@ Links oficiais de tudo o que o projeto usa, conferidos em 03/12/2026. Cada docum
 | Tema | Link |
 |---|---|
 | ADR (formato que usamos) | [Documenting Architecture Decisions (Nygard)](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions), [adr.github.io](https://adr.github.io/) |
-| Spec-Driven Development | [GitHub Spec Kit](https://github.com/github/spec-kit) ([comandos](https://github.github.io/spec-kit/reference/agentic-sdd.html)), [OpenSpec](https://github.com/Fission-AI/OpenSpec) ([conceitos](https://github.com/Fission-AI/OpenSpec/blob/main/docs/concepts.md)) |
+| Spec-Driven Development | [TLC Spec-Driven](https://agent-skills.techleads.club/skills/tlc-spec-driven/), [EARS](https://alistairmavin.com/ears/); histórico: [GitHub Spec Kit](https://github.com/github/spec-kit) (funcionalidades 001 e 002) |
 | Arquitetura hexagonal | [Hexagonal Architecture (Alistair Cockburn)](https://alistair.cockburn.us/hexagonal-architecture/) |
 | CQRS | [CQRS (Martin Fowler)](https://martinfowler.com/bliki/CQRS.html), [CommandQuerySeparation](https://martinfowler.com/bliki/CommandQuerySeparation.html) |
 
