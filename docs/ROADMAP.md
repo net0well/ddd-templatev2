@@ -13,11 +13,14 @@ passa pelo fluxo de [SDD.md](SDD.md) (spec → plano → tarefas).
 - [x] Interfaces de ciclo de vida + `AddInjectableServices` (Scrutor).
 - [x] AppHost: PostgreSQL, RabbitMQ, Keycloak (realm `integrationhub`) e WireMock, com tags de imagem fixas
       ([ADR-0032](adr/0032-aspire-17-ambiente-local.md)).
-- [ ] **Org Salesforce Developer Edition** com usuário de integração e External Client App (client credentials); gravar
-      as primeiras respostas reais como mapeamentos do WireMock.
+- [x] **Org Salesforce Developer Edition** com usuário de integração e External Client App (client credentials); as
+      respostas reais viraram mapeamentos do WireMock
+      ([DESENVOLVIMENTO-LOCAL.md](DESENVOLVIMENTO-LOCAL.md#org-developer-edition)).
 - [x] **Spike do Wolverine** ([FILAS.md](FILAS.md#9-pontos-validados-no-spike-da-fase-0)), comparando a 6.67.0 e a 7.0:
       os nove pontos passaram nas duas; escolhida a 6.67.0 ([ADR-0033](adr/0033-wolverinefx-6-67.md)).
-- [ ] **Spike do Salesforce** (na org de desenvolvimento):
+- [x] **Spike do Salesforce** (na org de desenvolvimento), com os resultados em
+      [CONECTORES.md](CONECTORES.md#14-pontos-validados-no-spike-da-fase-0) e o job abortado no
+      [ADR-0034](adr/0034-nao-processados-de-job-bulk-abortado.md):
   - resposta do token (sem `expires_in`) e tempo de sessão efetivo;
   - `queryAll` com o filtro `SystemModstamp >= x AND (SystemModstamp > x OR Id > y)` e `ORDER BY SystemModstamp, Id`;
   - precisão do `SystemModstamp` devolvido;
