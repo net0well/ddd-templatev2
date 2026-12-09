@@ -11,6 +11,7 @@ using IntegrationHub.Infrastructure.Mensageria;
 using IntegrationHub.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Wolverine;
@@ -57,20 +58,42 @@ public static class DependencyInjection
             .AddPolicy(Politicas.HubAdmin, politica => politica.RequireRole(Politicas.HubAdmin));
 
         builder.Services.AddRateLimiter(opcoes => ConfigurarLimites(opcoes, builder.Configuration));
+        builder.Services.AddCors(opcoes => opcoes.AddDefaultPolicy(politica => politica
+            .WithOrigins(builder.Configuration.GetSection("Seguranca:Cors:Origens").Get<string[]>() ?? [])
+            .AllowAnyHeader()
+            .AllowAnyMethod()));
+        builder.Services.Configure<ForwardedHeadersOptions>(opcoes => ConfigurarProxyConfiavel(opcoes, builder.Configuration));
 
         return builder;
     }
 
     public static WebApplication UseIntegrationHubApi(this WebApplication app)
     {
+        app.UseForwardedHeaders();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
+        app.UseCors();
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseRateLimiter();
         app.MapControllers();
 
         return app;
+    }
+
+    private static void ConfigurarProxyConfiavel(ForwardedHeadersOptions opcoes, IConfiguration configuracao)
+    {
+        var redes = configuracao.GetSection("Seguranca:ProxyConfiavel:Redes").Get<string[]>() ?? [];
+
+        opcoes.KnownProxies.Clear();
+        opcoes.KnownIPNetworks.Clear();
+        foreach (var rede in redes)
+            opcoes.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(rede));
+
+        // Com as duas listas vazias o middleware confiaria em qualquer origem; sem rede configurada, os cabeçalhos são ignorados.
+        opcoes.ForwardedHeaders = redes.Length > 0
+            ? ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+            : ForwardedHeaders.None;
     }
 
     private static void ConfigurarLimites(RateLimiterOptions opcoes, IConfiguration configuracao)

@@ -38,4 +38,8 @@ public sealed class ExemplosController(IMessageBus bus) : ControllerBase
     [HttpGet("salesforce")]
     [EnableRateLimiting(PoliticasDeLimite.Salesforce)]
     public IActionResult Salesforce() => NoContent();
+
+    [HttpGet("requisicao")]
+    public DadosDaRequisicaoExemplo Requisicao() =>
+        new(Request.Scheme, HttpContext.Connection.RemoteIpAddress?.ToString());
 }
