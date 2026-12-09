@@ -132,14 +132,16 @@ org de desenvolvimento (dados fictícios, sem token, Consumer Key, Consumer Secr
 | `salesforce-token.json` | `POST /services/oauth2/token`, com token falso e `instance_url` igual ao endereço do WireMock |
 | `salesforce-query-account.json`, `-contact`, `-opportunity`, `-lead` | `GET /services/data/*/query` e `/queryAll` com `FROM <Objeto>` no SOQL |
 | `salesforce-sobjects-204.json` | `PATCH /sobjects/<Objeto>/{id}` com sucesso (qualquer Id) |
-| `salesforce-sobjects-404.json` | O mesmo `PATCH` para um Id que nunca existiu: 404 `INVALID_CROSS_REFERENCE_KEY` |
+| `salesforce-sobjects-404.json` | O mesmo `PATCH` para o Id `003gL00001ZZZZZQA5`, que nunca existiu: 404 `INVALID_CROSS_REFERENCE_KEY`. Outro Id qualquer cai no 204 |
 | `salesforce-sobjects-400.json` | O mesmo `PATCH` com `AccountNumber` no corpo: 400 `INVALID_FIELD_FOR_INSERT_UPDATE` |
 | `salesforce-collections.json` | `PATCH /composite/sobjects` com 3 registros e falha só no segundo |
 | `salesforce-bulk-criar`, `-enviar`, `-fechar`, `-abortar`, `-consultar` | Ciclo do job em `/jobs/ingest` (fechar e abortar casados pelo `state` do corpo) |
 | `salesforce-bulk-failedresults.json`, `-unprocessedrecords.json` | CSV de falhas de um job concluído e de não processados de um job `Failed` |
 
-- **Casar a consulta pelo SOQL:** `urlPathPattern` (não `url`) com `queryParameters.q` e `contains`, por exemplo
-  `"queryParameters": { "q": { "contains": "FROM Account" } }`.
+- **Casar a consulta pelo SOQL:** `urlPathPattern` (não `url`) com `queryParameters.q` e `matches` com o nome do
+  objeto fechado, por exemplo `"queryParameters": { "q": { "matches": ".*FROM Account(\\s.*)?" } }`. Com `contains`,
+  `FROM AccountContactRelation` cairia no mapeamento de `Account`. Objeto sem mapeamento responde 404, e consulta com
+  subconsulta recebe os registros do objeto de fora, sem os filhos.
 - **Respostas com dados do pedido:** *response templating* só no mapeamento que precisa
   (`"transformers": ["response-template"]` e `{{request.baseUrl}}` no token), sem ligar o modo global do container.
 - **Ordem de escolha:** os mapeamentos mais específicos (Id que não existe, corpo com `AccountNumber`) têm `priority`
