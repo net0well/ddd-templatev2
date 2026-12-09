@@ -1,4 +1,4 @@
-namespace IntegrationHub.Domain.Common;
+namespace IntegrationHub.Domain.Crm;
 
 public enum ObjetoCrm
 {

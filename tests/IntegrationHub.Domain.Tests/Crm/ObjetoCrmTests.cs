@@ -1,6 +1,6 @@
-using IntegrationHub.Domain.Common;
+using IntegrationHub.Domain.Crm;
 
-namespace IntegrationHub.Domain.Tests.Common;
+namespace IntegrationHub.Domain.Tests.Crm;
 
 public sealed class ObjetoCrmTests
 {
