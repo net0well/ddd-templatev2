@@ -467,7 +467,7 @@ public sealed class AtualizarContaHandler(ICrmContaPort crm)
 | 1 | `Atualizar<Objetos>EmLoteHandler` | Api | Recebe a via do endpoint (Collections em `atualizacoes-em-lote`, Bulk em `atualizacoes-em-massa`), valida o limite dela, gera o conteúdo no formato do Salesforce, cria a `AtualizacaoEmLote` (`Recebida`) e envia `EnviarAtualizacaoEmLoteCommand`, no mesmo commit. Responde 202 + `Location` |
 | 2a | `EnviarAtualizacaoEmLoteHandler` (via **Collections**) | Fila `enviar-atualizacao-em-lote` | Envia os registros em grupos de 200 e grava o resultado por registro: o lote termina aqui (`Concluida`, `ConcluidaComFalhas`) |
 | 2b | `EnviarAtualizacaoEmLoteHandler` (via **Bulk**) | Mesma fila | Cria o job (e **grava o `JobIdCrm` na hora**), envia o CSV e fecha o job: `EnviadaAoCrm` |
-| 3 | `AcompanharAtualizacoesEmLoteHandler` | Job do Hangfire, a cada 1 min | Para cada lote Bulk `EnviadaAoCrm`: consulta o job; terminado, baixa as falhas (e os não processados, se o job falhou) e finaliza o lote |
+| 3 | `AcompanharAtualizacoesEmLoteHandler` | Job do Hangfire, a cada 1 min | Para cada lote Bulk `EnviadaAoCrm`: consulta o job; terminado, baixa as falhas (e os não processados, se o job falhou; se foi abortado, calcula os não processados pelos `IdsCrm` do lote menos o `successfulResults` e o `failedResults`, [ADR-0034](adr/0034-nao-processados-de-job-bulk-abortado.md)) e finaliza o lote |
 | 4 | `ExpirarAtualizacoesNaoEnviadasHandler` e o acompanhamento | Mesmo job | Lote parado em `Recebida` há mais de 1 h (mensagem foi para a DLQ) é resolvido ([abaixo](#envio-interrompido)) |
 
 O cliente acompanha por `GET /api/v1/atualizacoes-em-lote/{id}` e vê as falhas por registro em
@@ -495,6 +495,7 @@ um tratamento que **nunca aplica o mesmo job duas vezes**:
 | `Via` | `ViaAtualizacao` | `Collections` ou `Bulk` |
 | `Status` | `StatusAtualizacaoEmLote` | Ver ciclo abaixo |
 | `TotalRegistros` | `int` | Quantos registros vieram no pedido |
+| `IdsCrm` | Lista de `string` | Ids enviados, sem nenhum outro campo. Guardados até a finalização, para calcular os não processados de job Bulk abortado ([ADR-0034](adr/0034-nao-processados-de-job-bulk-abortado.md)) |
 | `Conteudo` | `string?` | JSON (Collections) ou CSV (Bulk) pronto para o Salesforce. **Apagado** quando o lote é enviado ou finalizado |
 | `JobIdCrm` | `string?` | ID do job no Salesforce (só Bulk), gravado assim que o job é criado |
 | `RegistrosProcessados`, `RegistrosComFalha` | `int` | Do resultado |
@@ -514,6 +515,7 @@ namespace IntegrationHub.Domain.AtualizacoesEmLote;
 public sealed class AtualizacaoEmLote : Entity
 {
     private readonly List<FalhaAtualizacao> _falhas = [];
+    private readonly List<string> _idsCrm = [];
 
     private AtualizacaoEmLote() { }
 
@@ -531,20 +533,27 @@ public sealed class AtualizacaoEmLote : Entity
     public DateTimeOffset AtualizadaEm { get; private set; }
     public DateTimeOffset? FinalizadaEm { get; private set; }
     public IReadOnlyList<FalhaAtualizacao> Falhas => _falhas;
+    public IReadOnlyList<string> IdsCrm => _idsCrm;
 
     public static AtualizacaoEmLote Criar(
-        ObjetoCrm objeto, ViaAtualizacao via, int totalRegistros, string conteudo, string solicitadaPor, DateTimeOffset agora) => new()
+        ObjetoCrm objeto, ViaAtualizacao via, IReadOnlyList<string> idsCrm, string conteudo, string solicitadaPor,
+        DateTimeOffset agora)
     {
-        Id = Guid.CreateVersion7(agora),
-        Objeto = objeto,
-        Via = via,
-        Status = StatusAtualizacaoEmLote.Recebida,
-        TotalRegistros = totalRegistros,
-        Conteudo = conteudo,
-        SolicitadaPor = solicitadaPor,
-        RecebidaEm = agora,
-        AtualizadaEm = agora
-    };
+        var lote = new AtualizacaoEmLote
+        {
+            Id = Guid.CreateVersion7(agora),
+            Objeto = objeto,
+            Via = via,
+            Status = StatusAtualizacaoEmLote.Recebida,
+            TotalRegistros = idsCrm.Count,
+            Conteudo = conteudo,
+            SolicitadaPor = solicitadaPor,
+            RecebidaEm = agora,
+            AtualizadaEm = agora
+        };
+        lote._idsCrm.AddRange(idsCrm);
+        return lote;
+    }
 
     public void RegistrarJob(string jobIdCrm, DateTimeOffset agora)
     {
@@ -575,6 +584,7 @@ public sealed class AtualizacaoEmLote : Entity
             : falhas.Count == 0 ? StatusAtualizacaoEmLote.Concluida
             : StatusAtualizacaoEmLote.ConcluidaComFalhas;
         Conteudo = null;
+        _idsCrm.Clear();
         AtualizadaEm = agora;
         FinalizadaEm = agora;
     }

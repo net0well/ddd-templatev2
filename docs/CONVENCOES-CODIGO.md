@@ -419,7 +419,8 @@ public sealed class AtualizarContasEmLoteHandler(
     {
         var conteudo = formatador.GerarConteudo(request.Registros, request.Via);
         var lote = AtualizacaoEmLote.Criar(
-            ObjetoCrm.Conta, request.Via, request.Registros.Count, conteudo, request.SolicitadaPor, relogio.GetUtcNow());
+            ObjetoCrm.Conta, request.Via, [.. request.Registros.Select(r => r.IdCrm)], conteudo, request.SolicitadaPor,
+            relogio.GetUtcNow());
         atualizacoes.Adicionar(lote);
 
         await bus.SendAsync(new EnviarAtualizacaoEmLoteCommand(lote.Id));
