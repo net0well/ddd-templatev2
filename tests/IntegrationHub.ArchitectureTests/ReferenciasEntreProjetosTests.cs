@@ -1,7 +1,10 @@
+using System.Reflection;
+
 namespace IntegrationHub.ArchitectureTests;
 
 public sealed class ReferenciasEntreProjetosTests
 {
+    private const string SharedKernel = "IntegrationHub.SharedKernel";
     private const string Dominio = "IntegrationHub.Domain";
     private const string Aplicacao = "IntegrationHub.Application";
     private const string Persistencia = "IntegrationHub.Persistence";
@@ -14,11 +17,22 @@ public sealed class ReferenciasEntreProjetosTests
     private static readonly string[] PacotesDeBancoEWeb = ["Microsoft.EntityFrameworkCore", "Npgsql", "Microsoft.AspNetCore"];
 
     [Fact]
-    public void DeveNaoTerReferencias_QuandoForODominio()
+    public void DeveNaoTerReferencias_QuandoForOSharedKernel()
+    {
+        var sharedKernel = Projeto(SharedKernel);
+
+        sharedKernel.Sdk.ShouldBe("Microsoft.NET.Sdk");
+        sharedKernel.Projetos.ShouldBeEmpty();
+        sharedKernel.Pacotes.ShouldBeEmpty();
+        sharedKernel.Frameworks.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void DeveReferenciarSoOSharedKernel_QuandoForODominio()
     {
         var dominio = Projeto(Dominio);
 
-        dominio.Projetos.ShouldBeEmpty();
+        dominio.Projetos.ShouldBe([SharedKernel]);
         dominio.Pacotes.ShouldBeEmpty();
         dominio.Frameworks.ShouldBeEmpty();
     }
@@ -32,6 +46,18 @@ public sealed class ReferenciasEntreProjetosTests
         aplicacao.Projetos.ShouldBeSubsetOf([Dominio]);
         aplicacao.Frameworks.ShouldBeEmpty();
         aplicacao.Pacotes.Where(EhPacoteDeBancoOuWeb).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void DeveNaoUsarEfCoreNemAspNetCore_QuandoForAAplicacao()
+    {
+        // O assembly compilado mostra também o que chegaria por um pacote indireto.
+        var referencias = Assembly.Load(Aplicacao).GetReferencedAssemblies()
+            .Select(referencia => referencia.Name ?? string.Empty)
+            .ToList();
+
+        referencias.ShouldContain("FluentValidation");
+        referencias.Where(EhPacoteDeBancoOuWeb).ShouldBeEmpty();
     }
 
     [Fact]
@@ -70,7 +96,8 @@ public sealed class ReferenciasEntreProjetosTests
     // Projeto fora da tabela não pode referenciar nada até entrar nela.
     private static bool Permitida(string projeto, string referencia) => projeto switch
     {
-        Dominio => false,
+        SharedKernel => false,
+        Dominio => referencia == SharedKernel,
         Aplicacao => referencia == Dominio,
         Persistencia => referencia == Aplicacao,
         Infraestrutura => referencia is Aplicacao or Persistencia,

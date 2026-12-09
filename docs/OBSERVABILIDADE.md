@@ -34,10 +34,21 @@ mesmo papel e já vem integrado ao Grafana.
 | RabbitMQ.Client | Traces de publicação e consumo |
 | Hangfire | Traces das execuções de jobs (instrumentação do OpenTelemetry contrib; confirmar a versão no scaffold) |
 | Runtime .NET | Métricas de GC, threads e memória |
-| Aplicação | Métricas próprias em `IntegrationHubMetrics` (classe `IInjectSingleton` que cria o `Meter` pelo `IMeterFactory`) |
+| Aplicação | Métricas próprias em `IntegrationHubMetrics` (classe `IInjectSingleton` que cria o `Meter` pelo `IMeterFactory`): uso da API e tokens pedidos ao Salesforce a partir da Fase 2, com o conector; as demais na Fase 5. Na Fase 1, só as métricas das bibliotecas |
 
 **Correlação:** o `traceparent` passa pelo HTTP, pelas mensagens do RabbitMQ e pelos jobs. Um sincronismo aparece como
 um único trace: endpoint ou job → fila → páginas lidas no Salesforce → gravações no banco.
+
+**Health checks** (anônimos e fora do rate limit; o corpo traz só o texto):
+
+| Rota | O que checa | Resposta |
+|---|---|---|
+| `/alive` | Só se o processo responde (nenhum check) | 200 `Healthy` |
+| `/health` | PostgreSQL (`AddDbContextCheck`), RabbitMQ (abre e fecha uma conexão) e Keycloak (configuração OpenID do realm), com 3 s de limite no RabbitMQ e no Keycloak | 200 `Healthy` ou 503 `Unhealthy`, sem nome de dependência nem erro |
+
+O `GET /api/v1/status` (papel `hub.admin`) usa os mesmos checks e mostra a situação e o tempo de cada dependência
+([PADROES-API.md](PADROES-API.md#endpoints-da-v1)). A plataforma de deploy usa o `/alive` e o `/health`; em homologação e produção, o `/health` só
+responde para a rede interna ([SEGURANCA.md](SEGURANCA.md#2-validação-do-token-e-autorização)).
 
 **Query string mascarada:** as instrumentações de ASP.NET Core e HttpClient mascaram os valores da query string por
 padrão. O SOQL vai na URL e pode ter nomes e e-mails, então **essa máscara não é desligada**.
@@ -62,7 +73,8 @@ logger.LogInformation(
 | `Error` | Falha técnica que precisa de atenção (mensagem foi para a DLQ, exceção não tratada) |
 
 - **Dados pessoais:** nunca nos logs. Só IDs, totais e status; nunca SOQL com valores, CSV ou corpo de resposta.
-- **Ruído:** em produção, `Microsoft.*` e `System.*` ficam em `Warning`.
+- **Ruído:** `Microsoft.*` e `System.*` ficam em `Warning` no `appsettings.json` (só o `Microsoft.Hosting.Lifetime` fica em
+  `Information`). Sem isso, o EF Core registra o SQL de cada health check em `Information`.
 - **`traceId`:** vai em todo log automaticamente.
 
 ## 4. Métricas da aplicação
@@ -135,7 +147,11 @@ builder.Logging.AddOpenTelemetry(logs =>
 
 - **Onde fica:** no `DependencyInjection.cs` da Api; o Jobs tem o mesmo, com o serviço `integrationhub-jobs` e as fontes
   do Hangfire.
-- **Destino:** o endpoint OTLP vem da variável padrão `OTEL_EXPORTER_OTLP_ENDPOINT`.
+- **Destino:** o endpoint OTLP vem da variável padrão `OTEL_EXPORTER_OTLP_ENDPOINT`, que o Aspire preenche. Sem ela,
+  o exportador tenta `localhost:4317` e o processo demora a parar por causa das novas tentativas; nos testes, a variável
+  aponta para um coletor simulado.
+- **Na Fase 1:** a Api registra exatamente o código acima, sem o `AddMeter(IntegrationHubMetrics.Nome)`, que entra com a
+  primeira métrica própria, na Fase 2.
 
 ## 8. Ambientes
 

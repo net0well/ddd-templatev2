@@ -4,7 +4,7 @@ Como o IntegrationHub conversa com o Salesforce. As decisões estão nos ADRs
 [0018](adr/0018-conectores-um-projeto-por-sistema.md), [0019](adr/0019-consultas-copia-local-ou-na-hora.md),
 [0020](adr/0020-sincronismo-incremental-por-systemmodstamp.md), [0021](adr/0021-atualizacoes-rest-e-bulk.md) e
 [0029](adr/0029-cache-do-token-do-salesforce.md). Os fatos sobre o Salesforce citados aqui foram conferidos na
-documentação oficial em 03/12/2026 ([seção 14](#14-referências)).
+documentação oficial em 03/12/2026 ([seção 15](#15-referências)).
 
 ## 1. Como o hub fala com o Salesforce
 
@@ -71,7 +71,7 @@ resposta 401 ─► descarta o token do cache, pede outro e repete a chamada uma
 | **Nunca no log** | O token e o `client_secret` não aparecem em log, trace nem mensagem de erro |
 
 ```csharp
-namespace IntegrationHub.Connectors.Salesforce.Autenticacao;
+namespace IntegrationHub.Connectors.Salesforce.Authentication;
 
 public sealed class SalesforceTokenProvider(
     IHttpClientFactory fabricaHttp,
@@ -116,7 +116,7 @@ public sealed class SalesforceTokenProvider(
 ```
 
 ```csharp
-namespace IntegrationHub.Connectors.Salesforce.Autenticacao;
+namespace IntegrationHub.Connectors.Salesforce.Authentication;
 
 public sealed class SalesforceAutenticacaoHandler(ISalesforceTokenProvider tokens) : DelegatingHandler
 {
@@ -173,11 +173,12 @@ public sealed class SalesforceAutenticacaoHandler(ISalesforceTokenProvider token
 ```
 IntegrationHub.Connectors.Salesforce/
 ├─ Adapters/        um adapter por port (IInjectScoped), mais o formatador (IInjectSingleton)
-├─ Autenticacao/    ISalesforceTokenProvider · SalesforceTokenProvider · SalesforceAutenticacaoHandler
-├─ SalesforceClient.cs          (HttpClient tipado: query, queryAll, sobjects, composite/sobjects e Bulk API)
-├─ SalesforceUsoDaApiHandler.cs (lê o header Sforce-Limit-Info e atualiza a métrica de uso da API)
-├─ SalesforceOptions.cs
-├─ SoqlHelper.cs                (escape de valores, formato de datas e filtro da leitura incremental)
+├─ Authentication/  ISalesforceTokenProvider · SalesforceTokenProvider · SalesforceAutenticacaoHandler
+├─ Http/
+│  ├─ SalesforceClient.cs          (HttpClient tipado: query, queryAll, sobjects, composite/sobjects e Bulk API)
+│  └─ SalesforceUsoDaApiHandler.cs (lê o header Sforce-Limit-Info e atualiza a métrica de uso da API)
+├─ Options/         SalesforceOptions.cs
+├─ Helpers/         SoqlHelper.cs  (escape de valores, formato de datas e filtro da leitura incremental)
 ├─ ExternalModels/  formato JSON do Salesforce (AccountRegistro, RespostaConsulta<T>, ResultadoColecao, JobIngest...)
 ├─ Mappers/         ContaMapper · ContatoMapper · OportunidadeMapper · LeadMapper · ... · CsvMapper · ColecaoMapper
 └─ DependencyInjection.cs       (AddSalesforceConnector)
@@ -284,7 +285,7 @@ public sealed class SalesforceLeadAdapter(SalesforceClient cliente) : ICrmLeadPo
 | **Números e datas formatados pelo hub** | `LIMIT`, `OFFSET` e datas vêm de `int` e `DateTimeOffset`, nunca de texto do usuário |
 
 ```csharp
-namespace IntegrationHub.Connectors.Salesforce;
+namespace IntegrationHub.Connectors.Salesforce.Helpers;
 
 internal static class SoqlHelper
 {

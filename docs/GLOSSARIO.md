@@ -7,10 +7,15 @@ acrescente-o aqui.
 
 | Termo | Significado no projeto |
 |---|---|
-| **Hexagonal (ports e adapters)** | O núcleo (`Domain` e `Application`) não conhece tecnologia. Ele declara **ports** (interfaces) e o mundo de fora entra e sai por **adapters** (controllers, jobs, banco, Salesforce) |
+| **Hexagonal (ports e adapters)** | O núcleo (`SharedKernel`, `Domain` e `Application`) não conhece tecnologia. Ele declara **ports** (interfaces) e o mundo de fora entra e sai por **adapters** (controllers, jobs, banco, Salesforce) |
 | **Port** | Interface que o núcleo usa para falar com algo de fora. Ex.: `ICrmLeadPort` (Salesforce), `IContaRepository` (banco). Fica no `Application/Ports`, no `Application/Abstractions` ou no `Domain` |
 | **Adapter** | Implementação de um port com uma tecnologia. Ex.: `SalesforceLeadAdapter` (HTTP + SOQL), `ContaRepository` (EF Core) |
 | **Domínio** | Entidades e regras de negócio, sem dependência de pacote nenhum |
+| **SharedKernel** | Projeto com a base do domínio, usada por todas as entidades: `Entity`, `IBusinessRule` e as exceções de domínio. Não tem pacote nem referência ([ADR-0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md)) |
+| **Health checks** | Rotas anônimas que a plataforma consulta: `/alive` (o processo responde) e `/health` (PostgreSQL, RabbitMQ e Keycloak respondem), só com `Healthy` ou `Unhealthy` |
+| **Status da aplicação** | `GET /api/v1/status`: aplicação, ambiente, versão com o commit, data do build e situação de cada dependência (`Conectado` ou `Erro`). Só com o papel `hub.admin` |
+| **`hub.admin`** | Papel do Keycloak para a parte administrativa: status, Swagger fora do dev e painel do Hangfire. Não dá acesso aos dados do CRM |
+| **Projeto Web** | `IntegrationHub.Web` (Blazor), terceiro processo: página `/rest` com o status, tela do Swagger e painel do Hangfire, com login pelo Keycloak ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) |
 | **Entidade** | Classe do domínio com identidade (`Id`) e métodos que mudam o estado respeitando as regras. Ex.: `Conta`, `AtualizacaoEmLote` |
 | **Regra (`IBusinessRule`)** | Classe pequena que diz se uma condição de negócio foi violada; a entidade a verifica com `CheckRule` antes de mudar |
 | **Repositório** | Port de escrita de uma entidade (`I<Entidade>Repository`): busca para alterar e adiciona. Sem genérico e sem `SaveChanges` |

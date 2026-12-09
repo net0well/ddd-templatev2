@@ -13,6 +13,9 @@ As decisões estão nos ADRs [0012](adr/0012-controllers-e-mediator.md), [0013](
 
 - **Versionamento:** `Asp.Versioning`, com a versão no caminho (`[Route("api/v{version:apiVersion}/contas")]`,
   `[ApiVersion(1.0)]`) e os controllers na pasta `Controllers/v1`.
+- **Leitura da versão:** só pelo caminho (`UrlSegmentApiVersionReader`), com 1.0 como padrão. A resposta traz o
+  cabeçalho `api-supported-versions`. Todo controller tem `[ApiVersion]` (o teste de arquitetura confere); rota fora da API
+  versionada (health checks, Swagger) é endpoint mapeado no `DependencyInjection.cs`.
 - **Mudança incompatível:** cria `Controllers/v2` com `[ApiVersion(2.0)]`. A v1 continua até não ter mais clientes;
   então é marcada como obsoleta (`Deprecated = true`) e removida depois.
 - **Formato:** português, minúsculas, sem acentos, hífen entre palavras. Filtros e paginação na query string.
@@ -72,6 +75,34 @@ As decisões estão nos ADRs [0012](adr/0012-controllers-e-mediator.md), [0013](
 | `GET /api/v1/exportacoes/{id}` | `crm.exportacao` | 200 `ExportacaoDto` |
 | `GET /api/v1/exportacoes/{id}/arquivo` | `crm.exportacao` | 200 `text/csv` com `Content-Disposition: attachment` |
 
+**Administração** ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)):
+
+| Endpoint | Policy | Sucesso |
+|---|---|---|
+| `GET /api/v1/status` | `hub.admin` | 200 `StatusDto` |
+| `GET /alive` | Anônimo, fora do rate limit | 200 `Healthy` (o processo responde; não checa dependências) |
+| `GET /health` | Anônimo, fora do rate limit | 200 `Healthy` ou 503 `Unhealthy` (PostgreSQL, RabbitMQ e Keycloak), só o texto |
+
+```json
+{
+  "aplicacao": "IntegrationHub",
+  "ambiente": "Development",
+  "versao": "1.0.0+8ca3f95b952954e0f86092fe6dbc323c9dbf327c",
+  "dataDaVersao": "2026-12-09T21:18:51.0589274+00:00",
+  "dependencias": [
+    { "nome": "PostgreSQL", "situacao": "Conectado", "tempoDeRespostaEmMs": 3 },
+    { "nome": "RabbitMQ", "situacao": "Erro", "tempoDeRespostaEmMs": 3001 },
+    { "nome": "Keycloak", "situacao": "Conectado", "tempoDeRespostaEmMs": 11 }
+  ]
+}
+```
+
+- **Status:** `versao` é a versão informacional do assembly da Api, com o commit; `dataDaVersao` é a data e hora UTC do
+  build. Dependência com falha vira `Erro` e o endpoint continua respondendo 200, sem mensagem de exceção nem connection
+  string. A lista cresce a cada fase (o Salesforce entra com o conector).
+- **Health checks:** os mesmos do status, com 3 s de limite no RabbitMQ e no Keycloak; o corpo nunca traz nome de
+  dependência nem erro.
+
 - **Atualização imediata, em lote ou em massa:** um registro vai pelo `PATCH` (resposta na hora). Para vários, quem
   chama escolhe o endpoint: `atualizacoes-em-lote` (sObject Collections, até 2.000, resultado em segundos) ou
   `atualizacoes-em-massa` (Bulk API 2.0, até 10.000, resultado em minutos). Os dois devolvem o `Location` do mesmo
@@ -90,8 +121,19 @@ As decisões estão nos ADRs [0012](adr/0012-controllers-e-mediator.md), [0013](
   Salesforce"). Sem XML doc.
 - **Erros documentados:** sucessos por `ProducesResponseType` em cada action; erros comuns (400, 401, 403, 404, 409, 422,
   429, 500, 503) como `ProblemDetails`, declarados uma vez no `ApiControllerBase`.
-- **Fora do Swagger:** painel do Hangfire.
-- **Disponível** em desenvolvimento e homologação.
+- **Fora do Swagger:** health checks e o painel do Hangfire (que fica no projeto Web).
+- **Por ambiente** ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)):
+
+  | Ambiente | Tela `/swagger` | JSON `/swagger/v1/swagger.json` |
+  |---|---|---|
+  | `Development` | Sem login | Sem login |
+  | `Staging` | Não existe (vai para o projeto Web) | Só com token do papel `hub.admin` |
+  | `Production` | Não existe | Não existe |
+
+  Com a `FallbackPolicy`, rota que não existe responde 401 sem token e 404 com token; por isso o `/swagger` do `Staging`
+  e de `Production` dá 401 para quem não mandou token.
+- **Mapeamento:** `MapSwagger` e `MapSwaggerUI` como endpoints, com `AllowAnonymous()` no `Development` e
+  `RequireAuthorization(Politicas.HubAdmin)` no `Staging`.
 
 A configuração por versão fica em `Api/Swagger/ConfigurarSwaggerPorVersao.cs`, que lê as versões do
 `IApiVersionDescriptionProvider` e cria um documento para cada uma.
@@ -317,20 +359,27 @@ Location: /api/v1/atualizacoes-em-lote/0193a5d0-1c2e-7f00-8b1a-55c0e2a9d311
 }
 ```
 
-| Status | `codigo` | Origem |
-|---|---|---|
-| 400 | `comum.validacao` | `ValidationException` (FluentValidation) |
-| 401 | `comum.nao_autenticado` | Sem token ou token inválido |
-| 403 | `comum.acesso_negado` | Usuário sem o papel da policy |
-| 404 | `<assunto>.<x>_nao_encontrado(a)` ou `comum.nao_encontrado` | `NotFoundException` ou rota inexistente |
-| 409 | Código do conflito, ou `comum.concorrencia` | `ConflictException`, `DbUpdateConcurrencyException` |
-| 422 | Código da regra | `BusinessRuleViolationException` |
-| 422 | `comum.rejeitado_pelo_crm` | `RejeitadoPeloCrmException` (o Salesforce recusou a atualização imediata) |
-| 429 | `comum.limite_requisicoes` | Rate limiter (com `Retry-After`). O ASP.NET Core responde 503 por padrão; o hub configura `RejectionStatusCode = 429` |
-| 500 | `comum.erro_interno` | Qualquer outra exceção; sem detalhes fora do dev |
-| 503 | `comum.sistema_externo_indisponivel` | `HttpRequestException` ou `ExecutionRejectedException` do Polly ao chamar o Salesforce |
+| Status | `title` | `codigo` | Origem |
+|---|---|---|---|
+| 400 | Dados inválidos | `comum.validacao` | `ValidationException` (FluentValidation) ou corpo que não pôde ser lido |
+| 401 | Não autenticado | `comum.nao_autenticado` | Sem token ou token inválido |
+| 403 | Acesso negado | `comum.acesso_negado` | Usuário sem o papel da policy |
+| 404 | Recurso não encontrado | `<assunto>.<x>_nao_encontrado(a)` ou `comum.nao_encontrado` | `NotFoundException` ou rota inexistente |
+| 409 | Conflito | Código do conflito, ou `comum.concorrencia` | `ConflictException`, `DbUpdateConcurrencyException` (com `detail` fixo, sem a mensagem do EF Core) |
+| 422 | Regra de negócio violada | Código da regra | `BusinessRuleViolationException` |
+| 422 | Recusado pelo CRM | `comum.rejeitado_pelo_crm` | `RejeitadoPeloCrmException` (o Salesforce recusou a atualização imediata) |
+| 429 | Limite de requisições excedido | `comum.limite_requisicoes` | Rate limiter (com `Retry-After`). O ASP.NET Core responde 503 por padrão; o hub configura `RejectionStatusCode = 429` |
+| 500 | Erro interno | `comum.erro_interno` | Qualquer outra exceção; o `detail` traz a mensagem só no `Development` |
+| 503 | Sistema externo indisponível | `comum.sistema_externo_indisponivel` | `HttpRequestException` ou `ExecutionRejectedException` do Polly ao chamar o Salesforce |
+| Outro 4xx | Requisição inválida | `comum.requisicao_invalida` | Erro gerado pelo próprio ASP.NET Core sem exceção da aplicação (por exemplo 405 e 415) |
 
-- **Conversão única:** feita só pelo `ProblemDetailsExceptionHandler` (`IExceptionHandler`).
+- **Conversão única:** exceções pelo `ProblemDetailsExceptionHandler` (`IExceptionHandler`); 401 e 403 pelo
+  `ProblemDetailsDeAutorizacao`; 429 pelo `OnRejected` do rate limiter; os demais erros do ASP.NET Core (rota
+  inexistente, corpo inválido) ganham título, `codigo` e `traceId` no `CustomizeProblemDetails`.
+- **Corpo que não pôde ser lido** (JSON inválido ou tipo errado): 400 `comum.validacao`, com a mensagem fixa "Valor ausente
+  ou em formato inválido." em cada campo, nunca a mensagem do System.Text.Json (que cita tipos .NET).
+- **Todo erro tem `traceId`** (o `Activity.Current.Id`, no formato W3C).
+- **Log:** o 500 é registrado como `Error` e o 503 como `Warning`; os demais não vão para o log.
 - **Para o front:** ele decide pelo **status** e pelo **`codigo`**, nunca pelo texto. O `traceId` leva ao log e ao trace
   completo no Grafana.
 - **Erro do Salesforce não vaza:** a mensagem original do Salesforce nunca vai no `detail` de um 500 ou 503. Só a recusa
@@ -344,7 +393,8 @@ Location: /api/v1/atualizacoes-em-lote/0193a5d0-1c2e-7f00-8b1a-55c0e2a9d311
 - Enums como texto (`"status": "ConcluidaComFalhas"`).
 - Datas com hora em ISO 8601 com offset, em UTC; datas sem hora (`dataFechamento`) em `yyyy-MM-dd`.
 - Valores monetários como número decimal.
-- Campos opcionais vazios saem como `null`.
+- Campos opcionais vazios saem como `null` (`JsonIgnoreCondition.Never`).
+- Configurado uma vez no `AddJsonOptions` dos controllers (camelCase e `JsonStringEnumConverter`).
 
 ## 7. Validação
 
@@ -352,7 +402,7 @@ Location: /api/v1/atualizacoes-em-lote/0193a5d0-1c2e-7f00-8b1a-55c0e2a9d311
 - **Idioma:** mensagens em pt-BR.
 - **Escopo:** o validator checa formato (tamanho, `idCrm`, limite de página e de lote); regra que depende de estado fica
   no domínio.
-- **Regras repetidas** (`IdCrm()`, `PaginaDentroDoLimiteDoCrm(...)`) ficam em `Application/Common/Validacoes.cs`.
+- **Regras repetidas** (`IdCrm()`, `PaginaDentroDoLimiteDoCrm(...)`) ficam em `Application/Common/Validation/Validacoes.cs`.
 
 ## 8. Referências
 

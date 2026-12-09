@@ -28,18 +28,33 @@ passa pelo fluxo de [SDD.md](SDD.md) (spec → plano → tarefas).
     `ENTITY_IS_DELETED`), que o guia da REST não descreve;
   - sObject Collections: ordem dos resultados e falha sem `id`;
   - Bulk API 2.0: ciclo com `update`, `failedResults`, `unprocessedrecords` e abortar um job `Open`.
-- [ ] Confirmar que o Swashbuckle 11 lê o `[EndpointSummary]` e os documentos por versão.
+- [x] Confirmar que o Swashbuckle 11 lê o `[EndpointSummary]` e os documentos por versão (confirmado na Fase 1, com o
+      `GET /api/v1/status`).
 
 ## Fase 1: Núcleo, persistência e API base
 
-- [ ] `Domain`: `Entity`, regras, `ObjetoCrm`.
-- [ ] `Persistence`: `IntegrationHubDbContext`, `SchemaHelper`, `Like`, factory (com as mesmas opções do runtime).
-- [ ] `Api`:
-  - autenticação Keycloak, policies (`crm.leitura`, `crm.atualizacao`, `crm.sincronizacao`, `crm.exportacao`), rate
-    limit (429), CORS, forwarded headers e ProblemDetails;
-  - versionamento e Swagger;
-  - telemetria e health checks anônimos.
-- [ ] `Application/Common`: exceções, `PagedResponse`, `Validacoes`, options, FluentValidation em pt-BR.
+- [x] `SharedKernel` (`Entity`, regras e exceções de domínio) e `Domain/Crm` (`ObjetoCrm`), com nada solto na raiz dos
+      projetos ([ADR-0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md)).
+- [x] `Persistence`: `IntegrationHubDbContext`, `SchemaHelper`, `Like`, factory (com as mesmas opções do runtime).
+- [x] `Api`:
+  - autenticação Keycloak, policies (`crm.leitura`, `crm.atualizacao`, `crm.sincronizacao`, `crm.exportacao` e
+    `hub.admin`), rate limit (429), CORS, forwarded headers e ProblemDetails;
+  - versionamento e Swagger por ambiente;
+  - telemetria e health checks anônimos (`/alive` e `/health`);
+  - `GET /api/v1/status` ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)).
+- [x] `Application/Common`: exceções, `PagedResponse`, `Validacoes`, options, FluentValidation em pt-BR.
+
+## Página de status (projeto Web)
+
+Vem logo depois da base da Fase 1, numa funcionalidade própria
+([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)).
+
+- [ ] `IntegrationHub.Web` (Blazor) no AppHost, com login OIDC pelo Keycloak (client `integrationhub-web`) e o papel
+      `hub.admin`.
+- [ ] Página `/rest` com os dados do `GET /api/v1/status` e o link do Swagger fora de produção.
+- [ ] Tela do Swagger servida pelo Web, chamando o JSON da Api com o token do usuário; a tela sai da Api no `Staging`.
+- [ ] Lugar do painel do Hangfire preparado para a Fase 4 (armazenamento sem servidor de jobs, usuário de banco restrito
+      ao schema `hangfire`).
 
 ## Fase 2: Conector Salesforce, consultas na hora e atualização imediata
 
@@ -65,7 +80,8 @@ passa pelo fluxo de [SDD.md](SDD.md) (spec → plano → tarefas).
 
 ## Fase 4: Lotes, exportações e jobs do Hangfire
 
-- [ ] Armazenamento do Hangfire no PostgreSQL; servidor no `Jobs`; painel na Api com autenticação Basic.
+- [ ] Armazenamento do Hangfire no PostgreSQL; servidor no `Jobs`; painel no projeto Web, com o papel `hub.admin`
+      ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)).
 - [ ] `SincronizarCrmJob` (a cada 15 min) e `IniciarSincronizacoesAgendadas`.
 - [ ] `AtualizacaoEmLote` com a migration; formatador (JSON e CSV); adapter de sObject Collections e do Bulk API 2.0.
 - [ ] Endpoints `POST /<objeto>/atualizacoes-em-lote` (Collections), `POST /<objeto>/atualizacoes-em-massa` (Bulk) e
@@ -77,11 +93,12 @@ passa pelo fluxo de [SDD.md](SDD.md) (spec → plano → tarefas).
 
 ## Fase 5: Endurecimento
 
-- [ ] Observabilidade: métricas próprias (incluindo uso da API do Salesforce), painéis e alertas no Grafana, e amostragem
+- [ ] Observabilidade: demais métricas próprias (as do Salesforce entram na Fase 2), painéis e alertas no Grafana, e amostragem
       no Collector.
 - [ ] Imagens de container da Api e do Jobs (com ICU, para os fusos horários).
 - [ ] CI: build, testes, testes de arquitetura, script idempotente de migrations e pacotes vulneráveis.
-- [ ] Produção: HTTPS, restrição de rede do `/hangfire`, org e usuário de integração de produção, retenção (logs, DLQ,
+- [ ] Produção: HTTPS, restrição de rede do `/hangfire` e do `/health` (só a rede interna), `AllowedHosts` com o domínio
+      real, org e usuário de integração de produção, retenção (logs, DLQ,
       histórico do Hangfire, execuções, lotes e exportações).
 - [ ] Revisão de segurança e de dados pessoais.
 

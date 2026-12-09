@@ -19,6 +19,7 @@ Sem gateway: autenticação, autorização, rate limit e CORS ficam na Api ([ADR
 | `crm.atualizacao` | Atualizar registros no Salesforce (imediata e em lote) e acompanhar os lotes |
 | `crm.sincronizacao` | Disparar sincronismos (incremental e completa) e acompanhar as execuções |
 | `crm.exportacao` | Gerar e baixar exportações em CSV (cópia em massa de dados, inclusive pessoais) |
+| `hub.admin` | Ver o status da aplicação e das dependências (`GET /api/v1/status`), o Swagger fora do dev e o painel do Hangfire no projeto Web. Não dá acesso aos dados do CRM ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) |
 
 ## 2. Validação do token e autorização
 
@@ -29,40 +30,56 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         options.Authority = configuracao["Autenticacao:Authority"];
         options.Audience = configuracao["Autenticacao:Audience"];
         options.RequireHttpsMetadata = !ambiente.IsDevelopment();
+        options.IncludeErrorDetails = ambiente.IsDevelopment();
         options.MapInboundClaims = false;
         options.TokenValidationParameters.NameClaimType = "preferred_username";
         options.TokenValidationParameters.RoleClaimType = "role";
     });
 ```
 
+- **Motivo da recusa só no dev:** fora do `Development`, o 401 responde `WWW-Authenticate: Bearer`, sem dizer por que o
+  token foi recusado (vencido, assinatura, audiência).
 - **Papéis:** o `KeycloakRolesClaimsTransformation` (marcado com `IInjectTransient`) transforma `realm_access.roles` em
   claims `role`.
 - **Policies:** as constantes ficam em `Api/Authorization/Politicas.cs` (`CrmLeitura`, `CrmAtualizacao`,
-  `CrmSincronizacao`, `CrmExportacao`); cada policy exige o papel de mesmo nome, e toda action declara a sua.
-- **Rotas novas nascem protegidas:** a `FallbackPolicy` exige usuário autenticado. Com ela ligada, os health checks
-  precisam ser mapeados com `AllowAnonymous()`; são as únicas rotas anônimas.
+  `CrmSincronizacao`, `CrmExportacao`, `HubAdmin`); cada policy exige o papel de mesmo nome, e toda action declara a sua.
+- **401 e 403 com código:** o `ProblemDetailsDeAutorizacao` (`IAuthorizationMiddlewareResultHandler`) responde token
+  ausente ou inválido com 401 `comum.nao_autenticado` e papel faltando com 403 `comum.acesso_negado`, em ProblemDetails.
+- **Rotas novas nascem protegidas:** a `FallbackPolicy` exige usuário autenticado. As únicas rotas anônimas são:
+  - `/alive` e `/health`, mapeadas com `AllowAnonymous()` e sem detalhes das dependências no corpo. O `/health` abre
+    conexão com o RabbitMQ, chama o Keycloak e consulta o banco a cada chamada, e fica fora do rate limit: em homologação e
+    produção, o ingress libera o `/health` só para a rede interna (sondas da plataforma); o `/alive`, que não toca nas
+    dependências, pode ficar público;
+  - o Swagger (tela e JSON), **só no `Development`**. No `Staging` só o JSON existe, com o papel `hub.admin`; em `Production`, nada.
+- **Configuração:** `Autenticacao:Authority` (URL do realm) e `Autenticacao:Audience` (`integrationhub-api`). No dev, o
+  AppHost passa as duas para a Api.
 - **Quem pediu:** a `AtualizacaoEmLote` guarda o `sub` do usuário (só o ID, sem nome nem e-mail).
 
 ## 3. Rate limit e CORS
 
-| Política | Onde | Partição | Padrão do dev |
+| Política | Onde | Partição | Padrão (`appsettings.json`) |
 |---|---|---|---|
-| `por-usuario` | Todas as rotas da API | Claim `sub`; sem usuário, IP | Token bucket: 100, repõe 50 a cada 10 s |
-| `salesforce` | Consultas na hora (leads, casos, produtos), `PATCH` e `POST` de sincronismo, de lote e em massa | Claim `sub` | 30 por minuto |
+| `por-usuario` | Todas as rotas (limitador global) | Claim `sub`; sem usuário, IP | Token bucket: 100, repõe 50 a cada 10 s |
+| `salesforce` | Consultas na hora (leads, casos, produtos), `PATCH` e `POST` de sincronismo, de lote e em massa | Claim `sub`; sem usuário, IP | Janela fixa: 30 por minuto |
 
 - **Por que a política `salesforce`:** essas rotas gastam a cota diária de chamadas do Salesforce, que é da empresa
   inteira. Um cliente com defeito em laço não pode esgotá-la.
 - **Rate limit:**
-  - limites em `Seguranca:RateLimit:*` e nomes das políticas em `Api/Authorization/PoliticasDeLimite.cs`;
+  - limites em `Seguranca:RateLimit:PorUsuario` (`Limite`, `Reposicao`, `PeriodoReposicao`) e
+    `Seguranca:RateLimit:Salesforce` (`Limite`, `Janela`); nomes das políticas em `Api/Authorization/PoliticasDeLimite.cs`;
   - requisição recusada recebe 429 com ProblemDetails e `Retry-After`. O ASP.NET Core responde 503 por padrão, então
     `RejectionStatusCode = StatusCodes.Status429TooManyRequests` é obrigatório;
   - a partição é sempre pelo `sub` do token validado, nunca por um valor que o cliente escolhe;
-  - os contadores ficam na memória de cada réplica: com 3 réplicas da Api, o limite real é até 3 vezes maior.
+  - os contadores ficam na memória de cada réplica: com 3 réplicas da Api, o limite real é até 3 vezes maior;
+  - o limitador roda depois da autorização: requisição sem token válido recebe 401 antes de contar no limite.
 - **CORS:** origens em `Seguranca:Cors:Origens`; nunca `AllowAnyOrigin`.
-- **Ordem do pipeline:** `UseForwardedHeaders` → `UseExceptionHandler` → `UseCors` → `UseAuthentication` →
-  `UseAuthorization` → `UseRateLimiter` → controllers e painel do Hangfire.
-- **Proxy na frente:** o `UseForwardedHeaders` só confia no proxy configurado. No .NET 10, a rede do proxy vai em
-  `KnownIPNetworks` (o antigo `KnownNetworks` está obsoleto).
+- **Ordem do pipeline:** `UseForwardedHeaders` → `UseExceptionHandler` → `UseStatusCodePages` → `UseCors` →
+  `UseAuthentication` → `UseAuthorization` → `UseRateLimiter` → controllers.
+- **Proxy na frente:** o `UseForwardedHeaders` só confia nas redes de `Seguranca:ProxyConfiavel:Redes` (CIDR) e lê
+  `X-Forwarded-For` e `X-Forwarded-Proto`. No .NET 10, a rede vai em `KnownIPNetworks` (o antigo `KnownNetworks` está
+  obsoleto).
+  - **Sem rede configurada, os cabeçalhos são ignorados:** com as listas de proxies e de redes vazias, o middleware
+    confiaria em qualquer origem, então a Api desliga a leitura (`ForwardedHeaders.None`).
 
 ## 4. Acesso ao Salesforce
 
@@ -84,10 +101,12 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 ## 5. Painel do Hangfire
 
-- **Onde:** `/hangfire`, na Api, protegido por **autenticação Basic** (`HangfireBasicAuthFilter`).
-- **Credenciais:** em `Hangfire:Dashboard:Usuario` e `Hangfire:Dashboard:Senha`. A senha não é versionada: vem de User
-  Secrets ou do cofre de segredos. Com a senha vazia, o painel não sobe.
-- **Proteções:** comparação em tempo constante; só acessível por HTTPS fora do dev; a connection string não aparece no painel.
+- **Onde:** `/hangfire`, no projeto Web (`IntegrationHub.Web`), que chega com a página de status
+  ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)). A Api não serve o painel.
+- **Acesso:** login OIDC pelo Keycloak e papel `hub.admin`. Sem senha própria do painel.
+- **Banco:** o Web só lê e opera o armazenamento do Hangfire (sem servidor de jobs), com um usuário de banco restrito ao
+  schema `hangfire`.
+- **Proteções:** só por HTTPS fora do dev; a connection string não aparece no painel.
 - **Restrição de acesso:** em produção, recomenda-se também restringir o caminho `/hangfire` à rede interna no load
   balancer ou ingress.
 
@@ -111,7 +130,10 @@ mas não são gravados.
 ## 7. Transporte
 
 - **HTTPS:** obrigatório fora do dev. O TLS termina no load balancer ou ingress.
-- **Cabeçalhos de segurança:** `X-Content-Type-Options: nosniff`, `Referrer-Policy` e HSTS fora do dev.
+- **Cabeçalhos de segurança:** `X-Content-Type-Options: nosniff`, `Referrer-Policy` e HSTS fora do dev (entram no
+  endurecimento de produção, na Fase 5).
+- **Host:** o `appsettings.json` versionado deixa `AllowedHosts` em `*`; em homologação e produção, a configuração do
+  ambiente define o domínio real da Api.
 - **Conexões internas:** RabbitMQ e PostgreSQL com usuário próprio da aplicação e TLS em produção.
 - **Salesforce:** sempre HTTPS, pelo domínio próprio da org (`https://<meu-dominio>.my.salesforce.com`).
 
@@ -122,8 +144,9 @@ mas não são gravados.
 | Desenvolvimento | User Secrets e parâmetros do Aspire |
 | Demais ambientes | Cofre de segredos da plataforma, lido como provedor de configuração |
 
-Connection strings, `Conectores:Salesforce:ClientId`, `Conectores:Salesforce:ClientSecret` e a senha do painel do
-Hangfire **nunca** vão para `appsettings*.json`, para o banco ou para o log.
+Connection strings, `Conectores:Salesforce:ClientId` e `Conectores:Salesforce:ClientSecret` **nunca** vão para
+`appsettings*.json`, para o banco ou para o log. Se o projeto Web usar um client confidencial, o secret dele segue a
+mesma regra.
 
 Os User Secrets **não são criptografados** (ficam num arquivo do perfil do usuário) e só são lidos no ambiente
 `Development`: servem para o dev, nunca para servidor.

@@ -12,7 +12,7 @@ O Hangfire cuida **só do trabalho por horário** (recorrente ou agendado). O tr
 | Processo | Papel no Hangfire |
 |---|---|
 | `IntegrationHub.Jobs` | **Servidor**: executa os jobs e registra os recorrentes na subida |
-| `IntegrationHub.Api` | **Painel** em `/hangfire`, protegido por autenticação Basic. Não executa jobs |
+| `IntegrationHub.Web` | **Painel** em `/hangfire`, com login pelo Keycloak e o papel `hub.admin` ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)). Não executa jobs |
 
 Os dois usam o mesmo armazenamento: o PostgreSQL da aplicação, no schema `hangfire` (Hangfire.PostgreSql). As tabelas
 são criadas pela própria biblioteca.
@@ -90,7 +90,7 @@ public static class AgendaDeJobs
 
 ## 5. Configuração
 
-**Infrastructure/DependencyInjection.cs (comum à Api e ao Jobs):**
+**Infrastructure/DependencyInjection.cs (usado pelo Jobs e pelo Web):**
 
 ```csharp
 public static IServiceCollection AddArmazenamentoHangfire(this IServiceCollection services, IConfiguration configuracao) =>
@@ -115,40 +115,17 @@ builder.Services.AddHangfireServer(opcoes => opcoes.WorkerCount = 5);
   a opção e aplicar o script da biblioteca ([ROADMAP.md](ROADMAP.md#decisões-em-aberto)).
 - **Atraso:** a fila do Hangfire é consultada a cada 15 s (padrão), o que não afeta jobs por horário.
 
-**Api/DependencyInjection.cs (só o painel):**
+**Web (só o painel):** o projeto Web registra o mesmo `AddArmazenamentoHangfire`, sem `AddHangfireServer`, e mapeia o
+painel. O código entra com o projeto Web ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)).
 
-```csharp
-builder.Services.AddArmazenamentoHangfire(builder.Configuration);
+## 6. Painel no projeto Web
 
-app.UseHangfireDashboard(opcoesPainel.Caminho, new DashboardOptions
-{
-    Authorization = [new HangfireBasicAuthFilter(opcoesPainel.Usuario, opcoesPainel.Senha)],
-    DisplayStorageConnectionString = false
-});
-```
-
-## 6. Painel com autenticação Basic
-
-```json
-"Hangfire": {
-  "Dashboard": {
-    "Caminho": "/hangfire",
-    "Usuario": "admin",
-    "Senha": ""
-  }
-}
-```
-
-- **Configuração:** a estrutura fica no `appsettings.json`. A senha **não é versionada**: vem de User Secrets no dev e
-  de variável de ambiente ou cofre nos outros ambientes. Com a senha vazia, o painel não sobe.
-- **O filtro (`HangfireBasicAuthFilter`):**
-  - lê o header `Authorization: Basic ...`;
-  - compara usuário e senha em tempo constante (`CryptographicOperations.FixedTimeEquals`);
-  - sem credencial válida, responde 401 com `WWW-Authenticate: Basic`.
-- **HTTPS obrigatório fora do dev:** o Basic envia a senha em cada requisição.
-- **Ordem no pipeline:** o `UseHangfireDashboard` vem depois de `UseAuthentication` e `UseAuthorization`.
-- **Sem filtro, só acesso local:** o painel do Hangfire só aceita acesso da própria máquina por padrão; atrás de um proxy
-  ou em container, sem o filtro, ele fica bloqueado.
+- **Acesso:** login OIDC pelo Keycloak e papel `hub.admin`, pela policy `HubAdmin` do próprio Web. Não há usuário nem
+  senha do painel na configuração.
+- **Filtro padrão do Hangfire:** sem um filtro de autorização próprio, o painel só aceita acesso da própria máquina;
+  atrás de um proxy ou em container ele fica bloqueado. O Web troca esse filtro pela policy `HubAdmin`.
+- **Banco:** usuário restrito ao schema `hangfire`; o Web não executa jobs.
+- **HTTPS obrigatório fora do dev** e `DisplayStorageConnectionString = false`.
 - **Disparo manual:** pelo painel dá para rodar um job recorrente na hora ("Trigger now"), útil para testar o
   sincronismo agendado.
 

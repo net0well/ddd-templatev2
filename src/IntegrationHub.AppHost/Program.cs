@@ -28,6 +28,9 @@ var api = builder.AddDotnetProject("integrationhub-api", "../IntegrationHub.Api/
     .WithReference(banco).WaitFor(banco)
     .WithReference(rabbitMq).WaitFor(rabbitMq)
     .WithReference(keycloak).WaitFor(keycloak)
+    // O endpoint principal do Keycloak se chama http, mas sobe em HTTPS com o certificado de desenvolvimento.
+    .WithEnvironment("Autenticacao__Authority", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/integrationhub"))
+    .WithEnvironment("Autenticacao__Audience", "integrationhub-api")
     .WithExternalHttpEndpoints();
 
 var jobs = builder.AddDotnetProject("integrationhub-jobs", "../IntegrationHub.Jobs/IntegrationHub.Jobs.csproj")

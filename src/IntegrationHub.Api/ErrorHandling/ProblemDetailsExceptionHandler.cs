@@ -1,0 +1,71 @@
+using System.Text.Json;
+using FluentValidation;
+using IntegrationHub.Application.Common.Exceptions;
+using IntegrationHub.SharedKernel.Exceptions;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Polly;
+
+namespace IntegrationHub.Api.ErrorHandling;
+
+public sealed class ProblemDetailsExceptionHandler(
+    IProblemDetailsService problemDetails,
+    IHostEnvironment ambiente,
+    ILogger<ProblemDetailsExceptionHandler> logger) : IExceptionHandler
+{
+    private const string DetalheDaConcorrencia = "O registro foi alterado por outra operação. Tente de novo.";
+    private const string DetalheDoSistemaExterno = "Não foi possível consultar o CRM no momento.";
+
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    {
+        var (status, problema) = Converter(exception);
+
+        // O ASP.NET Core não registra no log as exceções tratadas aqui; só as falhas inesperadas e as externas importam.
+        if (status == StatusCodes.Status500InternalServerError)
+            logger.LogError(exception, "Erro inesperado ao atender a requisição.");
+        else if (status == StatusCodes.Status503ServiceUnavailable)
+            logger.LogWarning(exception, "Sistema externo indisponível ao atender a requisição.");
+
+        problema.Status = status;
+        httpContext.Response.StatusCode = status;
+
+        return await problemDetails.TryWriteAsync(
+            new ProblemDetailsContext { HttpContext = httpContext, ProblemDetails = problema, Exception = exception });
+    }
+
+    private (int Status, ProblemDetails Problema) Converter(Exception exception) => exception switch
+    {
+        ValidationException validacao => (StatusCodes.Status400BadRequest, new HttpValidationProblemDetails(ErrosEmCamelCase(validacao))
+        {
+            Title = TitulosDeErro.DadosInvalidos,
+            Extensions = { ["codigo"] = CodigosDeErro.Validacao }
+        }),
+        NotFoundException naoEncontrado => (StatusCodes.Status404NotFound,
+            Problema(TitulosDeErro.RecursoNaoEncontrado, naoEncontrado.Codigo, naoEncontrado.Message)),
+        ConflictException conflito => (StatusCodes.Status409Conflict,
+            Problema(TitulosDeErro.Conflito, conflito.Codigo, conflito.Message)),
+        DbUpdateConcurrencyException => (StatusCodes.Status409Conflict,
+            Problema(TitulosDeErro.Conflito, CodigosDeErro.Concorrencia, DetalheDaConcorrencia)),
+        BusinessRuleViolationException regra => (StatusCodes.Status422UnprocessableEntity,
+            Problema(TitulosDeErro.RegraDeNegocioViolada, regra.Code, regra.Message)),
+        RejeitadoPeloCrmException rejeitado => (StatusCodes.Status422UnprocessableEntity,
+            Problema(TitulosDeErro.RecusadoPeloCrm, rejeitado.Codigo, rejeitado.Message)),
+        HttpRequestException or ExecutionRejectedException => (StatusCodes.Status503ServiceUnavailable,
+            Problema(TitulosDeErro.SistemaExternoIndisponivel, CodigosDeErro.SistemaExternoIndisponivel, DetalheDoSistemaExterno)),
+        _ => (StatusCodes.Status500InternalServerError,
+            Problema(TitulosDeErro.ErroInterno, CodigosDeErro.ErroInterno, ambiente.IsDevelopment() ? exception.Message : null))
+    };
+
+    private static ProblemDetails Problema(string titulo, string codigo, string? detalhe) =>
+        new() { Title = titulo, Detail = detalhe, Extensions = { ["codigo"] = codigo } };
+
+    private static Dictionary<string, string[]> ErrosEmCamelCase(ValidationException validacao) =>
+        validacao.Errors
+            .GroupBy(erro => NomeEmCamelCase(erro.PropertyName))
+            .ToDictionary(grupo => grupo.Key, grupo => grupo.Select(erro => erro.ErrorMessage).ToArray());
+
+    // "Registros[3].IdCrm" vira "registros[3].idCrm", no mesmo formato do JSON.
+    private static string NomeEmCamelCase(string propriedade) =>
+        string.Join('.', propriedade.Split('.').Select(JsonNamingPolicy.CamelCase.ConvertName));
+}

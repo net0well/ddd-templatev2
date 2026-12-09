@@ -1,6 +1,6 @@
 # ADR-0003: DDD + hexagonal, com dois processos (Api e Jobs)
 
-- **Status:** Aceita
+- **Status:** Aceita; o painel do Hangfire na Api foi substituído pelo [ADR-0035](0035-pagina-de-status-e-acesso-administrativo.md) (painel no projeto Web); complementada pelo ADR-0035 (terceiro processo, o Web, para a parte administrativa) e pelo [ADR-0036](0036-sharedkernel-e-organizacao-de-pastas.md) (projeto SharedKernel)
 - **Data:** 2026-12-03
 
 ## Contexto

@@ -1,6 +1,6 @@
 # ADR-0008: Hangfire só para trabalho por horário
 
-- **Status:** Aceita
+- **Status:** Aceita; o painel com autenticação Basic na Api foi substituído pelo [ADR-0035](0035-pagina-de-status-e-acesso-administrativo.md) (painel no projeto Web, com o papel `hub.admin`)
 - **Data:** 2026-12-03
 
 ## Contexto

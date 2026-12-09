@@ -20,12 +20,14 @@ IntegrationHubV3/
 │  ├─ IntegrationHub.Api/
 │  ├─ IntegrationHub.Jobs/
 │  ├─ IntegrationHub.Application/
+│  ├─ IntegrationHub.SharedKernel/     (base do domínio, sem pacote nem referência)
 │  ├─ IntegrationHub.Domain/
 │  ├─ IntegrationHub.Persistence/
 │  ├─ IntegrationHub.Infrastructure/
 │  └─ Connectors/
 │     └─ IntegrationHub.Connectors.Salesforce/
 └─ tests/
+   ├─ IntegrationHub.SharedKernel.Tests/
    ├─ IntegrationHub.Domain.Tests/
    ├─ IntegrationHub.Application.Tests/
    ├─ IntegrationHub.Connectors.Tests/
@@ -33,19 +35,24 @@ IntegrationHubV3/
    └─ IntegrationHub.ArchitectureTests/
 ```
 
-As pastas de dentro de cada projeto estão em [CONVENCOES-CODIGO.md](CONVENCOES-CODIGO.md). Todo projeto que registra
-algo tem um `DependencyInjection.cs` na raiz.
+As pastas de dentro de cada projeto estão em [CONVENCOES-CODIGO.md](CONVENCOES-CODIGO.md). Na raiz de cada projeto só
+ficam o `DependencyInjection.cs` (todo projeto que registra algo tem um) e, nos executáveis, o `Program.cs`; o resto vai
+para pastas ([ADR-0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md)).
+
+O projeto `IntegrationHub.Web` (página `/rest`, tela do Swagger e painel do Hangfire) entra numa funcionalidade própria
+([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)).
 
 ## 2. Projetos
 
 | Projeto | Papel | Pacotes principais |
 |---|---|---|
-| `Domain` | Núcleo: cópias locais, execução de sincronismo, lote, regras e interfaces dos repositórios | Nenhum |
+| `SharedKernel` | Base do domínio: `Entity`, `IBusinessRule`, `DomainException`, `BusinessRuleViolationException` | Nenhum |
+| `Domain` | Núcleo: cópias locais, execução de sincronismo, lote, regras e interfaces dos repositórios | Nenhum (referencia só o `SharedKernel`) |
 | `Application` | Casos de uso (Commands, Queries), ports, DTOs, interfaces de ciclo de vida | `WolverineFx` (`IMessageBus`, `[NonTransactional]`), `FluentValidation`, `Scrutor` |
 | `Persistence` | Banco: `DbContext`, `SchemaHelper`, mapeamentos, repositórios, queries, migrations | EF Core, Npgsql, `EFCore.NamingConventions`, `WolverineFx.EntityFrameworkCore` |
 | `Infrastructure` | Mensageria, agendamento e arquivos: Wolverine + RabbitMQ, armazenamento do Hangfire, gerador de CSV | `WolverineFx.RabbitMQ`, `WolverineFx.Postgresql`, `WolverineFx.FluentValidation`, `Hangfire.NetCore`, `Hangfire.PostgreSql`, `CsvHelper` |
 | `Connectors.Salesforce` | Adapters do Salesforce: token, SOQL, Bulk API 2.0 e CSV | `Microsoft.Extensions.Http.Resilience`, `Microsoft.Extensions.Caching.Hybrid`, `CsvHelper` |
-| `Api` | Executável HTTP | ASP.NET Core, JwtBearer, `Asp.Versioning.Mvc.ApiExplorer`, `Swashbuckle.AspNetCore`, `Hangfire.AspNetCore`, `WolverineFx.RuntimeCompilation`, OpenTelemetry |
+| `Api` | Executável HTTP | ASP.NET Core, JwtBearer, `Asp.Versioning.Mvc.ApiExplorer`, `Swashbuckle.AspNetCore`, `WolverineFx.RuntimeCompilation`, `Polly.Core` (`ExecutionRejectedException`), OpenTelemetry, health checks; `Microsoft.EntityFrameworkCore.Design` só para o `dotnet ef` (`PrivateAssets`) |
 | `Jobs` | Executável de segundo plano (sem HTTP) | `Hangfire.NetCore`, `WolverineFx.RuntimeCompilation`, OpenTelemetry |
 | `AppHost` | Ambiente local | `Aspire.Hosting.*` |
 
@@ -53,7 +60,8 @@ algo tem um `DependencyInjection.cs` na raiz.
 
 | Projeto | Pode referenciar |
 |---|---|
-| `Domain` | Nada |
+| `SharedKernel` | Nada |
+| `Domain` | `SharedKernel` |
 | `Application` | `Domain` |
 | `Persistence` | `Application` |
 | `Infrastructure` | `Application`, `Persistence` |
@@ -63,7 +71,8 @@ algo tem um `DependencyInjection.cs` na raiz.
 | `AppHost` | `Api`, `Jobs` (registrados pelo caminho com `AddDotnetProject`, sem referência de projeto; [ADR-0032](adr/0032-aspire-17-ambiente-local.md)) |
 
 **Proibido:**
-- o `Domain` depender de qualquer pacote;
+- o `SharedKernel` depender de qualquer pacote ou projeto;
+- o `Domain` depender de qualquer pacote ou de outro projeto além do `SharedKernel`;
 - o `Application` depender de `Persistence`, `Infrastructure`, conectores, EF Core ou ASP.NET Core;
 - um conector acessar o banco ou referenciar outro conector;
 - o `Api` e o `Jobs` se referenciarem.
@@ -118,7 +127,7 @@ sobrecarga `CreateVersion7(DateTimeOffset)` continua liberada.
 ### `Directory.Packages.props`
 
 Gerenciamento central de pacotes; nenhum `.csproj` declara versão (um `Version` no `PackageReference` dá o erro
-NU1008). Todos são gratuitos. Versões conferidas em 03/12/2026:
+NU1008). Todos são gratuitos. Versões conferidas em 03/12/2026 e atualizadas na Fase 1 (09/12/2026):
 
 | Pacote | Versão | Licença |
 |---|---|---|
@@ -130,23 +139,30 @@ NU1008). Todos são gratuitos. Versões conferidas em 03/12/2026:
 | `Scrutor` | 7.0.0 | MIT |
 | `FluentValidation` | 12.2.0 | Apache 2.0 |
 | `CsvHelper` | 34.1.0 (a 34 reescreveu a configuração; exemplos da 33 não compilam) | MS-PL / Apache 2.0 |
-| `Microsoft.EntityFrameworkCore`, `.Design`, `Npgsql.EntityFrameworkCore.PostgreSQL` | 10.0.x | MIT / PostgreSQL |
-| `EFCore.NamingConventions` | Estável compatível com o EF Core 10 | Apache 2.0 |
-| `Microsoft.Extensions.Http.Resilience`, `Microsoft.Extensions.Caching.Hybrid`, `Microsoft.AspNetCore.Authentication.JwtBearer` | 10.x | MIT |
+| `Microsoft.EntityFrameworkCore`, `.Design` | 10.0.15 | MIT |
+| `Npgsql.EntityFrameworkCore.PostgreSQL`, `Npgsql.OpenTelemetry` | 10.0.4 | PostgreSQL |
+| `EFCore.NamingConventions` | 10.0.1 | Apache 2.0 |
+| `Microsoft.AspNetCore.Authentication.JwtBearer`, `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore` | 10.0.15 | MIT |
+| `Microsoft.Extensions.Options.ConfigurationExtensions`, `Microsoft.Extensions.Options.DataAnnotations` | 10.0.15 | MIT |
+| `Microsoft.Extensions.Http.Resilience`, `Microsoft.Extensions.Caching.Hybrid` | 10.x (entram com o conector, na Fase 2) | MIT |
+| `Polly.Core` (a Api trata o `ExecutionRejectedException`) | 8.9.1 | BSD-3 |
+| `RabbitMQ.Client` (health check da Api) | 7.2.2 | Apache 2.0 / MPL 2.0 |
 | `Microsoft.CodeAnalysis.BannedApiAnalyzers` | 5.6.0 | MIT |
 | `Microsoft.Extensions.Hosting`, `Microsoft.Extensions.DependencyInjection` | 10.0.15 | MIT |
 | `Microsoft.CodeAnalysis.CSharp` (só nos testes de arquitetura) | 5.12.0 | MIT |
-| `OpenTelemetry.Extensions.Hosting` e instrumentações (ASP.NET Core, HttpClient, Npgsql, runtime) | Estável mais recente | Apache 2.0 |
+| `Microsoft.CodeAnalysis`, `Microsoft.CodeAnalysis.Scripting` (só nos testes de arquitetura e de integração, para alinhar o Roslyn acima do 5.0.0 que o `WolverineFx.RuntimeCompilation` fixa) | 5.12.0 | MIT |
+| `OpenTelemetry.Extensions.Hosting`, `.Exporter.OpenTelemetryProtocol` e as instrumentações de ASP.NET Core, HttpClient e runtime | 1.21.0 | Apache 2.0 |
 | `Aspire.Hosting.AppHost`, `.Dotnet`, `.PostgreSQL`, `.RabbitMQ` | 17.0.0 ([ADR-0032](adr/0032-aspire-17-ambiente-local.md)) | MIT |
 | `Aspire.Hosting.Keycloak` | 17.0.0-preview.1.26567.5 (só existe em preview) | MIT |
 | `xunit.v3` | 4.0.3 (xUnit v3 sobre o Microsoft.Testing.Platform v2) | Apache 2.0 |
-| `Microsoft.Extensions.TimeProvider.Testing` | Estável mais recente | MIT |
+| `Microsoft.Extensions.TimeProvider.Testing` | 10.11.1 | MIT |
 | `FakeItEasy` | 9.0.1 | MIT |
 | `Shouldly` | 4.3.0 | BSD-3 |
 | `Testcontainers.PostgreSql`, `Testcontainers.RabbitMq` | 4.17.0 | MIT |
 | `Alba` | 9.0.0 | Apache 2.0 |
-| `WireMock.Net` | 2.35.0 | Apache 2.0 |
-| `TngTech.ArchUnitNET` (+ `.xUnitV3`) | 0.13.5 | Apache 2.0 |
+| `WireMock.Net` | 2.36.0 | Apache 2.0 |
+| `Microsoft.AspNetCore.Mvc.Testing` (testes de integração, com o Alba) | 10.0.15 | MIT |
+| `TngTech.ArchUnitNET` (+ `.xUnitV3`) | 0.13.5 (fora por enquanto; [ADR-0037](adr/0037-testes-de-arquitetura-proprios.md)) | Apache 2.0 |
 
 **Atualizar pacote:** só com motivo, uma biblioteca por vez, lendo as notas da versão. O WolverineFx 6 e 7 exige .NET 9
 ou 10.
@@ -162,7 +178,7 @@ Aspire 17 ([ADR-0032](adr/0032-aspire-17-ambiente-local.md)). Toda imagem tem a 
 | Jobs | `integrationhub-jobs` | — | — |
 | PostgreSQL | `postgres`, banco `integrationhub-db` | `postgres:18.6` | 5432 (fixa) |
 | pgAdmin | filho do `postgres` | `dpage/pgadmin4:9.19.0` | Dinâmica |
-| RabbitMQ | `rabbitmq` | `rabbitmq:4.4-management` | 5672 (painel de gestão no dashboard) |
+| RabbitMQ | `rabbitmq` | `rabbitmq:4.4-management` | Dinâmica no host (5672 no container); painel de gestão no dashboard |
 | Keycloak | `keycloak` | `quay.io/keycloak/keycloak:26.8` | 8080 |
 | WireMock (simula o Salesforce; desligável) | `wiremock` | `wiremock/wiremock:3.13.2` | Dinâmica |
 | Grafana LGTM (opcional) | `observabilidade` | `grafana/otel-lgtm` (tag fixada quando entrar) | 3000 (Grafana) |

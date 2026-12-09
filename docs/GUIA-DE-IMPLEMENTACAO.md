@@ -38,13 +38,13 @@ anterior.
 
 | # | Camada | Arquivo | O que fazer |
 |---|---|---|---|
-| 1 | Domain | `Common/ObjetoCrm.cs` | Novo valor `Lead` |
+| 1 | Domain | `Crm/ObjetoCrm.cs` | Novo valor `Lead` |
 | 2 | Domain | `Leads/DadosLead.cs` | Record com `IdCrm`, os campos, `ModificadoNoCrmEm` e `ExcluidoNoCrm` |
 | 3 | Domain | `Leads/Lead.cs` | Copiar `Conta`: `Criar`, `AplicarDoCrm(dados, regravarIguais, agora)` e `Copiar` |
 | 4 | Domain | `Leads/ILeadRepository.cs` | `ObterPorIdsCrmAsync`, `MarcarNaoSincronizadosComoExcluidosAsync`, `Adicionar` |
-| 5 | Persistence | `SchemaHelper.cs` | Constante `Leads = "leads"` |
+| 5 | Persistence | `Helpers/SchemaHelper.cs` | Constante `Leads = "leads"` |
 | 6 | Persistence | `Configurations/LeadConfiguration.cs` | Tamanhos iguais aos do Salesforce; índices em `IdCrm` (único), `ModificadoNoCrmEm`, `SincronizadoEm`; `xmin` |
-| 7 | Persistence | `IntegrationHubDbContext.cs` | `DbSet<Lead> Leads` |
+| 7 | Persistence | `Context/IntegrationHubDbContext.cs` | `DbSet<Lead> Leads` |
 | 8 | Persistence | `Repositories/LeadRepository.cs`, `Queries/LeadQueries.cs` | Copiar os de Conta |
 | 9 | Persistence | `Migrations/` | `dotnet ef migrations add CriarTabelaLeads ...`; revisar o SQL com `migrations script`; aplicar só no banco local |
 | 10 | Application | `Ports/ICrmLeadPort.cs` | `ListarAlteradasAsync(desde, depoisDoIdCrm, limite)` |
@@ -233,6 +233,17 @@ Cada linha foi conferida na documentação oficial (link na última coluna).
 | Volume do RabbitMQ (ou outro recurso com senha gerada) criado com outra senha | Recurso `Unhealthy` com credencial inválida | A senha gerada fica guardada (`aspire secret list`); se o volume é anterior a ela, apagar o volume no dev | [Volumes](https://aspire.dev/fundamentals/persist-data-volumes/) |
 | `http://localhost:8080` no Keycloak do Aspire | Conexão cortada: com o certificado de desenvolvimento, o Aspire sobe o Keycloak em HTTPS | `https://localhost:8080` | [Código da integração (v17.0.0)](https://github.com/microsoft/aspire/blob/v17.0.0/src/Aspire.Hosting.Keycloak/KeycloakResourceBuilderExtensions.cs) |
 | `clientScopes` no arquivo do realm | O Keycloak não cria os escopos padrão; o token sai sem `sub` ou `realm_access` se faltarem | Declarar no arquivo os escopos usados (`basic`, `roles`, `profile`) | [RealmManager (Keycloak 26.8.2)](https://github.com/keycloak/keycloak/blob/26.8.2/services/src/main/java/org/keycloak/services/managers/RealmManager.java) |
+| Handler cujo `Handle` devolve tipo primitivo (`int`, `string`, `bool`) | O Wolverine 6.67 não descobre o método, sem erro na subida, e o `InvokeAsync<T>` falha por falta de handler | Devolver um DTO (`record`) ou nada; handler que devolve `Guid` precisa de teste com `InvokeAsync<Guid>` | Testes de integração da Fase 1 |
+| Exceção tratada por um `IExceptionHandler` | No .NET 10 o middleware não registra mais no log a exceção que o handler tratou; o erro 500 some do log | O `ProblemDetailsExceptionHandler` registra os 500 (Error) e os 503 (Warning) | [Breaking change do .NET 10](https://learn.microsoft.com/dotnet/core/compatibility/aspnet-core/10/exception-handler-diagnostics-suppressed) |
+| `UseForwardedHeaders` com `KnownProxies` e `KnownIPNetworks` vazios | O middleware aceita os cabeçalhos de qualquer origem: o cliente forja IP e esquema | Sem rede em `Seguranca:ProxyConfiavel:Redes`, `ForwardedHeaders.None` | [Proxy e load balancer](https://learn.microsoft.com/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0) |
+| `WolverineFx.RuntimeCompilation` 6.67 com Roslyn mais novo no mesmo projeto | Erro NU1608: o pacote fixa o Roslyn 5.0.0 com versão exata | `Microsoft.CodeAnalysis` e `Microsoft.CodeAnalysis.Scripting` 5.12.0 só nos projetos de teste que precisam (arquitetura e integração) | Build da Fase 1 |
+| Controller sem `[ApiVersion]` com versionamento só pelo caminho | Vira 1.0 implícito e a rota sem versão no caminho responde 404 | `[ApiVersion]` em todo controller de `Controllers/v<n>` (o `ControllersTests` confere); rota fora da API versionada (health checks, Swagger) é endpoint mapeado no `DependencyInjection.cs`, não controller | [Asp.Versioning](https://github.com/dotnet/aspnet-api-versioning/wiki) |
+| `[Produces("application/json")]` no controller base | Troca o `application/problem+json` dos ProblemDetails gerados pelo MVC | Não declarar `Produces` na base; os erros ficam em `ProducesResponseType<ProblemDetails>(..., "application/problem+json")` | Testes da Fase 1 |
+| `[EnableRateLimiting("por-usuario")]` | Exceção: `por-usuario` é o limitador global, não uma política com nome | Só a política `salesforce` vai por atributo | [Rate limiting](https://learn.microsoft.com/aspnet/core/performance/rate-limit?view=aspnetcore-10.0) |
+| `UseOtlpExporter()` sem `OTEL_EXPORTER_OTLP_ENDPOINT` | Envia para `localhost:4317`; cada parada do host espera as novas tentativas (uns 9 s) | O Aspire preenche a variável; nos testes, apontar para um coletor simulado | [OTLP exporter](https://opentelemetry.io/docs/languages/dotnet/exporters/) |
+| `RequireHttpsMetadata` ligado com `Authority` em HTTP | Exceção ao montar as opções do JwtBearer (fora do `Development`) | Nos testes, desligar com `Configure`, que roda antes do `PostConfigure` | Testes da Fase 1 |
+| Esperar 404 em rota que não existe, sem token | A `FallbackPolicy` responde 401 antes do roteamento chegar ao 404 (inclusive `/swagger` no `Staging` e em `Production`) | Testar o 404 com token | [Policies](https://learn.microsoft.com/aspnet/core/security/authorization/policies?view=aspnetcore-10.0) |
+| EF Core com `Microsoft.*` em `Information` | O SQL de cada health check vai para o log a cada `/health` e `GET /api/v1/status` | `Microsoft.*` e `System.*` em `Warning` no `appsettings.json` | [Logging](https://learn.microsoft.com/aspnet/core/fundamentals/logging/?view=aspnetcore-10.0) |
 
 ## 12. Checklist de revisão
 

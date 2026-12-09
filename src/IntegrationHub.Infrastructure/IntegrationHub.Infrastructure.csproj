@@ -5,4 +5,9 @@
     <ProjectReference Include="..\IntegrationHub.Persistence\IntegrationHub.Persistence.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="WolverineFx" />
+    <PackageReference Include="WolverineFx.FluentValidation" />
+  </ItemGroup>
+
 </Project>

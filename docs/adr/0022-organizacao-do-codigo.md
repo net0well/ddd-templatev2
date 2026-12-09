@@ -1,6 +1,6 @@
 # ADR-0022: Organização do código e nomes Command e Request
 
-- **Status:** Aceita
+- **Status:** Aceita; complementada pelo [ADR-0036](0036-sharedkernel-e-organizacao-de-pastas.md) (SharedKernel e nada solto na raiz dos projetos)
 - **Data:** 2026-12-03
 
 ## Contexto
