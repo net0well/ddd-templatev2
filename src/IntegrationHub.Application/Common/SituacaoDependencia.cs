@@ -1,4 +1,4 @@
-namespace IntegrationHub.Application.TransferObjects.Status;
+namespace IntegrationHub.Application.Common;
 
 public enum SituacaoDependencia
 {

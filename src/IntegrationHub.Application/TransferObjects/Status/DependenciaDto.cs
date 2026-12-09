@@ -1,3 +1,5 @@
+using IntegrationHub.Application.Common;
+
 namespace IntegrationHub.Application.TransferObjects.Status;
 
 public sealed record DependenciaDto(string Nome, SituacaoDependencia Situacao, long TempoDeRespostaEmMs);
