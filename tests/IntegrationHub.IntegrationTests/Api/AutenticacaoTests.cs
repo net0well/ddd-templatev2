@@ -2,14 +2,38 @@ using System.Security.Claims;
 using System.Text.Json;
 using IntegrationHub.Api.Authorization;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
 namespace IntegrationHub.IntegrationTests.Api;
 
-public sealed class AutenticacaoTests(AppDeTeste app) : IClassFixture<AppDeTeste>
+public sealed class AutenticacaoTests(AppDeTeste app, Infraestrutura infraestrutura) : IClassFixture<AppDeTeste>
 {
+    [Fact]
+    public async Task DeveOmitirOMotivoDaRecusa_QuandoOAmbienteNaoForDevelopment()
+    {
+        await using var producao = await AppDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
+        var vencido = TokenDeTeste.Gerar("usuario-1", ["crm.leitura"], validade: TimeSpan.FromMinutes(-10));
+
+        var noDesenvolvimento = await app.Host.Scenario(cenario =>
+        {
+            cenario.Get.Url("/teste/autenticado");
+            cenario.WithBearerToken(vencido);
+            cenario.StatusCodeShouldBe(401);
+        });
+        var naProducao = await producao.Scenario(cenario =>
+        {
+            cenario.Get.Url("/teste/autenticado");
+            cenario.WithBearerToken(vencido);
+            cenario.StatusCodeShouldBe(401);
+        });
+
+        noDesenvolvimento.Context.Response.Headers.WWWAuthenticate.ToString().ShouldContain("error=");
+        naProducao.Context.Response.Headers.WWWAuthenticate.ToString().ShouldBe("Bearer");
+    }
+
     [Fact]
     public async Task DeveResponder401_QuandoOTokenForInvalidoVencidoOuDeOutraAudience()
     {

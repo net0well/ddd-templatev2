@@ -71,6 +71,8 @@ public static class DependencyInjection
                 opcoes.Authority = builder.Configuration["Autenticacao:Authority"];
                 opcoes.Audience = builder.Configuration["Autenticacao:Audience"];
                 opcoes.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+                // Fora do dev, o 401 não conta no WWW-Authenticate por que o token foi recusado.
+                opcoes.IncludeErrorDetails = builder.Environment.IsDevelopment();
                 opcoes.MapInboundClaims = false;
                 opcoes.TokenValidationParameters.NameClaimType = "preferred_username";
                 opcoes.TokenValidationParameters.RoleClaimType = "role";
