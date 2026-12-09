@@ -38,8 +38,10 @@ dotnet run --project src/IntegrationHub.AppHost
 | O quê | Endereço |
 |---|---|
 | Api | `http://localhost:5000` |
-| Swagger | `http://localhost:5000/swagger` |
-| Painel do Hangfire | `http://localhost:5000/hangfire` (usuário e senha dos User Secrets) |
+| Swagger | `http://localhost:5000/swagger` (tela e JSON sem login, só no `Development`) |
+| Health checks | `http://localhost:5000/alive` e `http://localhost:5000/health` (anônimos) |
+| Status da aplicação | `http://localhost:5000/api/v1/status` (token com o papel `hub.admin`, que o `admin.teste` tem) |
+| Painel do Hangfire | Chega com o projeto Web, com login pelo Keycloak ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) |
 | Keycloak | `https://localhost:8080` (HTTPS com o certificado de desenvolvimento, que o CLI do Aspire configura) |
 | RabbitMQ (painel de gestão) | Link no dashboard do Aspire |
 | Grafana (se ligado) | `http://localhost:3000` |
@@ -79,6 +81,9 @@ var api = builder.AddDotnetProject("integrationhub-api", "../IntegrationHub.Api/
     .WithReference(banco).WaitFor(banco)
     .WithReference(rabbitMq).WaitFor(rabbitMq)
     .WithReference(keycloak).WaitFor(keycloak)
+    // O endpoint principal do Keycloak se chama http, mas sobe em HTTPS com o certificado de desenvolvimento.
+    .WithEnvironment("Autenticacao__Authority", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/integrationhub"))
+    .WithEnvironment("Autenticacao__Audience", "integrationhub-api")
     .WithExternalHttpEndpoints();
 
 var jobs = builder.AddDotnetProject("integrationhub-jobs", "../IntegrationHub.Jobs/IntegrationHub.Jobs.csproj")
@@ -107,6 +112,8 @@ builder.Build().Run();
   Secrets do AppHost ([seção 2](#2-rodar)).
 - **Usuários de teste do Keycloak:** a senha vem do parâmetro `keycloak-senha-usuarios-teste` e chega ao realm pela
   variável `SENHA_USUARIOS_TESTE`; nenhuma senha fica no arquivo do realm, que é versionado.
+- **Autenticação da Api:** o AppHost passa `Autenticacao__Authority` (a URL do realm `integrationhub`, em HTTPS) e
+  `Autenticacao__Audience` (`integrationhub-api`); a Api não tem essas chaves nos `appsettings`.
 - **Tags das imagens:** fixas no código; a lista está em [ESTRUTURA-SOLUCAO.md](ESTRUTURA-SOLUCAO.md#5-aspire).
 
 - **Grafana local (opcional):** para usar os painéis do Grafana no dev, acrescente o container `grafana/otel-lgtm`
@@ -196,8 +203,11 @@ curl -X POST https://localhost:8080/realms/integrationhub/protocol/openid-connec
   -d "username=admin.teste" -d "password=<keycloak-senha-usuarios-teste>"
 ```
 
-- **Senha:** a que você gravou em `Parameters:keycloak-senha-usuarios-teste` ([seção 2](#2-rodar)). O usuário
-  `consulta.teste` usa a mesma senha e só tem o papel `crm.leitura`.
+- **Senha:** a que você gravou em `Parameters:keycloak-senha-usuarios-teste` ([seção 2](#2-rodar)). O `admin.teste` tem
+  todos os papéis, inclusive `hub.admin`; o `consulta.teste` usa a mesma senha e só tem o papel `crm.leitura` (bom para
+  conferir o 403).
+- **Conferir a base:** `GET /api/v1/status` com o token do `admin.teste` responde 200 com PostgreSQL, RabbitMQ e Keycloak
+  `Conectado`.
 - **No Swagger:** clique em "Authorize" e cole o `access_token`.
 
 ## 6. Migrations
@@ -246,9 +256,8 @@ RabbitMQ, pelo Wolverine. Nada disso é migration do EF Core.
 
 ## 7. Segredos locais
 
-```powershell
-dotnet user-secrets set "Hangfire:Dashboard:Senha" "<senha>" --project src/IntegrationHub.Api
-```
+A Api não tem segredo próprio no dev: a connection string, o RabbitMQ e a autoridade do Keycloak chegam pelo AppHost, e as
+senhas do PostgreSQL e dos usuários de teste são parâmetros do AppHost ([seção 2](#2-rodar)).
 
 As credenciais do Salesforce só são necessárias no modo org Developer Edition ([seção 4](#org-developer-edition)). A
 Api e o Jobs chamam o Salesforce, então os dois precisam delas.
@@ -308,7 +317,7 @@ curl -o contas.csv http://localhost:5000/api/v1/exportacoes/<id>/arquivo -H "Aut
 | 503 nas consultas de leads, casos ou produtos | WireMock sem a resposta configurada, ou org fora do ar |
 | Erro de tabela inexistente | Migrations não aplicadas |
 | Job recorrente não aparece | O Jobs registra os recorrentes na subida; confira se ele iniciou |
-| Mudança no realm do Keycloak não aparece | O Keycloak pula a importação quando o realm já existe; apague o volume do Keycloak para importar de novo |
+| Mudança no realm do Keycloak não aparece (por exemplo, 403 no status com o `admin.teste` porque o papel `hub.admin` não existe) | O Keycloak pula a importação quando o realm já existe. Com o AppHost parado, apague o volume do Keycloak (`docker volume ls` mostra o nome, `integrationhub.apphost-<hash>-keycloak-data`; `docker volume rm <nome>`) e suba de novo |
 | Parâmetros `ValueMissing` no painel, mesmo com os User Secrets gravados | O AppHost subiu fora do ambiente `Development` (falta o `Properties/launchSettings.json` dele), e os User Secrets só são lidos em `Development` |
 | RabbitMQ `Unhealthy`, com `user 'guest' - invalid credentials` no log | O volume foi criado com outra senha gerada (por exemplo, numa subida fora de `Development`, que não grava a senha). Apague o volume do RabbitMQ no dev; a senha gerada fica guardada (`aspire secret list`) |
 | `http://localhost:8080` corta a conexão | O Keycloak sobe em HTTPS: use `https://localhost:8080` |
