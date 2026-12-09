@@ -1,9 +1,12 @@
 using System.Security.Claims;
 using System.Text.Json;
+using Alba;
 using IntegrationHub.Api.Authorization;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -11,6 +14,57 @@ namespace IntegrationHub.IntegrationTests.Api;
 
 public sealed class AutenticacaoTests(AppDeTeste app, Infraestrutura infraestrutura) : IClassFixture<AppDeTeste>
 {
+    [Fact]
+    public async Task DeveSubirEResponder401_QuandoOKeycloakEstiverForaDoAr()
+    {
+        await using var producao = await IniciarSemAjustesDeTesteAsync();
+
+        var alive = await producao.Scenario(cenario =>
+        {
+            cenario.Get.Url("/alive");
+            cenario.StatusCodeShouldBe(200);
+        });
+        var semToken = await producao.Scenario(cenario =>
+        {
+            cenario.Get.Url("/api/v1/status");
+            cenario.StatusCodeShouldBe(401);
+        });
+        var comToken = await producao.Scenario(cenario =>
+        {
+            cenario.Get.Url("/api/v1/status");
+            cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", ["hub.admin"]));
+            cenario.StatusCodeShouldBe(401);
+        });
+
+        (await alive.ReadAsTextAsync()).ShouldBe("Healthy");
+        (await semToken.ReadAsJsonAsync<JsonElement>()).GetProperty("codigo").GetString().ShouldBe("comum.nao_autenticado");
+        (await comToken.ReadAsJsonAsync<JsonElement>()).GetProperty("codigo").GetString().ShouldBe("comum.nao_autenticado");
+    }
+
+    [Fact]
+    public async Task DeveExigirHttpsNosMetadados_QuandoOAmbienteNaoForDevelopment()
+    {
+        await using var producao = await IniciarSemAjustesDeTesteAsync();
+
+        var opcoes = producao.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(JwtBearerDefaults.AuthenticationScheme);
+
+        opcoes.RequireHttpsMetadata.ShouldBeTrue();
+        opcoes.IncludeErrorDetails.ShouldBeFalse();
+    }
+
+    // Host de produção sem os ajustes do AppDeTeste: valida o token pelo Keycloak de verdade, que aqui não responde.
+    private async Task<IAlbaHost> IniciarSemAjustesDeTesteAsync() =>
+        await AlbaHost.For<Program>(builder =>
+        {
+            builder.UseEnvironment("Production");
+            builder.UseSetting("ConnectionStrings:integrationhub-db", infraestrutura.ConnectionStringDoPostgres);
+            builder.UseSetting("ConnectionStrings:rabbitmq", infraestrutura.ConnectionStringDoRabbitMq);
+            builder.UseSetting("Autenticacao:Authority", "https://127.0.0.1:1/realms/integrationhub");
+            builder.UseSetting("Autenticacao:Audience", TokenDeTeste.Audience);
+            builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", infraestrutura.EnderecoDoColetorDeTelemetria);
+            builder.UseSetting("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf");
+        });
+
     [Fact]
     public async Task DeveOmitirOMotivoDaRecusa_QuandoOAmbienteNaoForDevelopment()
     {
