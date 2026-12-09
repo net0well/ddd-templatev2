@@ -47,7 +47,7 @@ dotnet run --project src/IntegrationHub.AppHost
 
 ## 3. AppHost
 
-`src/IntegrationHub.AppHost/AppHost.cs`, um projeto `Microsoft.NET.Sdk` comum com os pacotes do Aspire
+`src/IntegrationHub.AppHost/Program.cs`, um projeto `Microsoft.NET.Sdk` comum com os pacotes do Aspire
 ([ADR-0032](adr/0032-aspire-17-ambiente-local.md)):
 
 ```csharp
