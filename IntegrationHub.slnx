@@ -15,5 +15,6 @@
     <Project Path="tests/IntegrationHub.Application.Tests/IntegrationHub.Application.Tests.csproj" />
     <Project Path="tests/IntegrationHub.ArchitectureTests/IntegrationHub.ArchitectureTests.csproj" />
     <Project Path="tests/IntegrationHub.Domain.Tests/IntegrationHub.Domain.Tests.csproj" />
+    <Project Path="tests/IntegrationHub.IntegrationTests/IntegrationHub.IntegrationTests.csproj" />
   </Folder>
 </Solution>
