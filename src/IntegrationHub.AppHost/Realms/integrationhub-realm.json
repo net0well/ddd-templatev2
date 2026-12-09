@@ -6,7 +6,8 @@
       { "name": "crm.leitura", "description": "Consultar contas, contatos, oportunidades, leads, casos e produtos" },
       { "name": "crm.atualizacao", "description": "Atualizar registros no Salesforce e acompanhar os lotes" },
       { "name": "crm.sincronizacao", "description": "Disparar e acompanhar sincronismos" },
-      { "name": "crm.exportacao", "description": "Gerar e baixar exportações em CSV" }
+      { "name": "crm.exportacao", "description": "Gerar e baixar exportações em CSV" },
+      { "name": "hub.admin", "description": "Ver o status da aplicação e das dependências do hub" }
     ]
   },
   "defaultDefaultClientScopes": ["basic", "roles", "profile", "integrationhub-api-audience"],
@@ -150,7 +151,7 @@
       "lastName": "Teste",
       "email": "admin.teste@integrationhub.local",
       "credentials": [{ "type": "password", "value": "${SENHA_USUARIOS_TESTE}", "temporary": false }],
-      "realmRoles": ["crm.leitura", "crm.atualizacao", "crm.sincronizacao", "crm.exportacao"]
+      "realmRoles": ["crm.leitura", "crm.atualizacao", "crm.sincronizacao", "crm.exportacao", "hub.admin"]
     }
   ]
 }
