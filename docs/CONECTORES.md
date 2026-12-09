@@ -4,7 +4,7 @@ Como o IntegrationHub conversa com o Salesforce. As decisões estão nos ADRs
 [0018](adr/0018-conectores-um-projeto-por-sistema.md), [0019](adr/0019-consultas-copia-local-ou-na-hora.md),
 [0020](adr/0020-sincronismo-incremental-por-systemmodstamp.md), [0021](adr/0021-atualizacoes-rest-e-bulk.md) e
 [0029](adr/0029-cache-do-token-do-salesforce.md). Os fatos sobre o Salesforce citados aqui foram conferidos na
-documentação oficial em 03/12/2026 ([seção 14](#14-referências)).
+documentação oficial em 03/12/2026 ([seção 15](#15-referências)).
 
 ## 1. Como o hub fala com o Salesforce
 
@@ -285,7 +285,7 @@ public sealed class SalesforceLeadAdapter(SalesforceClient cliente) : ICrmLeadPo
 | **Números e datas formatados pelo hub** | `LIMIT`, `OFFSET` e datas vêm de `int` e `DateTimeOffset`, nunca de texto do usuário |
 
 ```csharp
-namespace IntegrationHub.Connectors.Salesforce;
+namespace IntegrationHub.Connectors.Salesforce.Helpers;
 
 internal static class SoqlHelper
 {
