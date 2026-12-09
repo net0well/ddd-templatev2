@@ -1,0 +1,28 @@
+using FluentValidation;
+
+namespace IntegrationHub.Application.Common;
+
+public static class Validacoes
+{
+    private const int MaximoDeRegistrosPuladosNoCrm = 2000;
+    private const string ValorQueApagaNoBulk = "#N/A";
+
+    public static IRuleBuilderOptions<T, string> IdCrm<T>(this IRuleBuilder<T, string> regra) =>
+        regra.Must(valor => valor is { Length: 18 } && valor.All(char.IsAsciiLetterOrDigit))
+            .WithMessage("Informe um ID do Salesforce com 18 caracteres.");
+
+    // Nulo é campo não informado; o texto informado não pode ser vazio nem #N/A, que apaga o campo no Bulk.
+    public static IRuleBuilderOptions<T, string?> TextoAlteravel<T>(this IRuleBuilder<T, string?> regra, int tamanho) =>
+        regra
+            .Must(valor => valor is null || !string.IsNullOrWhiteSpace(valor))
+            .WithMessage("'{PropertyName}' não pode ficar vazio.")
+            .Must(valor => !string.Equals(valor?.Trim(), ValorQueApagaNoBulk, StringComparison.OrdinalIgnoreCase))
+            .WithMessage($"'{{PropertyName}}' não aceita o valor {ValorQueApagaNoBulk}.")
+            .MaximumLength(tamanho);
+
+    // Conta em long para uma página muito alta não estourar o int e passar pelo limite.
+    public static IRuleBuilderOptions<T, int> PaginaDentroDoLimiteDoCrm<T>(
+        this IRuleBuilder<T, int> regra, Func<T, int> tamanhoPagina) =>
+        regra.Must((request, pagina) => ((long)pagina - 1) * tamanhoPagina(request) <= MaximoDeRegistrosPuladosNoCrm)
+            .WithMessage("Use filtros para ir além dos 2.000 primeiros registros.");
+}
