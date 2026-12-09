@@ -34,6 +34,7 @@ namespace IntegrationHub.Api;
 public static class DependencyInjection
 {
     private const string EsquemaBearer = "Bearer";
+    private const string MensagemDeCampoInvalido = "Valor ausente ou em formato inválido.";
 
     public static WebApplicationBuilder AddIntegrationHubApi(this WebApplicationBuilder builder)
     {
@@ -281,8 +282,15 @@ public static class DependencyInjection
 
         if (!problema.Extensions.ContainsKey("codigo"))
         {
-            problema.Title = TitulosDeErro.DoStatus(status) ?? problema.Title;
+            problema.Title = TitulosDeErro.DoStatus(status);
             problema.Extensions["codigo"] = CodigosDeErro.DoStatus(status);
+
+            // Corpo que não pôde ser lido: a mensagem do ASP.NET Core vem em inglês e cita tipos .NET.
+            if (problema is HttpValidationProblemDetails validacao)
+            {
+                foreach (var campo in validacao.Errors.Keys.ToList())
+                    validacao.Errors[campo] = [MensagemDeCampoInvalido];
+            }
         }
 
         problema.Extensions["traceId"] = Activity.Current?.Id ?? contexto.HttpContext.TraceIdentifier;

@@ -98,6 +98,65 @@ public sealed class ProblemDetailsTests(AppDeTeste app, Infraestrutura infraestr
     }
 
     [Fact]
+    public async Task DeveOmitirAMensagemInterna_QuandoOCorpoNaoPuderSerLidoForaDoDev()
+    {
+        await using var producao = await AppDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
+        string[] corposIlegiveis = ["{\"registros\":[{\"idCrm\":123}]}", "{\"registros\":\"x\"}"];
+
+        foreach (var corpoIlegivel in corposIlegiveis)
+        {
+            var resultado = await producao.Scenario(cenario =>
+            {
+                cenario.Post.Url("/teste/validacao");
+                cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", []));
+                cenario.ConfigureHttpContext(contexto =>
+                {
+                    contexto.Request.ContentType = "application/json";
+                    contexto.Request.Body = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(corpoIlegivel));
+                });
+                cenario.StatusCodeShouldBe(400);
+            });
+
+            var corpo = await resultado.ReadAsTextAsync();
+            var problema = JsonDocument.Parse(corpo).RootElement;
+            problema.GetProperty("codigo").GetString().ShouldBe("comum.validacao");
+            problema.GetProperty("title").GetString().ShouldBe("Dados inválidos");
+            problema.GetProperty("errors").EnumerateObject()
+                .SelectMany(campo => campo.Value.EnumerateArray().Select(mensagem => mensagem.GetString()))
+                .ShouldAllBe(mensagem => mensagem == "Valor ausente ou em formato inválido.");
+            corpo.ShouldNotContain("IntegrationHub.");
+            corpo.ShouldNotContain("System.");
+            corpo.ShouldNotContain("Path:");
+            corpo.ShouldNotContain("is required");
+        }
+    }
+
+    [Fact]
+    public async Task DeveResponderRequisicaoInvalida_QuandoOMetodoOuOFormatoNaoForemAceitos()
+    {
+        var metodoNaoPermitido = await app.Host.Scenario(cenario =>
+        {
+            cenario.Post.Url("/teste/sem-politica");
+            cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", []));
+            cenario.StatusCodeShouldBe(405);
+        });
+        var formatoNaoAceito = await app.Host.Scenario(cenario =>
+        {
+            cenario.Post.Text("registros").ToUrl("/teste/validacao");
+            cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", []));
+            cenario.StatusCodeShouldBe(415);
+        });
+
+        foreach (var resultado in new[] { metodoNaoPermitido, formatoNaoAceito })
+        {
+            var problema = await resultado.ReadAsJsonAsync<JsonElement>();
+            problema.GetProperty("codigo").GetString().ShouldBe("comum.requisicao_invalida");
+            problema.GetProperty("title").GetString().ShouldBe("Requisição inválida");
+            problema.GetProperty("traceId").GetString().ShouldNotBeNull().ShouldMatch(TraceIdW3C);
+        }
+    }
+
+    [Fact]
     public async Task DeveResponder404NaoEncontrado_QuandoARotaNaoExistir()
     {
         var problema = await ProblemaAsync(app.Host, "/teste/rota-que-nao-existe", 404);
