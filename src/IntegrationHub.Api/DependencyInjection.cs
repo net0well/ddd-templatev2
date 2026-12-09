@@ -1,10 +1,12 @@
 using System.Diagnostics;
 using IntegrationHub.Api.ErrorHandling;
 using IntegrationHub.Application;
+using IntegrationHub.Application.Common.Lifetimes;
 using IntegrationHub.Connectors.Salesforce;
 using IntegrationHub.Infrastructure;
 using IntegrationHub.Infrastructure.Mensageria;
 using IntegrationHub.Persistence;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Wolverine;
 
 namespace IntegrationHub.Api;
@@ -19,13 +21,25 @@ public static class DependencyInjection
             .AddApplication(builder.Configuration)
             .AddPersistence(builder.Configuration)
             .AddInfrastructure()
-            .AddSalesforceConnector();
+            .AddSalesforceConnector()
+            .AddInjectableServices(typeof(DependencyInjection).Assembly);
 
         builder.Host.UseWolverine(opts => opts.ConfigurarWolverineComum());
 
         builder.Services.AddControllers();
         builder.Services.AddProblemDetails(opcoes => opcoes.CustomizeProblemDetails = CompletarProblemDetails);
         builder.Services.AddExceptionHandler<ProblemDetailsExceptionHandler>();
+
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(opcoes =>
+            {
+                opcoes.Authority = builder.Configuration["Autenticacao:Authority"];
+                opcoes.Audience = builder.Configuration["Autenticacao:Audience"];
+                opcoes.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+                opcoes.MapInboundClaims = false;
+                opcoes.TokenValidationParameters.NameClaimType = "preferred_username";
+                opcoes.TokenValidationParameters.RoleClaimType = "role";
+            });
 
         return builder;
     }
@@ -34,6 +48,8 @@ public static class DependencyInjection
     {
         app.UseExceptionHandler();
         app.UseStatusCodePages();
+        app.UseAuthentication();
+        app.UseAuthorization();
         app.MapControllers();
 
         return app;

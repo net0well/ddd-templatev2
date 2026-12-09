@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
 
@@ -20,4 +21,8 @@ public sealed class ExemplosController(IMessageBus bus) : ControllerBase
         await bus.InvokeAsync(new LancarErroRequest(erro), cancellationToken);
         return NoContent();
     }
+
+    [HttpGet("autenticado")]
+    [Authorize]
+    public IActionResult Autenticado() => Ok(User.Identity?.Name);
 }

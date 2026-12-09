@@ -1,6 +1,7 @@
 using Alba;
 using IntegrationHub.IntegrationTests;
 using IntegrationHub.IntegrationTests.Api;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,7 +32,19 @@ public sealed class AppDeTeste(Infraestrutura infraestrutura) : IAsyncLifetime
         {
             builder.UseSetting("ConnectionStrings:integrationhub-db", infraestrutura.ConnectionStringDoPostgres);
             builder.UseSetting("ConnectionStrings:rabbitmq", infraestrutura.ConnectionStringDoRabbitMq);
-            builder.ConfigureTestServices(services => services.AddControllers().AddApplicationPart(typeof(AppDeTeste).Assembly));
+            builder.UseSetting("Autenticacao:Audience", TokenDeTeste.Audience);
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddControllers().AddApplicationPart(typeof(AppDeTeste).Assembly);
+
+                // Valida os tokens de teste pela chave local, sem buscar a configuração no Keycloak.
+                services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opcoes =>
+                {
+                    opcoes.ConfigurationManager = null;
+                    opcoes.TokenValidationParameters.ValidIssuer = TokenDeTeste.Emissor;
+                    opcoes.TokenValidationParameters.IssuerSigningKey = TokenDeTeste.Chave;
+                });
+            });
             configurar?.Invoke(builder);
         });
 }
