@@ -1,4 +1,4 @@
-using IntegrationHub.Domain.Common;
+using IntegrationHub.SharedKernel.Rules;
 
 namespace IntegrationHub.IntegrationTests.Api.Exemplos;
 

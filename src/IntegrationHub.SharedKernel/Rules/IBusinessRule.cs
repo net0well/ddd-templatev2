@@ -1,4 +1,4 @@
-namespace IntegrationHub.Domain.Common;
+namespace IntegrationHub.SharedKernel.Rules;
 
 public interface IBusinessRule
 {

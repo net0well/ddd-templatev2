@@ -1,3 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <ItemGroup>
+    <ProjectReference Include="..\IntegrationHub.SharedKernel\IntegrationHub.SharedKernel.csproj" />
+  </ItemGroup>
+
 </Project>

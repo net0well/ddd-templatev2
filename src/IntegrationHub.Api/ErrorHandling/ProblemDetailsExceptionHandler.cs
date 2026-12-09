@@ -1,7 +1,7 @@
 using System.Text.Json;
 using FluentValidation;
 using IntegrationHub.Application.Common;
-using IntegrationHub.Domain.Common;
+using IntegrationHub.SharedKernel.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;

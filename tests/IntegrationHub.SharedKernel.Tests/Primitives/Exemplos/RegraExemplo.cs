@@ -1,6 +1,6 @@
-using IntegrationHub.Domain.Common;
+using IntegrationHub.SharedKernel.Rules;
 
-namespace IntegrationHub.Domain.Tests.Common.Exemplos;
+namespace IntegrationHub.SharedKernel.Tests.Primitives.Exemplos;
 
 public sealed class RegraExemplo(bool quebrada) : IBusinessRule
 {

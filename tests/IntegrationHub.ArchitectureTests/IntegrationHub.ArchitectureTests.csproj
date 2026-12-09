@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\IntegrationHub.SharedKernel\IntegrationHub.SharedKernel.csproj" />
     <ProjectReference Include="..\..\src\IntegrationHub.Domain\IntegrationHub.Domain.csproj" />
     <ProjectReference Include="..\..\src\IntegrationHub.Application\IntegrationHub.Application.csproj" />
     <ProjectReference Include="..\..\src\IntegrationHub.Persistence\IntegrationHub.Persistence.csproj" />

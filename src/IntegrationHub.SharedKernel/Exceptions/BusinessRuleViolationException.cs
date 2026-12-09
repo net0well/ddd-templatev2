@@ -1,4 +1,6 @@
-namespace IntegrationHub.Domain.Common;
+using IntegrationHub.SharedKernel.Rules;
+
+namespace IntegrationHub.SharedKernel.Exceptions;
 
 public sealed class BusinessRuleViolationException(IBusinessRule regra) : DomainException(regra.Message)
 {

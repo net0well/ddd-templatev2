@@ -1,4 +1,7 @@
-namespace IntegrationHub.Domain.Common;
+using IntegrationHub.SharedKernel.Exceptions;
+using IntegrationHub.SharedKernel.Rules;
+
+namespace IntegrationHub.SharedKernel.Primitives;
 
 public abstract class Entity
 {

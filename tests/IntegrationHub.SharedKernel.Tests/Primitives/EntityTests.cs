@@ -1,8 +1,9 @@
 using System.Runtime.CompilerServices;
-using IntegrationHub.Domain.Common;
-using IntegrationHub.Domain.Tests.Common.Exemplos;
+using IntegrationHub.SharedKernel.Exceptions;
+using IntegrationHub.SharedKernel.Primitives;
+using IntegrationHub.SharedKernel.Tests.Primitives.Exemplos;
 
-namespace IntegrationHub.Domain.Tests.Common;
+namespace IntegrationHub.SharedKernel.Tests.Primitives;
 
 public sealed class EntityTests
 {
