@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace IntegrationHub.ArchitectureTests;
 
 public sealed class ReferenciasEntreProjetosTests
@@ -44,6 +46,18 @@ public sealed class ReferenciasEntreProjetosTests
         aplicacao.Projetos.ShouldBeSubsetOf([Dominio]);
         aplicacao.Frameworks.ShouldBeEmpty();
         aplicacao.Pacotes.Where(EhPacoteDeBancoOuWeb).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void DeveNaoUsarEfCoreNemAspNetCore_QuandoForAAplicacao()
+    {
+        // O assembly compilado mostra também o que chegaria por um pacote indireto.
+        var referencias = Assembly.Load(Aplicacao).GetReferencedAssemblies()
+            .Select(referencia => referencia.Name ?? string.Empty)
+            .ToList();
+
+        referencias.ShouldContain("FluentValidation");
+        referencias.Where(EhPacoteDeBancoOuWeb).ShouldBeEmpty();
     }
 
     [Fact]
