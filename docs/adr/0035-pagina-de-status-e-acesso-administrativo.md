@@ -28,7 +28,7 @@ Até aqui, o [ADR-0013](0013-swagger-e-versionamento.md) deixava o Swagger abert
   `Healthy` ou `Unhealthy`, sem detalhes.
 - **Swagger por ambiente:**
   - `Development`: tela `/swagger` e JSON sem login, para o desenvolvimento local;
-  - `Staging`: só o JSON, para usuário autenticado; a tela sai da Api e passa para o projeto Web;
+  - `Staging`: só o JSON, para quem tem o papel `hub.admin`; a tela sai da Api e passa para o projeto Web;
   - `Production`: nada.
 - **Projeto Web** (`IntegrationHub.Web`, Blazor, terceiro processo), numa funcionalidade própria depois da base da
   Fase 1:

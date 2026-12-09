@@ -44,7 +44,7 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
   ausente ou inválido com 401 `comum.nao_autenticado` e papel faltando com 403 `comum.acesso_negado`, em ProblemDetails.
 - **Rotas novas nascem protegidas:** a `FallbackPolicy` exige usuário autenticado. As únicas rotas anônimas são:
   - `/alive` e `/health`, mapeadas com `AllowAnonymous()` e sem detalhes das dependências no corpo;
-  - o Swagger (tela e JSON), **só no `Development`**. No `Staging` só o JSON existe, com login; em `Production`, nada.
+  - o Swagger (tela e JSON), **só no `Development`**. No `Staging` só o JSON existe, com o papel `hub.admin`; em `Production`, nada.
 - **Configuração:** `Autenticacao:Authority` (URL do realm) e `Autenticacao:Audience` (`integrationhub-api`). No dev, o
   AppHost passa as duas para a Api.
 - **Quem pediu:** a `AtualizacaoEmLote` guarda o `sub` do usuário (só o ID, sem nome nem e-mail).

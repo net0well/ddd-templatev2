@@ -127,13 +127,13 @@ As decisões estão nos ADRs [0012](adr/0012-controllers-e-mediator.md), [0013](
   | Ambiente | Tela `/swagger` | JSON `/swagger/v1/swagger.json` |
   |---|---|---|
   | `Development` | Sem login | Sem login |
-  | `Staging` | Não existe (vai para o projeto Web) | Só com token |
+  | `Staging` | Não existe (vai para o projeto Web) | Só com token do papel `hub.admin` |
   | `Production` | Não existe | Não existe |
 
   Com a `FallbackPolicy`, rota que não existe responde 401 sem token e 404 com token; por isso o `/swagger` do `Staging`
   e de `Production` dá 401 para quem não mandou token.
 - **Mapeamento:** `MapSwagger` e `MapSwaggerUI` como endpoints, com `AllowAnonymous()` no `Development` e
-  `RequireAuthorization()` no `Staging`.
+  `RequireAuthorization(Politicas.HubAdmin)` no `Staging`.
 
 A configuração por versão fica em `Api/Swagger/ConfigurarSwaggerPorVersao.cs`, que lê as versões do
 `IApiVersionDescriptionProvider` e cria um documento para cada uma.

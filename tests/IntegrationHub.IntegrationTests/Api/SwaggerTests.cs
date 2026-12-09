@@ -39,14 +39,17 @@ public sealed class SwaggerTests(AppDeTeste app, Infraestrutura infraestrutura) 
     public async Task DeveExigirLoginNoJsonESemTela_QuandoOAmbienteForStaging()
     {
         await using var homologacao = await AppDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Staging"));
-        var token = TokenDeTeste.Gerar("usuario-1", []);
+        var token = TokenDeTeste.Gerar("usuario-1", ["hub.admin"]);
+        var tokenSemPapel = TokenDeTeste.Gerar("usuario-2", ["crm.leitura"]);
 
         var documentoSemLogin = await ChamarAsync(homologacao, Documento, token: null);
+        var documentoSemPapel = await ChamarAsync(homologacao, Documento, tokenSemPapel);
         var documentoComLogin = await ChamarAsync(homologacao, Documento, token);
         var raiz = await ChamarAsync(homologacao, "/swagger", token);
         var tela = await ChamarAsync(homologacao, Tela, token);
 
         documentoSemLogin.Status.ShouldBe(401);
+        documentoSemPapel.Status.ShouldBe(403);
         documentoComLogin.Status.ShouldBe(200);
         documentoComLogin.Corpo.ShouldContain("/api/v1/status");
         raiz.Status.ShouldBe(404);
