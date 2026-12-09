@@ -34,7 +34,7 @@ mesmo papel e já vem integrado ao Grafana.
 | RabbitMQ.Client | Traces de publicação e consumo |
 | Hangfire | Traces das execuções de jobs (instrumentação do OpenTelemetry contrib; confirmar a versão no scaffold) |
 | Runtime .NET | Métricas de GC, threads e memória |
-| Aplicação | Métricas próprias em `IntegrationHubMetrics` (classe `IInjectSingleton` que cria o `Meter` pelo `IMeterFactory`), a partir da Fase 5; até lá, só as métricas das bibliotecas |
+| Aplicação | Métricas próprias em `IntegrationHubMetrics` (classe `IInjectSingleton` que cria o `Meter` pelo `IMeterFactory`): uso da API e tokens pedidos ao Salesforce a partir da Fase 2, com o conector; as demais na Fase 5. Na Fase 1, só as métricas das bibliotecas |
 
 **Correlação:** o `traceparent` passa pelo HTTP, pelas mensagens do RabbitMQ e pelos jobs. Um sincronismo aparece como
 um único trace: endpoint ou job → fila → páginas lidas no Salesforce → gravações no banco.
@@ -47,8 +47,8 @@ um único trace: endpoint ou job → fila → páginas lidas no Salesforce → g
 | `/health` | PostgreSQL (`AddDbContextCheck`), RabbitMQ (abre e fecha uma conexão) e Keycloak (configuração OpenID do realm), com 3 s de limite no RabbitMQ e no Keycloak | 200 `Healthy` ou 503 `Unhealthy`, sem nome de dependência nem erro |
 
 O `GET /api/v1/status` (papel `hub.admin`) usa os mesmos checks e mostra a situação e o tempo de cada dependência
-([PADROES-API.md](PADROES-API.md#endpoints-da-v1)). O dashboard do Aspire e a plataforma de deploy usam o `/alive` e o
-`/health`.
+([PADROES-API.md](PADROES-API.md#endpoints-da-v1)). A plataforma de deploy usa o `/alive` e o `/health`; em homologação e produção, o `/health` só
+responde para a rede interna ([SEGURANCA.md](SEGURANCA.md#2-validação-do-token-e-autorização)).
 
 **Query string mascarada:** as instrumentações de ASP.NET Core e HttpClient mascaram os valores da query string por
 padrão. O SOQL vai na URL e pode ter nomes e e-mails, então **essa máscara não é desligada**.
@@ -150,8 +150,8 @@ builder.Logging.AddOpenTelemetry(logs =>
 - **Destino:** o endpoint OTLP vem da variável padrão `OTEL_EXPORTER_OTLP_ENDPOINT`, que o Aspire preenche. Sem ela,
   o exportador tenta `localhost:4317` e o processo demora a parar por causa das novas tentativas; nos testes, a variável
   aponta para um coletor simulado.
-- **Na Fase 1:** a Api registra exatamente o código acima, sem o `AddMeter(IntegrationHubMetrics.Nome)`, que entra com as
-  métricas próprias.
+- **Na Fase 1:** a Api registra exatamente o código acima, sem o `AddMeter(IntegrationHubMetrics.Nome)`, que entra com a
+  primeira métrica própria, na Fase 2.
 
 ## 8. Ambientes
 

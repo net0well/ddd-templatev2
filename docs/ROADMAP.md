@@ -93,11 +93,12 @@ Vem logo depois da base da Fase 1, numa funcionalidade própria
 
 ## Fase 5: Endurecimento
 
-- [ ] Observabilidade: métricas próprias (incluindo uso da API do Salesforce), painéis e alertas no Grafana, e amostragem
+- [ ] Observabilidade: demais métricas próprias (as do Salesforce entram na Fase 2), painéis e alertas no Grafana, e amostragem
       no Collector.
 - [ ] Imagens de container da Api e do Jobs (com ICU, para os fusos horários).
 - [ ] CI: build, testes, testes de arquitetura, script idempotente de migrations e pacotes vulneráveis.
-- [ ] Produção: HTTPS, restrição de rede do `/hangfire`, org e usuário de integração de produção, retenção (logs, DLQ,
+- [ ] Produção: HTTPS, restrição de rede do `/hangfire` e do `/health` (só a rede interna), `AllowedHosts` com o domínio
+      real, org e usuário de integração de produção, retenção (logs, DLQ,
       histórico do Hangfire, execuções, lotes e exportações).
 - [ ] Revisão de segurança e de dados pessoais.
 
