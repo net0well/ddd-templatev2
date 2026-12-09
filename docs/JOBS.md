@@ -90,7 +90,7 @@ public static class AgendaDeJobs
 
 ## 5. Configuração
 
-**Infrastructure/DependencyInjection.cs (comum à Api e ao Jobs):**
+**Infrastructure/DependencyInjection.cs (usado pelo Jobs e pelo Web):**
 
 ```csharp
 public static IServiceCollection AddArmazenamentoHangfire(this IServiceCollection services, IConfiguration configuracao) =>
