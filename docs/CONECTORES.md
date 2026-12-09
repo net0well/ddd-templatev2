@@ -667,8 +667,10 @@ Validados na org Developer Edition, API v68.0, como o usuário de integração (
       `Aborted`, e o `unprocessedrecords` dele responde 500 `UNKNOWN_EXCEPTION` sempre
       ([ADR-0034](adr/0034-nao-processados-de-job-bulk-abortado.md)); num job abortado depois do `UploadComplete`, o
       `successfulResults` e o `failedResults` respondem 200.
-- [x] **Consumo:** uma execução completa do spike (43 testes) gasta perto de 80 chamadas a `/services/data`, abaixo
-      do limite de 200 por execução definido para o spike e longe das 15 mil por 24 h da Developer Edition.
+- [x] **Consumo:** o spike inteiro, somando as execuções únicas (gravação dos mapeamentos e medição de sessão), gasta
+      perto de 130 chamadas a `/services/data`, abaixo do limite de 200 por execução definido para o spike e longe das
+      15 mil por 24 h da Developer Edition. O pedido de token e o `userinfo` não são `/services/data`. O cabeçalho
+      `Sforce-Limit-Info` não serve para medir chamada a chamada: o número dele não muda a cada chamada.
 
 ## 15. Referências
 
