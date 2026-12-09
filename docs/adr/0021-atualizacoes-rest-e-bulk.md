@@ -1,6 +1,6 @@
 # ADR-0021: Atualização imediata pela REST e lotes em endpoints separados (sObject Collections e Bulk API 2.0)
 
-- **Status:** Aceita
+- **Status:** Aceita; o trecho de job `Aborted` foi substituído pelo [ADR-0034](0034-nao-processados-de-job-bulk-abortado.md)
 - **Data:** 2026-12-03
 
 ## Contexto
@@ -33,7 +33,8 @@ documentação oficial:
   no pedido e apagado depois do envio.
 - **Repetição segura do Bulk:** o `JobIdCrm` é gravado logo depois de criar o job. Uma nova tentativa consulta o job: se
   ele já foi fechado, só passa a acompanhá-lo; se ficou aberto, aborta e cria outro. Em job `Failed` ou `Aborted`, os
-  registros não processados são baixados e registrados como falha.
+  registros não processados são baixados e registrados como falha (em `Aborted`, calculados pelo hub: ver
+  [ADR-0034](0034-nao-processados-de-job-bulk-abortado.md)).
 
 ## Consequências
 
