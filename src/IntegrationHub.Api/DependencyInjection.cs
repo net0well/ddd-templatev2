@@ -12,7 +12,7 @@ public static class DependencyInjection
         builder.Services.AddSingleton(TimeProvider.System);
 
         builder.Services
-            .AddApplication()
+            .AddApplication(builder.Configuration)
             .AddPersistence()
             .AddInfrastructure()
             .AddSalesforceConnector();
