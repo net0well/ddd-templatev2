@@ -1,6 +1,6 @@
 # ADR-0026: xUnit v3, FakeItEasy e Shouldly
 
-- **Status:** Aceita
+- **Status:** Aceita; a biblioteca dos testes de arquitetura foi substituída pelo [ADR-0037](0037-testes-de-arquitetura-proprios.md) (testes próprios, sem ArchUnitNET)
 - **Data:** 2026-12-03
 
 ## Contexto

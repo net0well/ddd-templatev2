@@ -10,7 +10,7 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 |---|---|---|
 | [0001](0001-registrar-decisoes-com-adr.md) | Registrar decisões com ADR | Aceita |
 | [0002](0002-dotnet-10-lts.md) | .NET 10 (LTS) | Aceita |
-| [0003](0003-ddd-hexagonal-dois-processos.md) | DDD + hexagonal, com dois processos (Api e Jobs) | Aceita (complementada pelos 0035 e 0036) |
+| [0003](0003-ddd-hexagonal-dois-processos.md) | DDD + hexagonal, com dois processos (Api e Jobs) | Aceita (painel substituído pelo 0035; complementada pelos 0035 e 0036) |
 | [0004](0004-wolverinefx-mediator-e-filas.md) | WolverineFx como mediator e para as filas | Aceita |
 | [0005](0005-sem-eventos-somente-comandos.md) | Sem eventos: somente comandos | Aceita |
 | [0006](0006-rabbitmq-filas-de-comando.md) | RabbitMQ com uma fila por comando | Aceita |
@@ -33,7 +33,7 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0023](0023-injecao-por-interfaces-de-ciclo-de-vida.md) | Injeção por interfaces de ciclo de vida (Scrutor) | Aceita |
 | [0024](0024-nomes-em-portugues.md) | Ação em português, termo técnico em inglês | Aceita |
 | [0025](0025-timeprovider-e-guid-v7.md) | `TimeProvider` como relógio único e IDs Guid v7 | Aceita |
-| [0026](0026-bibliotecas-de-teste.md) | xUnit v3, FakeItEasy e Shouldly | Aceita |
+| [0026](0026-bibliotecas-de-teste.md) | xUnit v3, FakeItEasy e Shouldly | Aceita (arquitetura substituída pelo 0037) |
 | [0027](0027-migrations-por-comando.md) | Migrations só por comando | Aceita |
 | [0028](0028-observabilidade-opentelemetry-grafana.md) | OpenTelemetry com Grafana, Loki, Tempo e Prometheus | Aceita |
 | [0029](0029-cache-do-token-do-salesforce.md) | Cache do token do Salesforce com HybridCache | Aceita |
@@ -41,9 +41,10 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0031](0031-exportacao-assincrona-com-arquivo-no-postgresql.md) | Exportação assíncrona pela fila, com o arquivo no PostgreSQL | Aceita |
 | [0032](0032-aspire-17-ambiente-local.md) | Aspire 17 para o ambiente local | Aceita |
 | [0033](0033-wolverinefx-6-67.md) | WolverineFx 6.67 | Aceita |
-| [0034](0034-nao-processados-de-job-bulk-abortado.md) | Não processados de job Bulk abortado calculados pelo hub (complementa o ADR-0021) | Aceita |
+| [0034](0034-nao-processados-de-job-bulk-abortado.md) | Não processados de job Bulk abortado calculados pelo hub (substitui um trecho do ADR-0021) | Aceita |
 | [0035](0035-pagina-de-status-e-acesso-administrativo.md) | Página de status, papel `hub.admin`, Swagger por ambiente e projeto Web administrativo | Aceita |
 | [0036](0036-sharedkernel-e-organizacao-de-pastas.md) | SharedKernel com a base do domínio e nada solto na raiz dos projetos | Aceita |
+| [0037](0037-testes-de-arquitetura-proprios.md) | Testes de arquitetura próprios, sem ArchUnitNET | Aceita |
 
 ## Modelo
 
