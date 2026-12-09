@@ -1,6 +1,6 @@
 # ADR-0003: DDD + hexagonal, com dois processos (Api e Jobs)
 
-- **Status:** Aceita
+- **Status:** Aceita; complementada pelo [ADR-0035](0035-pagina-de-status-e-acesso-administrativo.md) (terceiro processo, o Web, para a parte administrativa)
 - **Data:** 2026-12-03
 
 ## Contexto

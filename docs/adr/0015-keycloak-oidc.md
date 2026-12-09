@@ -1,6 +1,6 @@
 # ADR-0015: Keycloak como provedor de identidade
 
-- **Status:** Aceita
+- **Status:** Aceita; complementada pelo [ADR-0035](0035-pagina-de-status-e-acesso-administrativo.md) (papel `hub.admin`)
 - **Data:** 2026-12-03
 
 ## Contexto

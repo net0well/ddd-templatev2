@@ -10,19 +10,19 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 |---|---|---|
 | [0001](0001-registrar-decisoes-com-adr.md) | Registrar decisões com ADR | Aceita |
 | [0002](0002-dotnet-10-lts.md) | .NET 10 (LTS) | Aceita |
-| [0003](0003-ddd-hexagonal-dois-processos.md) | DDD + hexagonal, com dois processos (Api e Jobs) | Aceita |
+| [0003](0003-ddd-hexagonal-dois-processos.md) | DDD + hexagonal, com dois processos (Api e Jobs) | Aceita (complementada pelo 0035) |
 | [0004](0004-wolverinefx-mediator-e-filas.md) | WolverineFx como mediator e para as filas | Aceita |
 | [0005](0005-sem-eventos-somente-comandos.md) | Sem eventos: somente comandos | Aceita |
 | [0006](0006-rabbitmq-filas-de-comando.md) | RabbitMQ com uma fila por comando | Aceita |
 | [0007](0007-transacao-e-outbox-do-wolverine.md) | Transação e outbox automáticos do Wolverine, sem `IUnitOfWork` | Aceita |
-| [0008](0008-hangfire-para-trabalho-por-horario.md) | Hangfire só para trabalho por horário | Aceita |
+| [0008](0008-hangfire-para-trabalho-por-horario.md) | Hangfire só para trabalho por horário | Aceita (painel substituído pelo 0035) |
 | [0009](0009-postgresql-ef-core-projeto-persistence.md) | PostgreSQL + EF Core, `DbContext` único no projeto Persistence | Aceita |
 | [0010](0010-repository-por-entidade.md) | Repositório por entidade, sem repositório genérico | Aceita |
 | [0011](0011-leitura-com-query-services.md) | Leitura com query services | Aceita |
 | [0012](0012-controllers-e-mediator.md) | Controllers + mediator | Aceita |
-| [0013](0013-swagger-e-versionamento.md) | Swagger e versionamento de API | Aceita |
+| [0013](0013-swagger-e-versionamento.md) | Swagger e versionamento de API | Aceita (disponibilidade do Swagger substituída pelo 0035) |
 | [0014](0014-problemdetails-excecoes-tipadas.md) | ProblemDetails e exceções tipadas | Aceita |
-| [0015](0015-keycloak-oidc.md) | Keycloak como provedor de identidade | Aceita |
+| [0015](0015-keycloak-oidc.md) | Keycloak como provedor de identidade | Aceita (complementada pelo 0035) |
 | [0016](0016-sem-gateway.md) | Sem gateway | Aceita |
 | [0017](0017-aspire-ambiente-local.md) | Aspire para o ambiente local | Substituída por ADR-0032 |
 | [0018](0018-conectores-um-projeto-por-sistema.md) | Um projeto de conector por sistema externo; na v1, só o Salesforce | Aceita |
@@ -42,6 +42,7 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0032](0032-aspire-17-ambiente-local.md) | Aspire 17 para o ambiente local | Aceita |
 | [0033](0033-wolverinefx-6-67.md) | WolverineFx 6.67 | Aceita |
 | [0034](0034-nao-processados-de-job-bulk-abortado.md) | Não processados de job Bulk abortado calculados pelo hub (complementa o ADR-0021) | Aceita |
+| [0035](0035-pagina-de-status-e-acesso-administrativo.md) | Página de status, papel `hub.admin`, Swagger por ambiente e projeto Web administrativo | Aceita |
 
 ## Modelo
 

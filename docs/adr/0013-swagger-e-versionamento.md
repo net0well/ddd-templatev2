@@ -1,6 +1,6 @@
 # ADR-0013: Swagger e versionamento de API
 
-- **Status:** Aceita
+- **Status:** Aceita; a disponibilidade do Swagger foi substituída pelo [ADR-0035](0035-pagina-de-status-e-acesso-administrativo.md) (tela só no `Development` até o projeto Web; JSON com login no `Staging`)
 - **Data:** 2026-12-03
 
 ## Contexto
