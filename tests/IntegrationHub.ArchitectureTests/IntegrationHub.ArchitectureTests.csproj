@@ -5,7 +5,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- O Roslyn do compilador do Wolverine (vindo da Api) fica na mesma versão do Roslyn usado aqui. -->
+    <PackageReference Include="Microsoft.CodeAnalysis" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Scripting" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>

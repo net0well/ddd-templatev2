@@ -1,0 +1,16 @@
+using Microsoft.AspNetCore.Mvc;
+using Wolverine;
+
+namespace IntegrationHub.IntegrationTests.Api.Exemplos;
+
+[ApiController]
+[Route("teste")]
+public sealed class ExemplosController(IMessageBus bus) : ControllerBase
+{
+    [HttpPost("validacao")]
+    public async Task<IActionResult> Validar([FromBody] ValidarRegistrosRequest request, CancellationToken cancellationToken)
+    {
+        await bus.InvokeAsync(request, cancellationToken);
+        return NoContent();
+    }
+}

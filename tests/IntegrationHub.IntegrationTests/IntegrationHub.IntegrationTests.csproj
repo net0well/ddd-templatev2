@@ -7,6 +7,9 @@
   <ItemGroup>
     <PackageReference Include="Alba" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <!-- O Roslyn do compilador do Wolverine (vindo da Api) fica na mesma versão do Roslyn usado aqui. -->
+    <PackageReference Include="Microsoft.CodeAnalysis" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Scripting" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="Testcontainers.RabbitMq" />
@@ -20,6 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\IntegrationHub.Api\IntegrationHub.Api.csproj" />
     <ProjectReference Include="..\..\src\IntegrationHub.Persistence\IntegrationHub.Persistence.csproj" />
   </ItemGroup>
 

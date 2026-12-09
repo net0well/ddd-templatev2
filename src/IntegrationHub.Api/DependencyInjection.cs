@@ -1,7 +1,10 @@
+using IntegrationHub.Api.ErrorHandling;
 using IntegrationHub.Application;
 using IntegrationHub.Connectors.Salesforce;
 using IntegrationHub.Infrastructure;
+using IntegrationHub.Infrastructure.Mensageria;
 using IntegrationHub.Persistence;
+using Wolverine;
 
 namespace IntegrationHub.Api;
 
@@ -17,8 +20,20 @@ public static class DependencyInjection
             .AddInfrastructure()
             .AddSalesforceConnector();
 
+        builder.Host.UseWolverine(opts => opts.ConfigurarWolverineComum());
+
+        builder.Services.AddControllers();
+        builder.Services.AddProblemDetails();
+        builder.Services.AddExceptionHandler<ProblemDetailsExceptionHandler>();
+
         return builder;
     }
 
-    public static WebApplication UseIntegrationHubApi(this WebApplication app) => app;
+    public static WebApplication UseIntegrationHubApi(this WebApplication app)
+    {
+        app.UseExceptionHandler();
+        app.MapControllers();
+
+        return app;
+    }
 }
