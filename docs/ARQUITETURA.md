@@ -21,7 +21,7 @@ todo trabalho assíncrono é um comando numa fila com nome próprio ([ADR-0005](
         │ HTTPS
         ▼
 ┌────────────────── IntegrationHub.Api (:5000) ───────────────────┐  REST (consultas na hora,  ┌────────────┐
-│ Controllers v1 · Swagger · /hangfire (Basic Auth)               │──────────────────────────►│            │
+│ Controllers v1 · Swagger (só dev) · /alive · /health            │──────────────────────────►│            │
 │ JWT Keycloak · rate limit · CORS · ProblemDetails               │  atualização imediata)     │            │
 │ Mediator (InvokeAsync): consultas, atualização imediata,        │                            │ Salesforce │
 │   pedidos de sincronismo, lote e exportação                     │                            │            │
@@ -44,8 +44,9 @@ todo trabalho assíncrono é um comando numa fila com nome próprio ([ADR-0005](
 
 | Processo | Faz | Não faz |
 |---|---|---|
-| `IntegrationHub.Api` | HTTP, Swagger, painel do Hangfire, consultas (locais e na hora), atualização imediata, pedidos de sincronismo, lote e exportação | Consumir filas, executar jobs |
+| `IntegrationHub.Api` | HTTP, Swagger (fora de produção), health checks, status, consultas (locais e na hora), atualização imediata, pedidos de sincronismo, lote e exportação | Consumir filas, executar jobs |
 | `IntegrationHub.Jobs` | Consome as filas, executa os jobs, sincroniza, envia lotes ao Salesforce e gera exportações | Atender HTTP |
+| `IntegrationHub.Web` (funcionalidade própria, [ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) | Página `/rest`, tela do Swagger e painel do Hangfire, com login pelo Keycloak e o papel `hub.admin` | Regras de negócio, filas e jobs |
 
 - **Sem gateway:** segurança, rate limit e CORS ficam na Api ([ADR-0016](adr/0016-sem-gateway.md)).
 - **Token do Salesforce** em cache em cada processo ([ADR-0029](adr/0029-cache-do-token-do-salesforce.md)).
@@ -68,7 +69,7 @@ todo trabalho assíncrono é um comando numa fila com nome próprio ([ADR-0005](
 |---|---|---|
 | Adapters de entrada | `Api` (controllers) e `Jobs` (jobs do Hangfire, consumidores das filas) | `ContasController`, `SincronizarCrmJob` |
 | Ports de entrada | `Request` e `Command` do `Application` | `ListarContasRequest`, `SincronizarContasCommand` |
-| Núcleo | `Domain` e handlers do `Application` | `Conta`, `ExecucaoSincronizacao`, `AtualizacaoEmLote`, `Exportacao` |
+| Núcleo | `SharedKernel` (base do domínio), `Domain` e handlers do `Application` | `Conta`, `ExecucaoSincronizacao`, `AtualizacaoEmLote`, `Exportacao` |
 | Ports de saída | `Application/Ports`, `Application/Abstractions` e repositórios no `Domain` | `ICrmContaPort`, `ICrmAtualizacaoEmLotePort`, `IGeradorCsv`, `IContaQueries`, `IContaRepository` |
 | Adapters de saída | `Persistence`, `Infrastructure` e `Connectors.Salesforce` | `IntegrationHubDbContext`, filas do Wolverine, `GeradorCsv`, `SalesforceContaAdapter` |
 
@@ -78,14 +79,16 @@ todo trabalho assíncrono é um comando numa fila com nome próprio ([ADR-0005](
 ## 5. Projetos e dependências
 
 ```
-Api ─────┬──► Application ──► Domain
+Api ─────┬──► Application ──► Domain ──► SharedKernel
 Jobs ────┤        ▲
          ├──► Persistence ──┘
          ├──► Infrastructure   (Wolverine + RabbitMQ, armazenamento do Hangfire, gerador de CSV)
          └──► Connectors.Salesforce ──► Application
 ```
 
-Detalhes em [ESTRUTURA-SOLUCAO.md](ESTRUTURA-SOLUCAO.md).
+O `SharedKernel` guarda os tipos-base sem dependência (`Entity`, `IBusinessRule` e as exceções de domínio); o que é
+compartilhado e precisa de pacote fica no `Application/Common`
+([ADR-0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md)). Detalhes em [ESTRUTURA-SOLUCAO.md](ESTRUTURA-SOLUCAO.md).
 
 ## 6. Fluxos
 

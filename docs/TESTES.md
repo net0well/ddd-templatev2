@@ -2,7 +2,8 @@
 
 Bibliotecas: **xUnit v3**, **FakeItEasy** e **Shouldly** ([ADR-0026](adr/0026-bibliotecas-de-teste.md)). Integração
 com **Testcontainers** (PostgreSQL e RabbitMQ) e **Alba**. O Salesforce é simulado com **WireMock.Net**. Arquitetura
-verificada com **ArchUnitNET**.
+verificada por testes próprios (leitura dos `.csproj`, reflexão e Roslyn); o **ArchUnitNET** entra se as regras sobre
+tipos pedirem.
 
 **Testes automáticos nunca chamam o Salesforce de verdade:** não gastam cota, não dependem de internet e não alteram
 dados de uma org.
@@ -11,10 +12,11 @@ dados de uma org.
 
 | Nível | Projeto | Cobre |
 |---|---|---|
+| Base do domínio | `IntegrationHub.SharedKernel.Tests` | `Entity` (ID e verificação de regras) |
 | Domínio | `IntegrationHub.Domain.Tests` | `AplicarDoCrm` de cada cópia local; transições e regras da `ExecucaoSincronizacao` e da `AtualizacaoEmLote` |
 | Aplicação | `IntegrationHub.Application.Tests` | Cada handler (sucesso, conflito, não encontrado, ignorado) e cada validator |
 | Conector | `IntegrationHub.Connectors.Tests` | Token em cache, SOQL gerado e escapado, leitura incremental, Bulk API e CSV, com WireMock |
-| Integração | `IntegrationHub.IntegrationTests` | Endpoint → banco → fila → Jobs → Salesforce simulado → banco; ProblemDetails; painel do Hangfire |
+| Integração | `IntegrationHub.IntegrationTests` | Endpoint → banco → fila → Jobs → Salesforce simulado → banco; ProblemDetails; autenticação, policies, rate limit, CORS, proxy, health checks e status |
 | Arquitetura | `IntegrationHub.ArchitectureTests` | Dependências entre projetos e regras de organização |
 
 Sem meta numérica de cobertura. O critério é cada regra, handler e adapter ter teste.
@@ -161,14 +163,14 @@ Cada teste sobe um `WireMockServer` e aponta o `SalesforceClient` para ele.
     acompanhamento → lote finalizado;
   - `POST /contatos/atualizacoes-em-massa` com 10.001 registros → 400;
   - `POST /contas/exportacoes` → arquivo gerado → download pelo mesmo usuário (200, `text/csv`) e por outro (404);
-  - leads: 200, 404, página além do limite → 400, Salesforce fora → 503;
-  - `/hangfire` sem credencial → 401.
+  - leads: 200, 404, página além do limite → 400, Salesforce fora → 503.
 
 ## 7. Testes de arquitetura
 
 | Regra |
 |---|
-| `Domain` não depende de nenhum pacote nem de outro projeto |
+| `SharedKernel` não depende de nenhum pacote nem projeto |
+| `Domain` depende só do `SharedKernel`, sem pacote |
 | `Application` não depende de `Persistence`, `Infrastructure`, conector, EF Core nem ASP.NET Core |
 | O conector depende só de `Application` e não acessa o banco |
 | `Api` e `Jobs` não se referenciam |
@@ -185,8 +187,11 @@ Cada teste sobe um `WireMockServer` e aponta o `SalesforceClient` para ele.
 | Tipos em `TransferObjects` terminam em `Dto` e são `record` |
 | Controllers em `Controllers.v<n>` herdam `ApiControllerBase` e têm `[ApiVersion]` |
 | Não existe repositório genérico |
+| Na raiz de cada projeto de `src/` só ficam `DependencyInjection.cs` e `Program.cs` |
+| Os tipos-base ficam nas pastas combinadas (`SharedKernel`, `Domain/Crm`, `Application/Common/*`, `Persistence/Context` e `Helpers`) |
 
 **Um tipo por arquivo:** verificado por um teste que compara o nome de cada tipo público com o nome do arquivo.
+**Namespace igual à pasta:** o build barra a diferença (IDE0130 com `TreatWarningsAsErrors`).
 
 `DateTime.Now`, `DateTime.UtcNow` e `Guid.NewGuid` não precisam de teste: o `BannedSymbols.txt` já faz a compilação falhar.
 
