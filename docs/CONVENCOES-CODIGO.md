@@ -234,8 +234,9 @@ IntegrationHub.Application/
 │  ├─ IFormatadorAtualizacaoEmLote.cs                                     (gera JSON ou CSV, sem chamada externa)
 │  └─ IGeradorCsv.cs                                                      (CSV das exportações)
 ├─ Abstractions/
-│  └─ IContaQueries.cs · IContatoQueries.cs · IOportunidadeQueries.cs
-│     IExecucaoSincronizacaoQueries.cs · IAtualizacaoEmLoteQueries.cs · IExportacaoQueries.cs
+│  ├─ IContaQueries.cs · IContatoQueries.cs · IOportunidadeQueries.cs
+│  │  IExecucaoSincronizacaoQueries.cs · IAtualizacaoEmLoteQueries.cs · IExportacaoQueries.cs
+│  └─ IInformacoesDaAplicacao.cs · IVerificadorDeDependencias.cs   (do status; implementados na Api)
 ├─ Commands/
 │  ├─ Sincronizacoes/
 │  │  ├─ SincronizacaoCommands.cs                     (escolhe o Command de fila de cada objeto)
@@ -270,9 +271,10 @@ IntegrationHub.Application/
 │  ├─ Produtos/        ListarProdutos/ · ObterProduto/ · ListarPrecosDoProduto/
 │  ├─ Sincronizacoes/  ListarSincronizacoes/ · ObterSincronizacao/
 │  ├─ AtualizacoesEmLote/ ListarAtualizacoesEmLote/ · ObterAtualizacaoEmLote/ · ListarFalhasDaAtualizacaoEmLote/
-│  └─ Exportacoes/     ListarExportacoes/ · ObterExportacao/ · BaixarArquivoExportacao/
+│  ├─ Exportacoes/     ListarExportacoes/ · ObterExportacao/ · BaixarArquivoExportacao/
+│  └─ Status/          ObterStatus/ (Request · Handler)
 └─ TransferObjects/
-   ├─ Comum/           ResultadoAtualizacaoRegistroDto · ArquivoCsvDto
+   ├─ Common/          ResultadoAtualizacaoRegistroDto · ArquivoCsvDto
    ├─ Contas/          ContaDto · CamposContaDto · AtualizacaoContaDto · FiltroContasDto
    ├─ Contatos/        ContatoDto · CamposContatoDto · AtualizacaoContatoDto · FiltroContatosDto
    ├─ Oportunidades/   OportunidadeDto · CamposOportunidadeDto · AtualizacaoOportunidadeDto · FiltroOportunidadesDto
@@ -282,7 +284,8 @@ IntegrationHub.Application/
    ├─ Sincronizacoes/  ExecucaoSincronizacaoDto
    ├─ AtualizacoesEmLote/ AtualizacaoEmLoteDto · FalhaAtualizacaoDto · AtualizacaoParaEnvioDto
    │                      AtualizacaoParaAcompanhamentoDto · ResultadoCriacaoJobDto · SituacaoJobDto
-   └─ Exportacoes/     ExportacaoDto · ExportacaoParaGeracaoDto · ArquivoExportacaoDto
+   ├─ Exportacoes/     ExportacaoDto · ExportacaoParaGeracaoDto · ArquivoExportacaoDto
+   └─ Status/          StatusDto · DependenciaDto
 ```
 
 | Arquivo da pasta | Quando existe |
@@ -888,9 +891,11 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
 
 **Regras dos controllers:**
 - **Herança:** todos herdam `ApiControllerBase`, que traz:
-  - `[ApiController]`, `[Authorize]` e a política de limite `por-usuario`;
-  - JSON e os erros comuns no Swagger;
+  - `[ApiController]` e `[Authorize]`;
+  - os erros comuns no Swagger (`ProducesResponseType<ProblemDetails>` com `application/problem+json`), sem
+    `[Produces("application/json")]`, que trocaria o tipo dos ProblemDetails;
   - a propriedade `UsuarioId` (claim `sub`).
+- **Limite `por-usuario`:** é o limitador global, configurado no `DependencyInjection.cs`; não vai em atributo.
 - **Versão:** `[ApiVersion(1.0)]` e pasta `v1`.
 - **Toda action** tem `[Authorize(Policy = ...)]`, `[EndpointSummary]` e `ProducesResponseType`.
 - **Rotas que gastam cota do Salesforce** (consulta na hora, atualização, sincronismo) levam
