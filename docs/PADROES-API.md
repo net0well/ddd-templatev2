@@ -14,8 +14,8 @@ As decisões estão nos ADRs [0012](adr/0012-controllers-e-mediator.md), [0013](
 - **Versionamento:** `Asp.Versioning`, com a versão no caminho (`[Route("api/v{version:apiVersion}/contas")]`,
   `[ApiVersion(1.0)]`) e os controllers na pasta `Controllers/v1`.
 - **Leitura da versão:** só pelo caminho (`UrlSegmentApiVersionReader`), com 1.0 como padrão. A resposta traz o
-  cabeçalho `api-supported-versions`. Controller sem `[ApiVersion]` vira 1.0 implícito; rota fora da API versionada usa
-  `[ApiVersionNeutral]`.
+  cabeçalho `api-supported-versions`. Todo controller tem `[ApiVersion]` (o teste de arquitetura confere); rota fora da API
+  versionada (health checks, Swagger) é endpoint mapeado no `DependencyInjection.cs`.
 - **Mudança incompatível:** cria `Controllers/v2` com `[ApiVersion(2.0)]`. A v1 continua até não ter mais clientes;
   então é marcada como obsoleta (`Deprecated = true`) e removida depois.
 - **Formato:** português, minúsculas, sem acentos, hífen entre palavras. Filtros e paginação na query string.
