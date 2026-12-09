@@ -7,7 +7,6 @@ using IntegrationHub.Application;
 using IntegrationHub.Application.Common.Lifetimes;
 using IntegrationHub.Connectors.Salesforce;
 using IntegrationHub.Infrastructure;
-using IntegrationHub.Infrastructure.Mensageria;
 using IntegrationHub.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
