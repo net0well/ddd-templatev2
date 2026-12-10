@@ -1,6 +1,123 @@
 @page "/rest"
 @attribute [Authorize(Policy = Politicas.HubAdmin)]
+@implements IDisposable
+@using IntegrationHub.Web.Components.Status
+@using IntegrationHub.Web.Options
+@using IntegrationHub.Web.Status
+@using Microsoft.Extensions.Options
+@inject IConsultaDeStatus Consulta
+@inject IOptions<StatusOptions> Opcoes
+@inject TimeProvider Relogio
+@inject NavigationManager Navegacao
 
-<PageTitle>Status</PageTitle>
+<PageTitle>Status · IntegrationHub</PageTitle>
 
-<h1>Status</h1>
+<header class="cabecalho">
+    <div>
+        <nav class="trilha" aria-label="Trilha"><span>Monitoramento</span><span class="trilha-sep">/</span><span>Status</span></nav>
+        <h1 class="titulo">Status da aplicação</h1>
+    </div>
+    @if (_painel is not null)
+    {
+        <div class="cabecalho-acoes">
+            <span class="verificacao">Última verificação: <strong>@_painel.VerificadoEm</strong><br />Atualização automática a cada @_painel.IntervaloDeAtualizacao</span>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Refresh"
+                       Disabled="_consultando" OnClick="AtualizarAsync">@(_consultando ? "Atualizando..." : "Atualizar agora")</MudButton>
+        </div>
+    }
+</header>
+@if (_consultando)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Size="Size.Small" Class="progresso" />
+}
+@if (_painel is not null)
+{
+    @if (_painel.Aviso is { } aviso)
+    {
+        <MudAlert Severity="@(_painel.SituacaoGeral == SituacaoGeral.Indisponivel ? Severity.Error : Severity.Warning)"
+                  Variant="Variant.Outlined" Dense="true" Square="true" Class="aviso">@aviso</MudAlert>
+    }
+
+    <PainelDeResumo Painel="_painel" Historico="_historico" />
+    <div class="grade">
+        <TabelaDeDependencias Painel="_painel" Historico="_historico" />
+        <GraficoDeTempo Historico="_historico" />
+    </div>
+    <HistoricoDeVerificacoes Historico="_historico" />
+}
+
+@code {
+    private const string LoginDeVoltaParaARest = "authentication/login?returnUrl=%2Frest";
+
+    // Cada aba tem o seu histórico, que recomeça quando a página é recarregada.
+    private readonly HistoricoDaSessao _historico = new();
+    private readonly CancellationTokenSource _cancelamento = new();
+    private PeriodicTimer? _timer;
+    private PainelDeStatus? _painel;
+    private bool _consultando;
+
+    // A consulta feita na pré-renderização vai junto com a página: o circuito mostra o mesmo resultado em vez de
+    // consultar a Api de novo.
+    [PersistentState]
+    public ResultadoDaConsulta? PrimeiraConsulta { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // A pré-renderização não atualiza a tela depois de enviada; só o circuito consulta de tempos em tempos.
+        if (RendererInfo.IsInteractive)
+            _timer = new PeriodicTimer(Opcoes.Value.IntervaloDeAtualizacao, Relogio);
+
+        if (PrimeiraConsulta is null)
+        {
+            _consultando = true;
+            PrimeiraConsulta = await Consulta.ConsultarAsync(_cancelamento.Token);
+            _consultando = false;
+        }
+
+        Mostrar(PrimeiraConsulta);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _timer is null)
+            return;
+
+        // Termina quando a página é descartada (o timer descartado devolve false).
+        while (await _timer.WaitForNextTickAsync())
+            await AtualizarAsync();
+    }
+
+    // Cancela a consulta em andamento. O CancellationTokenSource não é descartado: um tempo vencido logo antes do
+    // descarte ainda lê o token dele.
+    public void Dispose()
+    {
+        _timer?.Dispose();
+        _cancelamento.Cancel();
+    }
+
+    // Uma consulta por vez: o tempo que vence durante uma consulta em andamento não começa outra.
+    private async Task AtualizarAsync()
+    {
+        if (_consultando)
+            return;
+
+        _consultando = true;
+        StateHasChanged();
+        var resultado = await Consulta.ConsultarAsync(_cancelamento.Token);
+        _consultando = false;
+        Mostrar(resultado);
+        StateHasChanged();
+    }
+
+    private void Mostrar(ResultadoDaConsulta resultado)
+    {
+        if (resultado.Situacao == SituacaoDaConsulta.SessaoEncerrada)
+        {
+            Navegacao.NavigateTo(LoginDeVoltaParaARest, forceLoad: true);
+            return;
+        }
+
+        _historico.Registrar(resultado);
+        _painel = new PainelDeStatus(resultado, Opcoes.Value.IntervaloDeAtualizacao);
+    }
+}

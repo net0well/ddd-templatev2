@@ -3,7 +3,7 @@ using IntegrationHub.Web.Authentication;
 namespace IntegrationHub.Web.Status;
 
 // Um por circuito (scoped): pega o access token do circuito e consulta o status da Api.
-public sealed class ConsultaDeStatus(TokensDoCircuito tokens, ClienteDaApi cliente, TimeProvider relogio)
+public sealed class ConsultaDeStatus(TokensDoCircuito tokens, ClienteDaApi cliente, TimeProvider relogio) : IConsultaDeStatus
 {
     public async Task<ResultadoDaConsulta> ConsultarAsync(CancellationToken cancellationToken)
     {

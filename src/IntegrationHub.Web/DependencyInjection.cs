@@ -152,7 +152,7 @@ public static class DependencyInjection
             http.BaseAddress = new Uri(servicos.GetRequiredService<IOptions<ApiOptions>>().Value.UrlBase);
             http.Timeout = TimeSpan.FromSeconds(10);
         });
-        builder.Services.AddScoped<ConsultaDeStatus>();
+        builder.Services.AddScoped<IConsultaDeStatus, ConsultaDeStatus>();
     }
 
     // Configuração inválida impede a subida; a mensagem de cada erro nomeia a chave.

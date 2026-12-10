@@ -164,13 +164,13 @@ public sealed class ConsultaDeStatusTests(Infraestrutura infraestrutura)
 
     // Põe a requisição que abre o circuito no IHttpContextAccessor do Web (o TokensDoCircuito copia a sessão dela na
     // primeira consulta) e pega a consulta do escopo do circuito.
-    private static ConsultaDeStatus ConsultaDoCircuito(IAlbaHost host, AsyncServiceScope escopo)
+    private static IConsultaDeStatus ConsultaDoCircuito(IAlbaHost host, AsyncServiceScope escopo)
     {
         var contexto = new DefaultHttpContext { RequestServices = escopo.ServiceProvider };
         contexto.Request.Headers.Cookie = SessaoDeTeste.Cookie(host, "admin.teste", SessaoDeTeste.SoHubAdmin);
         host.Services.GetRequiredService<IHttpContextAccessor>().HttpContext = contexto;
 
-        return escopo.ServiceProvider.GetRequiredService<ConsultaDeStatus>();
+        return escopo.ServiceProvider.GetRequiredService<IConsultaDeStatus>();
     }
 
     private static WireMockServer ApiFalsa(int status, string corpo)
