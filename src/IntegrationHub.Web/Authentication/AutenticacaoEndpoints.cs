@@ -25,7 +25,8 @@ public static class AutenticacaoEndpoints
                 ? Results.SignOut(
                     new AuthenticationProperties { RedirectUri = PaginaInicial },
                     [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme])
-                : Results.BadRequest());
+                : Results.BadRequest())
+            .RequireAuthorization();
 
         return rotas;
     }

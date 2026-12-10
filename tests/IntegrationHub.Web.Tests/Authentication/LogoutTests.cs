@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -53,6 +55,36 @@ public sealed class LogoutTests(Infraestrutura infraestrutura, WebTeste web) : I
 
         saida.Context.Response.Headers.Location.ToString().ShouldBeEmpty();
         CookiesDaSessao(saida, sessao).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task DeveDeclararARegraDeAcesso_QuandoNaoHouverSessao()
+    {
+        var saida = await web.Host.Scenario(cenario =>
+        {
+            cenario.Post.FormData([]).ToUrl("/authentication/logout");
+            cenario.StatusCodeShouldBe(302);
+        });
+        var naoEncontrada = await web.Host.Scenario(cenario =>
+        {
+            cenario.Get.Url("/nao-encontrada");
+            cenario.StatusCodeShouldBe(302);
+        });
+        var endpoints = web.Host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToList();
+        var doLogout = endpoints.Where(endpoint => endpoint.RoutePattern.RawText?.Trim('/') == "authentication/logout").ToList();
+        var daNaoEncontrada = endpoints.Where(endpoint => endpoint.RoutePattern.RawText?.Trim('/') == "nao-encontrada").ToList();
+
+        // Sem sessão o logout não roda: o desafio leva ao login do Keycloak, e não ao logout dele.
+        new Uri(saida.Context.Response.Headers.Location.ToString()).GetLeftPart(UriPartial.Path).ShouldBe(infraestrutura.Keycloak.EnderecoDeAutorizacao);
+        new Uri(naoEncontrada.Context.Response.Headers.Location.ToString()).GetLeftPart(UriPartial.Path).ShouldBe(infraestrutura.Keycloak.EnderecoDeAutorizacao);
+        // A regra é de cada endpoint, não só da FallbackPolicy.
+        doLogout.ShouldNotBeEmpty();
+        daNaoEncontrada.ShouldNotBeEmpty();
+        foreach (var endpoint in doLogout.Concat(daNaoEncontrada))
+        {
+            endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().ShouldNotBeEmpty(endpoint.DisplayName);
+            endpoint.Metadata.GetMetadata<IAllowAnonymous>().ShouldBeNull(endpoint.DisplayName);
+        }
     }
 
     // Par cookie e token que uma página do Web emitiria para o mesmo usuário da sessão.
