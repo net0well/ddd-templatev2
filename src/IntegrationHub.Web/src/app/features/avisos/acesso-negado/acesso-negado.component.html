@@ -1,0 +1,22 @@
+<header class="cabecalho">
+  <div>
+    <nav class="trilha" aria-label="Trilha"><span>Acesso</span></nav>
+    <h1 class="titulo">Acesso negado</h1>
+  </div>
+</header>
+<ih-cartao-aviso tipo="erro">
+  <p>
+    <mat-icon class="icone-linha" fontSet="material-icons-outlined">lock</mat-icon>
+    O usuário <strong>{{ login() }}</strong> não tem o papel <code>hub.admin</code>, necessário para acessar o
+    IntegrationHub Web.
+  </p>
+  <p class="secundario">Peça o papel ao administrador do Keycloak ou entre com outro usuário.</p>
+  <!-- Sair é um formulário com o token antiforgery da sessão, como o "Sair" da barra superior. -->
+  <form method="post" action="/authentication/logout">
+    <input type="hidden" name="__RequestVerificationToken" [value]="tokenAntiforgery()" />
+    <button matButton="filled" type="submit">
+      <mat-icon fontSet="material-icons-outlined">logout</mat-icon>
+      <span>Sair e entrar com outro usuário</span>
+    </button>
+  </form>
+</ih-cartao-aviso>

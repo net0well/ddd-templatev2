@@ -28,17 +28,17 @@ public static class Solucao
             .Where(arquivo => !EstaEmPastaDeBuild(arquivo))
             .ToList();
 
-    // Código C# e componentes Razor de src/ e tests/.
-    public static IReadOnlyList<FileInfo> ArquivosCsERazor() =>
+    // Código C# de src/ e tests/.
+    public static IReadOnlyList<FileInfo> ArquivosCs() =>
         new[] { PastaSrc, PastaTests }
-            .SelectMany(pasta => pasta.GetFiles("*", SearchOption.AllDirectories))
-            .Where(arquivo => arquivo.Extension is ".cs" or ".razor" && !EstaEmPastaDeBuild(arquivo))
+            .SelectMany(pasta => pasta.GetFiles("*.cs", SearchOption.AllDirectories))
+            .Where(arquivo => !EstaEmPastaDeBuild(arquivo))
             .ToList();
 
     public static string CaminhoRelativo(FileInfo arquivo) => Path.GetRelativePath(Raiz.FullName, arquivo.FullName);
 
-    private static bool EstaEmPastaDeBuild(FileInfo arquivo) =>
-        arquivo.FullName.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(parte => parte is "bin" or "obj");
+    public static bool EstaEmPastaDeBuild(FileSystemInfo item) =>
+        item.FullName.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(parte => parte is "bin" or "obj");
 
     private static DirectoryInfo EncontrarRaiz()
     {

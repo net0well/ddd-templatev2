@@ -12,15 +12,14 @@ public sealed partial class NomesTests
     [Fact]
     public void DeveNaoUsarDeDaDoNosNomesDosTipos_QuandoNomearTipos()
     {
-        var arquivos = Solucao.ArquivosCsERazor();
+        var arquivos = Solucao.ArquivosCs();
 
         var violacoes = arquivos
-            .SelectMany(arquivo => Tipos(arquivo)
+            .SelectMany(arquivo => TiposDeclarados(File.ReadAllText(arquivo.FullName))
                 .Where(TemConector)
                 .Select(tipo => $"{Solucao.CaminhoRelativo(arquivo)}: {tipo}"))
             .ToList();
 
-        arquivos.ShouldContain(arquivo => arquivo.Extension == ".razor");
         arquivos.ShouldContain(arquivo => arquivo.FullName.StartsWith(Solucao.PastaTests.FullName, StringComparison.Ordinal));
         violacoes.ShouldBeEmpty();
     }
@@ -57,12 +56,6 @@ public sealed partial class NomesTests
         TemConector("IDaApi").ShouldBeTrue();
         TemConector("CartaoContato").ShouldBeFalse();
     }
-
-    // O componente Razor é um tipo com o nome do arquivo.
-    private static IEnumerable<string> Tipos(FileInfo arquivo) =>
-        arquivo.Extension == ".razor"
-            ? [Path.GetFileNameWithoutExtension(arquivo.Name)]
-            : TiposDeclarados(File.ReadAllText(arquivo.FullName));
 
     // Todos os tipos declarados, inclusive os aninhados.
     private static IEnumerable<string> TiposDeclarados(string codigo) =>

@@ -1,0 +1,83 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: block;
+
+  @include mat.progress-bar-overrides(
+    (
+      active-indicator-color: var(--ih-primaria),
+      track-color: color-mix(in srgb, var(--ih-primaria) 25%, transparent),
+    )
+  );
+}
+
+.cabecalho-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.verificacao {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  text-align: right;
+  color: var(--ih-texto-secundario);
+
+  strong {
+    font-weight: 600;
+    color: var(--ih-texto);
+  }
+}
+
+// A barra fica sobre a linha do cabeçalho, sem empurrar a página.
+.progresso {
+  margin: -16px 0 15px;
+}
+
+// Aviso da verificação atual: amarelo com dependência em erro, vermelho com a Api sem resposta.
+.aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding: 7px 12px 8px;
+  border: 1px solid currentColor;
+  color: var(--ih-atencao);
+
+  &.aviso-erro {
+    color: var(--ih-erro);
+  }
+
+  mat-icon {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    font-size: 22px;
+  }
+
+  // Com o texto em duas linhas (celular), o ícone fica na altura da primeira.
+  span {
+    padding-top: 2px;
+    line-height: 1.25;
+  }
+}
+
+.grade {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 960px) {
+  .grade {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .verificacao {
+    text-align: left;
+  }
+}

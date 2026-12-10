@@ -1,9 +1,10 @@
 # Testes
 
 Bibliotecas: **xUnit v3**, **FakeItEasy** e **Shouldly** ([ADR-0026](adr/0026-bibliotecas-de-teste.md)). Integração
-com **Testcontainers** (PostgreSQL e RabbitMQ) e **Alba**. O Salesforce é simulado com **WireMock.Net**. Os componentes
-do projeto Web são testados com **bUnit** ([seção 9](#9-projeto-web)). Arquitetura verificada por testes próprios
-(leitura dos `.csproj`, reflexão e Roslyn), sem ArchUnitNET ([ADR-0037](adr/0037-testes-de-arquitetura-proprios.md)).
+com **Testcontainers** (PostgreSQL e RabbitMQ) e **Alba**. O Salesforce é simulado com **WireMock.Net**. O app Angular
+tem testes unitários com o **Vitest**, o runner padrão do Angular CLI ([seção 9](#9-projeto-bff-e-app-angular)).
+Arquitetura verificada por testes próprios (leitura dos `.csproj` e dos arquivos do app, reflexão e Roslyn), sem
+ArchUnitNET ([ADR-0037](adr/0037-testes-de-arquitetura-proprios.md)).
 
 **Testes automáticos nunca chamam o Salesforce de verdade:** não gastam cota, não dependem de internet e não alteram
 dados de uma org.
@@ -17,8 +18,9 @@ dados de uma org.
 | Aplicação | `IntegrationHub.Application.Tests` | Cada handler (sucesso, conflito, não encontrado, ignorado) e cada validator |
 | Conector | `IntegrationHub.Connectors.Tests` | Token em cache, SOQL gerado e escapado, leitura incremental, Bulk API e CSV, com WireMock |
 | Integração | `IntegrationHub.IntegrationTests` | Endpoint → banco → fila → Jobs → Salesforce simulado → banco; ProblemDetails; autenticação, policies, rate limit, CORS, proxy, health checks, status (com os conectores) e o realm do dev |
-| Web | `IntegrationHub.Web.Tests` | Regras de tela em C# (painel e histórico do status, rótulos do ambiente, options), componentes com bUnit e o pipeline HTTP do `IntegrationHub.Web` com Alba (login, sair, 401 e 403, repasse, Swagger, `/alive`, erro), com o Keycloak e a Api falsos |
-| Arquitetura | `IntegrationHub.ArchitectureTests` | Dependências entre projetos e regras de organização |
+| Bff | `IntegrationHub.Bff.Tests` | Pipeline HTTP do `IntegrationHub.Bff` com Alba (login e o destino depois dele, `/bff/sessao` e o 404 dos outros `/bff/...`, sair, 401 e 403, entrega do app com sessão, cache e `frame-ancestors`, rotas com ponto, repasse, renovação do token com o `sub` conferido, Swagger, `/alive`, erro), options e rótulos do ambiente, com o Keycloak e a Api falsos |
+| App Angular | `src/IntegrationHub.Web/src/app/**/*.spec.ts` | Regras de tela em TypeScript puro, serviços, interceptors, guard e componentes, com o Vitest e os harnesses do Angular Material e do CDK |
+| Arquitetura | `IntegrationHub.ArchitectureTests` | Dependências entre projetos, regras de organização e a estrutura e as regras do app Angular (`FrontEndTests`) |
 
 Sem meta numérica de cobertura. O critério é cada regra, handler e adapter ter teste.
 
@@ -196,6 +198,13 @@ regra já é conferida ou em que fase entra, junto com o código que ela protege
 | Handlers sem `[NonTransactional]` não chamam `IMessageBus.InvokeAsync` | Fase 3 |
 | Não existe repositório genérico | Fase 3 |
 | Validators de lote e de atualização imediata usam o mesmo `Campos<Objeto>Validator` | Fase 4 |
+| O app Angular fica em `src/IntegrationHub.Web`, sem projeto .NET, e o host C# em `src/IntegrationHub.Bff`, sem telas (`FrontEndTests`) | Em vigor |
+| O Bff, os testes dele e o `Directory.Packages.props` não têm nada de Blazor, MudBlazor ou bUnit | Em vigor |
+| O `src/app` só tem `core/`, `shared/` e `features/`, cada área com rotas lazy, e nada solto na raiz além dos `app.*` | Em vigor |
+| Nenhum componente usa `HttpClient`; os arquivos de `regras/` e de `shared/formatos/` não importam o Angular | Em vigor |
+| Sem `@NgModule`, sem `any` fora dos testes e sem `ChangeDetectionStrategy.Eager` ou `Default` | Em vigor |
+| Arquivos e pastas do app em kebab-case; a classe de `.component.ts` termina em `Component`, e a de `.service.ts`, em `Service` | Em vigor |
+| Toda regra, serviço, guard e interceptor do app tem o seu `.spec.ts` | Em vigor |
 
 **Um tipo por arquivo:** verificado por um teste (Roslyn) que aceita no máximo um tipo de primeiro nível por arquivo, com
 o nome do arquivo, qualquer que seja a visibilidade.
@@ -208,9 +217,11 @@ o nome do arquivo, qualquer que seja a visibilidade.
 ```powershell
 dotnet test
 dotnet test --project tests/IntegrationHub.Application.Tests --filter-method "*Sincroniza*"
+npm --prefix src/IntegrationHub.Web test -- --watch=false
 ```
 
-Os testes de integração precisam do Docker em execução; os do Web, não.
+Os testes de integração precisam do Docker em execução; os do Bff e os do app Angular, não. Os do app rodam com o
+relatório `verbose`, uma linha `✓ <describe> > <it>` por teste.
 
 - **xUnit v3:** os projetos de teste são executáveis (`OutputType Exe`), só com o pacote `xunit.v3` e usings globais de
   `Xunit` e `Shouldly` no `.csproj`.
@@ -224,38 +235,62 @@ Os testes de integração precisam do Docker em execução; os do Web, não.
 - **Testcontainers:** fixe a tag da imagem no builder, igual à usada no AppHost (por exemplo
   `new PostgreSqlBuilder("postgres:18.6")`; a lista está em [ESTRUTURA-SOLUCAO.md](ESTRUTURA-SOLUCAO.md#5-aspire)).
 
-## 9. Projeto Web
+## 9. Projeto Bff e app Angular
 
-O `IntegrationHub.Web.Tests` roda sem Docker: o Keycloak e a Api são falsos, no WireMock.
+### Bff
 
-- **Host do Web com Alba** (`WebTeste`): o Web inteiro, com a configuração obrigatória de teste (Authority, client,
-  secret e `Api:UrlBase`) e um coletor OTLP falso, subido uma vez para todos os testes (`Infraestrutura`, fixture do
-  assembly).
+O `IntegrationHub.Bff.Tests` roda sem Docker: o Keycloak e a Api são falsos, no WireMock.
+
+- **Host do Bff com Alba** (`BffTeste`): o Bff inteiro, com a configuração obrigatória de teste (Authority, client,
+  secret e `Api:UrlBase`) e o build de teste do app no `wwwroot` (`index.html`, arquivos com hash no nome e sem hash). O
+  coletor OTLP falso e esse build sobem uma vez para todos os testes (`Infraestrutura`, fixture do assembly).
 - **Limites das options convertidos antes dos hosts** (`RangeAttributesFixture`, fixture do assembly, também no
   `IntegrationHub.IntegrationTests`): o `RangeAttribute` com limites em texto não é seguro na primeira validação em
   paralelo, e os hosts dos testes sobem juntos no mesmo processo.
 - **Keycloak falso** (`KeycloakFalso`): discovery, chaves de assinatura e endpoint de token do realm. O teste de
-  renovação sobe o seu e decide a resposta do endpoint de token (sucesso, recusa ou erro de servidor). O id token, no
-  login e na renovação, sai assinado pela chave do JWKS, com o emissor, a audiência do client do Web e os papéis em
-  `realm_access.roles`; para os casos de id token inválido, ele também gera um assinado por outra chave ou para outro
-  client.
-- **Sessão de teste** (`SessaoTeste`): cookie igual ao que o Web grava depois do login, cifrado pelo próprio host, com o
+  renovação sobe o seu e decide a resposta do endpoint de token: sucesso, recusa, erro de servidor ou nenhuma resposta
+  (a resposta segura além do tempo que o Bff espera o Keycloak, encurtado no teste). O id token, no login e na
+  renovação, sai assinado pela chave do JWKS, com o emissor, a audiência do client e os papéis em `realm_access.roles`;
+  para os casos de id token inválido, ele também gera um assinado por outra chave ou para outro client.
+- **Sessão de teste** (`SessaoTeste`): cookie igual ao que o Bff grava depois do login, cifrado pelo próprio host, com o
   usuário, os papéis e os tokens; a requisição com ele passa pelo handler de cookie de verdade.
 - **Api falsa:** WireMock para o `GET /api/v1/status` e para as chamadas repassadas, com contagem das chamadas recebidas.
-  Fora do `Development` o Web só sobe com o Keycloak e a Api em `https`: o teste de `Production` do repasse usa a Api
-  falsa em `https` e um repasse de teste que aceita o certificado autoassinado dela (`ForwarderHttpClientFactoryTeste`).
-- **Componentes com bUnit:** layout, menu, tema, aviso de reconexão, painéis e a página `/rest`, com o JavaScript em modo
-  solto e os serviços do MudBlazor (`Tela.Preparar`). O `FakeTimeProvider` substitui o relógio para o intervalo da
-  `/rest` e para o vencimento do token, sem esperar 30 s nem 5 min.
-- **Casos mínimos de toda rota do Web:** caminho feliz, sem sessão (login do Keycloak na página; 401 no repasse), sem o
-  papel (403), sem `X-CSRF` no repasse (403 sem chamar a Api), Api fora do ar (aviso na `/rest`; 502 no repasse) e
-  `Production` (a tela e o repasse do Swagger para `hub.admin`, com o "Try it out" completo). Os logs em `Information` não trazem token, cookie nem o caminho repassado.
-- **Realm:** os testes de integração leem o arquivo do realm e conferem o client confidencial do Web, os escopos, os
-  papéis no id token e o idioma pt-BR.
-- **Teste pelo navegador:** tela ou rota nova do Web também é testada com o Aspire rodando e o Keycloak de verdade: login
-  do `admin.teste` (chega à `/rest`) e do `consulta.teste` (vê "Acesso negado"), a `/rest` com uma dependência parada, o
-  Swagger com o "Try it out", o "Sair" e as larguras de 375 a 1920 px, sem rolagem horizontal. Os scripts ficam fora do
-  repositório e nunca guardam senha ou token.
+  O mesmo WireMock faz o papel do `ng serve` no teste do repasse de desenvolvimento. Fora do `Development` o Bff só sobe
+  com o Keycloak e a Api em `https`: o teste de `Production` do repasse usa a Api falsa em `https` e um repasse de teste
+  que aceita o certificado autoassinado dela (`ForwarderHttpClientFactoryTeste`).
+- **Relógio:** o `FakeTimeProvider` substitui o relógio para o vencimento do token, sem esperar 5 min.
+- **Casos mínimos de toda rota do Bff:** caminho feliz, sem sessão (login do Keycloak na página; 401 no repasse e no
+  `/bff/sessao`), sem o papel (403), sem `X-CSRF` no repasse (403 sem chamar a Api), Api fora do ar (502 no repasse) e
+  `Production` (a tela e o repasse do Swagger para `hub.admin`, com o "Try it out" completo). Os logs em `Information` não
+  trazem token, cookie nem o caminho repassado.
+- **Realm:** os testes de integração leem o arquivo do realm e conferem o client confidencial `integrationhub-web`, os
+  escopos, os papéis no id token e o idioma pt-BR.
+
+### App Angular
+
+Os testes ficam ao lado do código (`<arquivo>.spec.ts`) e rodam com o `ng test`, que usa o Vitest e o jsdom. O nome do
+teste diz o comportamento, em português e sem acento (`deve mostrar sem dados quando a api nao respondeu na ultima
+verificacao`).
+
+- **Regras puras, sem DOM:** situação geral, contagens, rótulos, formatos de data, versão curta, disponibilidade, médias,
+  janela do histórico, escala do gráfico e "Sem dados" são testados como funções TypeScript, sem `TestBed`.
+- **Serviços, interceptors e guard:** `HttpTestingController` para as chamadas ao Bff (caminho feliz, 401, falha e o
+  timeout de 10 s da Api), `RouterTestingHarness` para o guard e um `WINDOW_LOCATION` falso para as idas ao login e à
+  `/erro`, sem sair da página do teste.
+- **Componentes:** `TestBed`, com os harnesses do Angular Material e do CDK (`MatButtonHarness`, `MatSidenavHarness`)
+  nos que têm interação: "Atualizar agora", menu, tema e "Sair". O teste faz o gesto (clica, abre o menu) e confere o
+  que a tela mostra depois. O intervalo da `/rest` usa os relógios falsos do Vitest (`vi.useFakeTimers`).
+- **Arquitetura do app:** o `FrontEndTests`, do `IntegrationHub.ArchitectureTests`, lê os arquivos de `src/app` e confere
+  a estrutura, as separações e os nomes ([seção 7](#7-testes-de-arquitetura)).
+- **Gate:** os testes, o lint sem warnings, o `knip` e o build do app rodam em toda mudança no front-end
+  ([CONVENCOES-CODIGO.md](CONVENCOES-CODIGO.md#14-front-end-angular)).
+
+### Teste pelo navegador
+
+Tela ou rota nova também é testada com o Aspire rodando e o Keycloak de verdade: login do `admin.teste` (chega à
+`/rest`) e do `consulta.teste` (vê "Acesso negado"), a `/rest` com uma dependência parada, o Swagger com o "Try it out",
+o "Sair" e as larguras de 375 a 1920 px, sem rolagem horizontal. Os scripts ficam fora do repositório e nunca guardam
+senha ou token.
 
 ## 10. Referências
 
@@ -269,5 +304,5 @@ O `IntegrationHub.Web.Tests` roda sem Docker: o Keycloak e a Api são falsos, no
 | Wolverine nos testes | [Testing (tracked sessions)](https://wolverinefx.net/guide/testing.html) |
 | Testcontainers | [PostgreSQL](https://dotnet.testcontainers.org/modules/postgres/), [RabbitMQ](https://dotnet.testcontainers.org/modules/rabbitmq/) |
 | WireMock.Net | [WireMock.Net](https://wiremock.org/dotnet/) |
-| bUnit | [bUnit](https://bunit.dev/) |
+| Testes do Angular | [Testing](https://angular.dev/guide/testing), [Component harnesses](https://angular.dev/guide/testing/component-harnesses-overview), [Vitest](https://vitest.dev/) |
 | ArchUnitNET | [ArchUnitNET](https://archunitnet.readthedocs.io/en/latest/) |

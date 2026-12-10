@@ -1,0 +1,246 @@
+@use '@angular/material' as mat;
+@use './theme-colors' as cores;
+
+// Fonte do sistema, sem baixar fonte de fora.
+$fonte: ('Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif);
+
+html {
+  height: 100%;
+  // Sem escolha guardada, segue o sistema; a troca de tema muda o color-scheme do <html>.
+  color-scheme: light dark;
+
+  // Cores do app: o primeiro valor é o tema claro, o segundo o escuro.
+  --ih-primaria: light-dark(#1e7b34, #3fb950);
+  --ih-texto-primaria: light-dark(#ffffff, #0d1117);
+  --ih-secundaria: light-dark(#37474f, #9aa4af);
+  --ih-info: light-dark(#0b6bcb, #58a6ff);
+  --ih-sucesso: light-dark(#1e7b34, #3fb950);
+  --ih-atencao: light-dark(#a15c00, #d29922);
+  --ih-erro: light-dark(#c62828, #f85149);
+  --ih-barra-fundo: light-dark(#14532d, #0e2716);
+  --ih-barra-texto: light-dark(#ffffff, #e6e8eb);
+  --ih-fundo: light-dark(#f2f3f5, #0f1113);
+  --ih-superficie: light-dark(#ffffff, #171a1d);
+  --ih-menu-fundo: light-dark(#ffffff, #14171a);
+  --ih-menu-texto: light-dark(#1f2328, #e6e8eb);
+  --ih-menu-icone: light-dark(#4b5563, #9aa4af);
+  --ih-texto: light-dark(#1f2328, #e6e8eb);
+  --ih-texto-secundario: light-dark(#5b6470, #9aa4af);
+  --ih-borda: light-dark(#d9dde3, #2a2f35);
+  --ih-borda-campos: light-dark(#c4c9d0, #3a4048);
+  --ih-linhas-tabela: light-dark(#e3e6ea, #2a2f35);
+  --ih-tabela-hover: light-dark(#f5f7f6, #1c2024);
+  --ih-acao: light-dark(#4b5563, #9aa4af);
+
+  // Medidas e fontes do app.
+  --ih-raio: 2px;
+  --ih-altura-barra: 36px;
+  --ih-largura-menu: 236px;
+  --ih-fonte: #{$fonte};
+  --ih-fonte-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  @include mat.theme(
+    (
+      color: (
+        primary: cores.$primary-palette,
+        tertiary: cores.$tertiary-palette,
+        theme-type: color-scheme,
+      ),
+      typography: (
+        plain-family: $fonte,
+        brand-family: $fonte,
+        medium-weight: 600,
+      ),
+      density: -2,
+    )
+  );
+
+  // As cores aprovadas valem por cima da paleta gerada.
+  @include mat.theme-overrides(
+    (
+      primary: var(--ih-primaria),
+      on-primary: var(--ih-texto-primaria),
+      secondary: var(--ih-secundaria),
+      error: var(--ih-erro),
+      background: var(--ih-fundo),
+      on-background: var(--ih-texto),
+      surface: var(--ih-superficie),
+      surface-container-lowest: var(--ih-superficie),
+      surface-container-low: var(--ih-superficie),
+      surface-container: var(--ih-superficie),
+      surface-container-high: var(--ih-superficie),
+      surface-container-highest: var(--ih-superficie),
+      on-surface: var(--ih-texto),
+      on-surface-variant: var(--ih-texto-secundario),
+      outline: var(--ih-borda-campos),
+      outline-variant: var(--ih-borda),
+      corner-extra-small: var(--ih-raio),
+      corner-small: var(--ih-raio),
+      corner-medium: var(--ih-raio),
+      corner-large: var(--ih-raio),
+      corner-extra-large: var(--ih-raio),
+    )
+  );
+
+  // Botões de texto pequenos, como os das telas aprovadas.
+  @include mat.button-overrides(
+    (
+      filled-container-shape: var(--ih-raio),
+      outlined-container-shape: var(--ih-raio),
+      protected-container-shape: var(--ih-raio),
+      text-container-shape: var(--ih-raio),
+      tonal-container-shape: var(--ih-raio),
+      filled-container-height: 30px,
+      filled-horizontal-padding: 10px,
+      filled-icon-spacing: 6px,
+      filled-icon-offset: 0,
+      filled-label-text-size: 0.875rem,
+      filled-label-text-weight: 600,
+      outlined-container-height: 30px,
+      outlined-horizontal-padding: 10px,
+      outlined-icon-spacing: 6px,
+      outlined-icon-offset: 0,
+      outlined-label-text-size: 0.875rem,
+      outlined-label-text-weight: 600,
+      outlined-outline-color: var(--ih-primaria),
+    )
+  );
+}
+
+body {
+  margin: 0;
+  height: 100%;
+  background-color: var(--ih-fundo);
+  color: var(--ih-texto);
+  font: var(--mat-sys-body-medium);
+}
+
+// Cabeçalho das páginas: trilha, título e, à direita, as ações da página.
+.cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ih-borda);
+}
+
+.trilha {
+  display: flex;
+  gap: 6px;
+  font-size: 0.78rem;
+  line-height: 1.43;
+  color: var(--ih-texto-secundario);
+}
+
+.trilha-sep {
+  opacity: 0.6;
+}
+
+.titulo {
+  margin: 2px 0 0;
+  color: var(--ih-texto);
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.43;
+}
+
+// Painéis das páginas: quadro com título e corpo, usado pelas telas de todas as áreas.
+.painel {
+  min-width: 0;
+  margin-bottom: 16px;
+  border: 1px solid var(--ih-borda);
+  border-radius: var(--ih-raio);
+  background: var(--ih-superficie);
+}
+
+.painel-titulo {
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--ih-borda);
+  background: color-mix(in srgb, var(--ih-texto) 3%, var(--ih-superficie));
+  color: var(--ih-texto);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.43;
+}
+
+.painel-corpo {
+  padding: 14px 16px;
+}
+
+.vazio {
+  margin: 0;
+  padding: 16px;
+  color: var(--ih-texto-secundario);
+}
+
+// Cartão das páginas de aviso: a borda e o ícone da linha ficam da cor do tipo.
+.painel-aviso {
+  box-sizing: border-box;
+  max-width: 760px;
+  border-left: 3px solid var(--ih-cor-aviso);
+
+  p {
+    margin: 0 0 8px;
+  }
+}
+
+.painel-aviso-erro {
+  --ih-cor-aviso: var(--ih-erro);
+}
+
+.painel-aviso-atencao {
+  --ih-cor-aviso: var(--ih-atencao);
+}
+
+// Do alto da linha do texto, sem deixá-la mais alta.
+.mat-icon.icone-linha {
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  font-size: 20px;
+  line-height: 20px;
+  vertical-align: top;
+  color: var(--ih-cor-aviso);
+}
+
+.secundario {
+  color: var(--ih-texto-secundario);
+}
+
+// Situação em texto, com um ponto da cor dela antes: a cor nunca diz a situação sozinha.
+.situacao {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+
+  &::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+}
+
+.situacao-ok {
+  color: var(--ih-sucesso);
+}
+
+.situacao-atencao {
+  color: var(--ih-atencao);
+}
+
+.situacao-erro {
+  color: var(--ih-erro);
+}
+
+.mono,
+code {
+  font-family: var(--ih-fonte-mono);
+  font-size: 0.82rem;
+}

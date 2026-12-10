@@ -1,0 +1,33 @@
+<section class="painel">
+  <h2 class="painel-titulo">Dependências</h2>
+  @if (historico().semDadosNaTabela; as semDados) {
+    <p class="vazio">{{ semDados }}</p>
+  } @else {
+    <div class="tabela-rolagem">
+      <table class="tabela">
+        <thead>
+          <tr>
+            <th scope="col">Dependência</th>
+            <th scope="col">Situação</th>
+            <th scope="col" class="num">Tempo</th>
+            <th scope="col" class="num">Disponibilidade</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (linha of linhas(); track linha.nome) {
+            <tr>
+              <td>{{ linha.nome }}</td>
+              <td>
+                <span class="situacao" [class.situacao-ok]="linha.conectada" [class.situacao-erro]="!linha.conectada">
+                  {{ linha.situacao }}
+                </span>
+              </td>
+              <td class="num">{{ linha.tempo }}</td>
+              <td class="num">{{ linha.disponibilidade }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

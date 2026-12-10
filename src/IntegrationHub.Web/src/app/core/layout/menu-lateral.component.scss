@@ -1,0 +1,85 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: block;
+  padding: 8px 0 16px;
+
+  @include mat.list-overrides(
+    (
+      list-item-one-line-container-height: 32px,
+      list-item-container-shape: 0,
+      list-item-leading-icon-size: 24px,
+      list-item-leading-icon-start-space: 19px,
+      list-item-leading-icon-end-space: 12px,
+      list-item-leading-icon-color: var(--ih-menu-icone),
+      list-item-hover-leading-icon-color: var(--ih-menu-icone),
+      list-item-label-text-color: var(--ih-menu-texto),
+      list-item-hover-label-text-color: var(--ih-menu-texto),
+      list-item-focus-label-text-color: var(--ih-menu-texto),
+      list-item-label-text-size: 0.875rem,
+      list-item-label-text-tracking: normal,
+      list-item-disabled-label-text-color: light-dark(rgb(0 0 0 / 38%), rgb(255 255 255 / 26%)),
+      list-item-disabled-label-text-opacity: 1,
+      list-item-disabled-leading-icon-color: light-dark(rgb(0 0 0 / 38%), rgb(255 255 255 / 26%)),
+      list-item-disabled-leading-icon-opacity: 1,
+      list-item-disabled-state-layer-opacity: 0,
+      active-indicator-color: color-mix(in srgb, var(--ih-texto) 4.5%, transparent),
+      active-indicator-shape: 0,
+    )
+  );
+}
+
+mat-nav-list {
+  padding: 0;
+}
+
+mat-nav-list .mat-mdc-subheader {
+  margin: 0;
+  padding: 14px 16px 4px;
+  height: auto;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: normal;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--ih-texto-secundario);
+}
+
+.mdc-list-item--activated {
+  border-left: 3px solid var(--ih-primaria);
+
+  @include mat.list-overrides(
+    (
+      list-item-leading-icon-start-space: 16px,
+      list-item-label-text-color: var(--ih-primaria),
+      list-item-hover-label-text-color: var(--ih-primaria),
+      list-item-focus-label-text-color: var(--ih-primaria),
+      list-item-label-text-weight: 600,
+    )
+  );
+}
+
+.mdc-list-item--disabled {
+  opacity: 0.55;
+}
+
+.em-breve {
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--ih-borda);
+  border-radius: var(--ih-raio);
+  font-size: 0.62rem;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--ih-texto-secundario);
+}
+
+// Ícone de nova aba sem texto no link: o "/ ''" o tira também da leitura de tela.
+.externo::after {
+  content: 'open_in_new' / '';
+  margin-left: 4px;
+  font-family: 'Material Icons Outlined';
+  font-size: 0.9rem;
+  vertical-align: -2px;
+  opacity: 0.7;
+}

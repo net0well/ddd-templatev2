@@ -49,6 +49,17 @@ Links oficiais de tudo o que o projeto usa, conferidos em 03/12/2026. Cada docum
 | CORS e proxy | [CORS](https://learn.microsoft.com/aspnet/core/security/cors?view=aspnetcore-10.0), [Proxy e load balancer](https://learn.microsoft.com/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0) |
 | Segredos no dev | [User Secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets?view=aspnetcore-10.0) |
 | Health checks | [Health checks](https://learn.microsoft.com/aspnet/core/host-and-deploy/health-checks?view=aspnetcore-10.0) |
+| BFF (login, sessão e arquivos do app) | [OpenID Connect Web (UI) authentication](https://learn.microsoft.com/aspnet/core/security/authentication/configure-oidc-web-authentication?view=aspnetcore-10.0), [Static file authorization](https://learn.microsoft.com/aspnet/core/fundamentals/static-files?view=aspnetcore-10.0#static-file-authorization), [Prevent CSRF attacks](https://learn.microsoft.com/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0) |
+
+## Angular
+
+| Tema | Link |
+|---|---|
+| Angular | [Style guide](https://angular.dev/style-guide), [Signals](https://angular.dev/guide/signals), [Route loading strategies](https://angular.dev/guide/routing/loading-strategies), [Angular CLI](https://angular.dev/tools/cli), [`ng update`](https://angular.dev/cli/update) |
+| Testes | [Testing](https://angular.dev/guide/testing), [Component harnesses](https://angular.dev/guide/testing/component-harnesses-overview), [Vitest](https://vitest.dev/) |
+| Angular Material | [Angular Material](https://material.angular.dev/) |
+| Código sem uso | [Knip](https://knip.dev/) |
+| No AppHost | [Aspire: JavaScript apps](https://aspire.dev/integrations/frameworks/javascript/) |
 
 ## EF Core e PostgreSQL
 

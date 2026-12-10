@@ -1,6 +1,7 @@
 # ADR-0039: Regras de nomes do código
 
-- **Status:** Aceita
+- **Status:** Aceita; a R9 (nomes do Blazor) foi substituída pela regra de nomes do Angular do
+  [ADR-0040](0040-front-end-angular-com-bff.md)
 - **Data:** 2026-12-10
 
 ## Contexto

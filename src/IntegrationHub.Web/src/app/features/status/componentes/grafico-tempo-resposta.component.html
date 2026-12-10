@@ -1,0 +1,40 @@
+<section class="painel">
+  <h2 class="painel-titulo">Tempo de resposta (ms) · {{ janela() }}</h2>
+  @if (historico().semDadosNosGraficos; as semDados) {
+    <p class="vazio">{{ semDados }}</p>
+  } @else {
+    <div class="painel-corpo grafico">
+      <div class="area">
+        <div class="eixo-y" aria-hidden="true">
+          <!-- Invisível: dá ao eixo a largura do maior valor, e as linhas começam depois dele. -->
+          <div class="medida">{{ escala().marcasY.at(-1)?.valor }}</div>
+          @for (marca of escala().marcasY; track marca.valor) {
+            <span [style.top.%]="marca.y">{{ marca.valor }}</span>
+          }
+        </div>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Tempo de resposta de cada dependência">
+          @for (marca of escala().marcasY; track marca.valor) {
+            <line class="grade" x1="0" x2="100" [attr.y1]="marca.y" [attr.y2]="marca.y" />
+          }
+          @for (linha of linhas(); track linha.dependencia) {
+            <g [attr.data-dependencia]="linha.dependencia" [attr.stroke]="linha.cor">
+              @for (trecho of linha.trechos; track $index) {
+                <polyline [attr.points]="trecho" />
+              }
+            </g>
+          }
+        </svg>
+        <div class="eixo-x" aria-hidden="true">
+          @for (marca of escala().marcasX; track marca.x) {
+            <span [style.left.%]="marca.x">{{ marca.texto }}</span>
+          }
+        </div>
+      </div>
+      <ul class="legenda">
+        @for (linha of linhas(); track linha.dependencia) {
+          <li><span class="marca" [style.background-color]="linha.cor"></span>{{ linha.dependencia }}</li>
+        }
+      </ul>
+    </div>
+  }
+</section>

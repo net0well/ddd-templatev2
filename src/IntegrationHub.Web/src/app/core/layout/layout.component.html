@@ -1,0 +1,11 @@
+<ih-barra-superior (alternarMenu)="menuAberto.set(!menuAberto())" />
+<mat-sidenav-container>
+  <mat-sidenav [mode]="celular() ? 'over' : 'side'" [opened]="menuAberto()" (openedChange)="menuAberto.set($event)">
+    <ih-menu-lateral />
+  </mat-sidenav>
+  <mat-sidenav-content>
+    <main class="pagina">
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

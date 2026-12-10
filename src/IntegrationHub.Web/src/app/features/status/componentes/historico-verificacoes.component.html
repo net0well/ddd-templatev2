@@ -1,0 +1,29 @@
+<section class="painel">
+  <h2 class="painel-titulo">Histórico das verificações · {{ janela() }}</h2>
+  @if (historico().semDadosNosGraficos; as semDados) {
+    <p class="vazio">{{ semDados }}</p>
+  } @else {
+    <div class="painel-corpo historico">
+      @for (linha of linhas(); track linha.dependencia) {
+        <div class="linha">
+          <span class="nome">{{ linha.dependencia }}</span>
+          <span class="celulas">
+            @for (classe of linha.celulas; track $index) {
+              <span class="celula" [class]="classe"></span>
+            }
+          </span>
+        </div>
+      }
+      <div class="eixo">
+        @for (marca of marcas(); track marca.posicao) {
+          <span [style.grid-column]="marca.coluna">{{ marca.texto }}</span>
+        }
+      </div>
+      <div class="legenda">
+        <span><span class="celula celula-ok"></span>Conectado</span>
+        <span><span class="celula celula-erro"></span>Erro</span>
+        <span><span class="celula celula-sem"></span>Api sem resposta</span>
+      </div>
+    </div>
+  }
+</section>

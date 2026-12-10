@@ -9,8 +9,6 @@
     <PackageReference Include="Microsoft.CodeAnalysis" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Microsoft.CodeAnalysis.Scripting" />
-    <!-- Versão corrigida de dependência de outro pacote, com vulnerabilidade conhecida na anterior. -->
-    <PackageReference Include="Microsoft.Extensions.Validation" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
@@ -29,7 +27,7 @@
     <ProjectReference Include="..\..\src\Connectors\IntegrationHub.Connectors.Salesforce\IntegrationHub.Connectors.Salesforce.csproj" />
     <ProjectReference Include="..\..\src\IntegrationHub.Api\IntegrationHub.Api.csproj" />
     <ProjectReference Include="..\..\src\IntegrationHub.Jobs\IntegrationHub.Jobs.csproj" />
-    <ProjectReference Include="..\..\src\IntegrationHub.Web\IntegrationHub.Web.csproj" />
+    <ProjectReference Include="..\..\src\IntegrationHub.Bff\IntegrationHub.Bff.csproj" />
   </ItemGroup>
 
 </Project>

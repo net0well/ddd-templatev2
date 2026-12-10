@@ -39,17 +39,17 @@ public sealed class OrganizacaoTests
         soltos.ShouldBeEmpty();
     }
 
-    // Toda a configuração do Web fica no DependencyInjection.cs: o Program.cs só cria, configura, monta e roda.
+    // Toda a configuração do BFF fica no DependencyInjection.cs: o Program.cs só cria, configura, monta e roda.
     [Fact]
-    public void DeveTerSoOsArquivosPermitidosNaRaiz_QuandoForOWeb()
+    public void DeveTerSoOsArquivosPermitidosNaRaiz_QuandoForOBff()
     {
-        var pastaDoWeb = new DirectoryInfo(Path.Combine(Solucao.PastaSrc.FullName, "IntegrationHub.Web"));
-        var soltos = pastaDoWeb.GetFiles("*", SearchOption.TopDirectoryOnly)
+        var pastaBff = new DirectoryInfo(Path.Combine(Solucao.PastaSrc.FullName, "IntegrationHub.Bff"));
+        var soltos = pastaBff.GetFiles("*", SearchOption.TopDirectoryOnly)
             .Select(arquivo => arquivo.Name)
-            .Where(nome => nome is not ("Program.cs" or "DependencyInjection.cs" or "IntegrationHub.Web.csproj")
+            .Where(nome => nome is not ("Program.cs" or "DependencyInjection.cs" or "IntegrationHub.Bff.csproj")
                 && !(nome.StartsWith("appsettings", StringComparison.Ordinal) && nome.EndsWith(".json", StringComparison.Ordinal)))
             .ToList();
-        var instrucoesDoProgram = File.ReadAllLines(Path.Combine(pastaDoWeb.FullName, "Program.cs"))
+        var instrucoesDoProgram = File.ReadAllLines(Path.Combine(pastaBff.FullName, "Program.cs"))
             .Where(linha => !linha.TrimStart().StartsWith("using ", StringComparison.Ordinal))
             .Aggregate(string.Empty, (codigo, linha) => codigo + " " + linha)
             .Split(';')
@@ -61,9 +61,9 @@ public sealed class OrganizacaoTests
         instrucoesDoProgram.ShouldBe(
         [
             "var builder = WebApplication.CreateBuilder(args)",
-            "builder.AddIntegrationHubWeb()",
+            "builder.AddIntegrationHubBff()",
             "var app = builder.Build()",
-            "app.UseIntegrationHubWeb()",
+            "app.UseIntegrationHubBff()",
             "await app.RunAsync()",
         ]);
     }

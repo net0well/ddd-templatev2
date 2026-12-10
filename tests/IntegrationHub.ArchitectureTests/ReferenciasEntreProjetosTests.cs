@@ -12,7 +12,7 @@ public sealed class ReferenciasEntreProjetosTests
     private const string Api = "IntegrationHub.Api";
     private const string Jobs = "IntegrationHub.Jobs";
     private const string AppHost = "IntegrationHub.AppHost";
-    private const string Web = "IntegrationHub.Web";
+    private const string Bff = "IntegrationHub.Bff";
     private const string PrefixoDaSolucao = "IntegrationHub.";
     private const string PrefixoConector = "IntegrationHub.Connectors.";
 
@@ -84,15 +84,15 @@ public sealed class ReferenciasEntreProjetosTests
     }
 
     [Fact]
-    public void DeveNaoReferenciarOutrosProjetos_QuandoForOWeb()
+    public void DeveNaoReferenciarOutrosProjetos_QuandoForOBff()
     {
-        var web = Projeto(Web);
+        var bff = Projeto(Bff);
 
-        var referencias = Assembly.Load(Web).GetReferencedAssemblies()
+        var referencias = Assembly.Load(Bff).GetReferencedAssemblies()
             .Select(referencia => referencia.Name ?? string.Empty)
             .ToList();
 
-        web.Projetos.ShouldBeEmpty();
+        bff.Projetos.ShouldBeEmpty();
         referencias.Where(nome => nome.StartsWith(PrefixoDaSolucao, StringComparison.Ordinal)).ShouldBeEmpty();
     }
 

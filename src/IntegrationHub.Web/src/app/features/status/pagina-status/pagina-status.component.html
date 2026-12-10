@@ -1,0 +1,39 @@
+<header class="cabecalho">
+  <div>
+    <nav class="trilha" aria-label="Trilha">
+      <span>Monitoramento</span><span class="trilha-sep">/</span><span>Status</span>
+    </nav>
+    <h1 class="titulo">Status da aplicação</h1>
+  </div>
+  @if (painel(); as painel) {
+    <div class="cabecalho-acoes">
+      <span class="verificacao">
+        Última verificação: <strong>{{ painel.verificadoEm }}</strong><br />
+        Atualização automática a cada {{ painel.intervaloDeAtualizacao }}
+      </span>
+      <button matButton="outlined" type="button" [disabled]="consultando()" (click)="atualizar()">
+        <mat-icon fontSet="material-icons-outlined">refresh</mat-icon>
+        <span>{{ consultando() ? 'Atualizando...' : 'Atualizar agora' }}</span>
+      </button>
+    </div>
+  }
+</header>
+@if (consultando()) {
+  <mat-progress-bar class="progresso" mode="indeterminate" aria-label="Consultando o status" />
+}
+@if (painel(); as painel) {
+  @if (painel.aviso; as aviso) {
+    <div class="aviso" [class.aviso-erro]="painel.situacaoGeral === 'indisponivel'" role="status">
+      <mat-icon fontSet="material-icons-outlined">{{
+        painel.situacaoGeral === 'indisponivel' ? 'error_outline' : 'report_problem'
+      }}</mat-icon>
+      <span>{{ aviso }}</span>
+    </div>
+  }
+  <ih-painel-resumo [painel]="painel" [historico]="historico()" />
+  <div class="grade">
+    <ih-tabela-dependencias [painel]="painel" [historico]="historico()" />
+    <ih-grafico-tempo-resposta [historico]="historico()" [janela]="janela" />
+  </div>
+  <ih-historico-verificacoes [historico]="historico()" [janela]="janela" />
+}

@@ -3,12 +3,12 @@
     <Project Path="src/IntegrationHub.Api/IntegrationHub.Api.csproj" />
     <Project Path="src/IntegrationHub.AppHost/IntegrationHub.AppHost.csproj" />
     <Project Path="src/IntegrationHub.Application/IntegrationHub.Application.csproj" />
+    <Project Path="src/IntegrationHub.Bff/IntegrationHub.Bff.csproj" />
     <Project Path="src/IntegrationHub.Domain/IntegrationHub.Domain.csproj" />
     <Project Path="src/IntegrationHub.Infrastructure/IntegrationHub.Infrastructure.csproj" />
     <Project Path="src/IntegrationHub.Jobs/IntegrationHub.Jobs.csproj" />
     <Project Path="src/IntegrationHub.Persistence/IntegrationHub.Persistence.csproj" />
     <Project Path="src/IntegrationHub.SharedKernel/IntegrationHub.SharedKernel.csproj" />
-    <Project Path="src/IntegrationHub.Web/IntegrationHub.Web.csproj" />
   </Folder>
   <Folder Name="/src/Connectors/">
     <Project Path="src/Connectors/IntegrationHub.Connectors.Salesforce/IntegrationHub.Connectors.Salesforce.csproj" />
@@ -16,9 +16,9 @@
   <Folder Name="/tests/">
     <Project Path="tests/IntegrationHub.Application.Tests/IntegrationHub.Application.Tests.csproj" />
     <Project Path="tests/IntegrationHub.ArchitectureTests/IntegrationHub.ArchitectureTests.csproj" />
+    <Project Path="tests/IntegrationHub.Bff.Tests/IntegrationHub.Bff.Tests.csproj" />
     <Project Path="tests/IntegrationHub.Domain.Tests/IntegrationHub.Domain.Tests.csproj" />
     <Project Path="tests/IntegrationHub.IntegrationTests/IntegrationHub.IntegrationTests.csproj" />
     <Project Path="tests/IntegrationHub.SharedKernel.Tests/IntegrationHub.SharedKernel.Tests.csproj" />
-    <Project Path="tests/IntegrationHub.Web.Tests/IntegrationHub.Web.Tests.csproj" />
   </Folder>
 </Solution>

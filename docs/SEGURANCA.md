@@ -1,19 +1,20 @@
 # Segurança
 
 Sem gateway: autenticação, autorização, rate limit e CORS ficam na Api ([ADR-0015](adr/0015-keycloak-oidc.md),
-[ADR-0016](adr/0016-sem-gateway.md)). O projeto Web tem login próprio pelo Keycloak e chama a Api com o token do usuário
-([seção 9](#9-projeto-web), [ADR-0038](adr/0038-projeto-web-administrativo.md)).
+[ADR-0016](adr/0016-sem-gateway.md)). O front-end é o app Angular, servido pelo Bff, que tem login próprio pelo
+Keycloak e chama a Api com o token do usuário ([seção 9](#9-projeto-bff),
+[ADR-0040](adr/0040-front-end-angular-com-bff.md)).
 
 ## 1. Keycloak
 
 | Item | Valor no dev |
 |---|---|
 | Realm | `integrationhub`, importado de `src/IntegrationHub.AppHost/Realms/integrationhub-realm.json`, com o nome exibido "IntegrationHub" e o login em pt-BR (tela padrão do Keycloak) |
-| Clients | `integrationhub-web` (confidencial, PKCE S256, sem Direct Access Grants, redirect e post-logout só para `https://localhost:7110`) · `integrationhub-api` (audience) · `integrationhub-dev` (só dev, Direct Access Grants) |
-| Secret do `integrationhub-web` | Parâmetro secreto `keycloak-segredo-client-web` do AppHost (User Secrets), que chega ao Keycloak pela variável `SEGREDO_CLIENT_WEB` (usada no realm como `${SEGREDO_CLIENT_WEB}`) e ao Web como `Autenticacao:ClientSecret`; nunca no arquivo do realm nem no `appsettings*.json` |
+| Clients | `integrationhub-web` (o do Bff: confidencial, PKCE S256, sem Direct Access Grants, redirect e post-logout só para `https://localhost:7110`) · `integrationhub-api` (audience) · `integrationhub-dev` (só dev, Direct Access Grants) |
+| Secret do `integrationhub-web` | Parâmetro secreto `keycloak-segredo-client-web` do AppHost (User Secrets), que chega ao Keycloak pela variável `SEGREDO_CLIENT_WEB` (usada no realm como `${SEGREDO_CLIENT_WEB}`) e ao Bff como `Autenticacao:ClientSecret`; nunca no arquivo do realm nem no `appsettings*.json` |
 | Usuários de teste | `consulta.teste` (só `crm.leitura`) e `admin.teste` (todos os papéis), com nome, sobrenome e e-mail fictícios, só no realm do dev (nunca em produção). A senha vem do parâmetro secreto `keycloak-senha-usuarios-teste` do AppHost (User Secrets), chega ao Keycloak pela variável `SENHA_USUARIOS_TESTE` e é usada no realm como `${SENHA_USUARIOS_TESTE}`; nenhuma senha fica no arquivo versionado |
 | Audience | *Client scope* `integrationhub-api-audience` com Audience Mapper incluindo `integrationhub-api` no token |
-| Client scopes do realm | `basic` (`sub`), `roles` (`realm_access.roles`, no access token e no id token, que é de onde o Web lê os papéis), `profile` (só `preferred_username`) e o de audiência. Declarar `clientScopes` no arquivo do realm faz o Keycloak não criar os escopos padrão, por isso os usados estão no arquivo |
+| Client scopes do realm | `basic` (`sub`), `roles` (`realm_access.roles`, no access token e no id token, que é de onde o Bff lê os papéis), `profile` (só `preferred_username`) e o de audiência. Declarar `clientScopes` no arquivo do realm faz o Keycloak não criar os escopos padrão, por isso os usados estão no arquivo |
 
 **Papéis e rotas.** A tabela diz o que cada papel permite e em quais rotas; as rotas que não pedem papel estão logo
 abaixo. As rotas dos papéis `crm.*` chegam com as Fases 2 a 4 ([PADROES-API.md](PADROES-API.md#endpoints-da-v1)).
@@ -24,16 +25,27 @@ abaixo. As rotas dos papéis `crm.*` chegam com as Fases 2 a 4 ([PADROES-API.md]
 | `crm.atualizacao` | Atualizar registros no Salesforce (imediata e em lote) e acompanhar os lotes | Api: `PATCH /api/v1/<objeto>/{idCrm}` (Fase 2); `POST /api/v1/<objeto>/atualizacoes-em-lote` e `/atualizacoes-em-massa` e `GET /api/v1/atualizacoes-em-lote` (Fase 4) |
 | `crm.sincronizacao` | Disparar sincronismos (incremental e completa) e acompanhar as execuções | Api: `POST /api/v1/<objeto>/sincronizacoes` e `GET /api/v1/sincronizacoes` (Fase 3) |
 | `crm.exportacao` | Gerar e baixar exportações em CSV (cópia em massa de dados, inclusive pessoais) | Api: `POST /api/v1/<objeto>/exportacoes` e `GET /api/v1/exportacoes` (Fase 4) |
-| `hub.admin` | Ver o status da aplicação e das dependências, a tela do Swagger do Web (em `Development` e `Production`) e o painel do Hangfire (Fase 4). Não dá acesso aos dados do CRM ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) | Api: `GET /api/v1/status` e, em `Production`, o JSON do Swagger. Web: `/rest`, `/swagger`, `/swagger/{versao}/swagger.json` e o repasse `/api/...`; `/hangfire` na Fase 4 |
+| `hub.admin` | Ver o status da aplicação e das dependências, a tela do Swagger do Bff (em `Development` e `Production`) e o painel do Hangfire (Fase 4). Não dá acesso aos dados do CRM ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) | Api: `GET /api/v1/status` e, em `Production`, o JSON do Swagger. Bff: `/swagger`, `/swagger/{versao}/swagger.json` e o repasse `/api/...` (policy `HubAdminApi`); `/hangfire` na Fase 4. App: a tela `/rest` (o guard do app mostra o "Acesso negado" a quem não tem o papel) |
 
 **Rotas sem papel:**
-- só com sessão (qualquer usuário autenticado), cada uma com a própria regra de acesso: no Web, `/acesso-negado`, a
-  página "Página não encontrada" (`[Authorize]`) e o `POST /authentication/logout` (`RequireAuthorization`);
-- anônimas: na Api, `/alive`, `/health` e o Swagger (tela e JSON) do `Development`; no Web, `/alive`, `/` (redireciona para a `/rest`),
-  `/authentication/login`, `/erro`, os arquivos estáticos e os retornos do OIDC (`/signin-oidc`,
-  `/signout-callback-oidc` e `/signout-oidc`), tratados pelo próprio handler do OIDC.
+- só com sessão (qualquer usuário autenticado), no Bff, cada uma com a própria regra de acesso:
+  - as rotas do app (`/rest`, `/acesso-negado`, `/nao-encontrada` e qualquer caminho que o Bff não atende, inclusive
+    com ponto no último trecho, como `/usuarios/joao.silva`): todas recebem o `index.html`, e o app escolhe a tela; sem
+    sessão, vão ao login do Keycloak e voltam ao caminho pedido, se ele for um endereço do próprio Bff;
+  - os arquivos do build do app: sem sessão, vão ao login (`FallbackPolicy`); o que não existe dá 404;
+  - `GET /bff/sessao` (policy `SessaoApi`): sem sessão, 401 sem redirecionar; a URL dos links de observabilidade só vai
+    para quem tem `hub.admin`;
+  - `/bff` e qualquer `/bff/...` que não existe, em qualquer método (policy `SessaoApi`): 404 com sessão e 401 sem ela,
+    sem redirecionar e sem entregar o app;
+- anônimas: na Api, `/alive`, `/health` e o Swagger (tela e JSON) do `Development`; no Bff:
+  - `/alive`, `/` (redireciona para a `/rest`) e `/authentication/login` (só aceita `returnUrl` do próprio Bff);
+  - `/erro`, a página de erro do servidor, em qualquer método, para aparecer mesmo quando o app não carrega;
+  - `POST /authentication/logout`: com sessão, exige o token antiforgery dela (sem ele, 400 sem encerrar a sessão); sem
+    sessão, leva ao end_session do Keycloak;
+  - os retornos do OIDC (`/signin-oidc`, `/signout-callback-oidc` e `/signout-oidc`), tratados pelo próprio handler do
+    OIDC.
 
-**Rota nova ou alterada** (Api ou página do Web): declara a policy do papel que exige (nunca só a `FallbackPolicy`),
+**Rota nova ou alterada** (Api, Bff ou tela do app): declara a policy do papel que exige (nunca só a `FallbackPolicy`),
 cria o papel no realm do dev quando ele é novo, ganha a linha nesta tabela e tem teste de 401 e 403
 ([checklist](GUIA-DE-IMPLEMENTACAO.md#12-checklist-de-revisão)).
 
@@ -123,11 +135,11 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 ## 5. Painel do Hangfire
 
-- **Onde:** `/hangfire`, no projeto Web (`IntegrationHub.Web`), na Fase 4
-  ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md), [ADR-0038](adr/0038-projeto-web-administrativo.md)).
-  A Api não serve o painel; até lá, o item "Hangfire" do menu do Web fica como "em breve".
+- **Onde:** `/hangfire`, no Bff (`IntegrationHub.Bff`), na Fase 4
+  ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md), [ADR-0040](adr/0040-front-end-angular-com-bff.md)).
+  A Api não serve o painel; até lá, o item "Hangfire" do menu do app fica como "em breve".
 - **Acesso:** login OIDC pelo Keycloak e papel `hub.admin`. Sem senha própria do painel.
-- **Banco:** o Web só lê e opera o armazenamento do Hangfire (sem servidor de jobs), com um usuário de banco restrito ao
+- **Banco:** o Bff só lê e opera o armazenamento do Hangfire (sem servidor de jobs), com um usuário de banco restrito ao
   schema `hangfire`.
 - **Proteções:** só por HTTPS fora do dev; a connection string não aparece no painel.
 - **Restrição de acesso:** em produção, recomenda-se também restringir o caminho `/hangfire` à rede interna no load
@@ -156,7 +168,7 @@ mas não são gravados.
 - **Cabeçalhos de segurança:** `X-Content-Type-Options: nosniff`, `Referrer-Policy` e HSTS fora do dev (entram no
   endurecimento de produção, na Fase 5).
 - **Host:** o `appsettings.json` versionado deixa `AllowedHosts` em `*`; em produção, a configuração do ambiente define
-  o domínio real da Api e do Web.
+  o domínio real da Api e do Bff.
 - **Conexões internas:** RabbitMQ e PostgreSQL com usuário próprio da aplicação e TLS em produção.
 - **Salesforce:** sempre HTTPS, pelo domínio próprio da org (`https://<meu-dominio>.my.salesforce.com`).
 
@@ -167,62 +179,92 @@ mas não são gravados.
 | Desenvolvimento | User Secrets e parâmetros do Aspire |
 | Demais ambientes | Cofre de segredos da plataforma, lido como provedor de configuração |
 
-Connection strings, `Conectores:Salesforce:ClientId`, `Conectores:Salesforce:ClientSecret` e o secret do client do Web
+Connection strings, `Conectores:Salesforce:ClientId`, `Conectores:Salesforce:ClientSecret` e o secret do client do Bff
 (`Autenticacao:ClientSecret`) **nunca** vão para `appsettings*.json`, para o banco ou para o log. No dev, o secret do
-Web é o parâmetro `keycloak-segredo-client-web` do AppHost ([seção 1](#1-keycloak)).
+Bff é o parâmetro `keycloak-segredo-client-web` do AppHost ([seção 1](#1-keycloak)). O app Angular não tem segredo.
 
 Os User Secrets **não são criptografados** (ficam num arquivo do perfil do usuário) e só são lidos no ambiente
 `Development`: servem para o dev, nunca para servidor.
 
-## 9. Projeto Web
+## 9. Projeto Bff
 
-O `IntegrationHub.Web` é um BFF: o navegador guarda só o cookie de sessão, e o Web fala com o Keycloak e com a Api
-([ADR-0038](adr/0038-projeto-web-administrativo.md)).
+O `IntegrationHub.Bff` é o BFF do app Angular (`IntegrationHub.Web`): o navegador guarda só o cookie de sessão, nenhum
+token vai para o navegador, e o Bff fala com o Keycloak e com a Api ([ADR-0040](adr/0040-front-end-angular-com-bff.md)).
 
 - **Login:** OIDC (authorization code + PKCE S256) com o client confidencial `integrationhub-web`, sem `offline_access`,
   `MapInboundClaims = false` e nome pelo `preferred_username`. Quando o Keycloak anuncia o endpoint de PAR (pushed
-  authorization request), o handler passa por ele: os parâmetros do login vão do Web direto ao Keycloak, e o navegador
+  authorization request), o handler passa por ele: os parâmetros do login vão do Bff direto ao Keycloak, e o navegador
   só leva o `request_uri`. Fora do `Development`, os metadados do Keycloak só por HTTPS (`RequireHttpsMetadata`).
-  `GET /authentication/login` só aceita `returnUrl` do próprio Web.
+- **Destino depois do login:** sempre um endereço do próprio Bff. O `GET /authentication/login` só aceita `returnUrl`
+  local, e o evento `OnRedirectToIdentityProvider` confere todo desafio, inclusive o de uma rota aberta sem sessão, em
+  que o handler do OIDC guarda o caminho pedido: o destino que não passa no `RedirectHttpResult.IsLocalUrl` (como
+  `//site-externo/x`, que o navegador lê como outro site, ou `https://site-externo/x`) vira `/rest` antes de o `state`
+  ser cifrado. Assim um link `https://<bff>//site-externo/x` não leva o usuário, depois do login, para fora do Bff.
 - **HTTPS fora do dev:** fora do `Development`, `Autenticacao:Authority` e `Api:UrlBase` têm de ser `https`; com
-  `http`, o Web não sobe e o erro nomeia a chave. Assim o secret do client e o token do usuário nunca trafegam sem
+  `http`, o Bff não sobe e o erro nomeia a chave. Assim o secret do client e o token do usuário nunca trafegam sem
   cifra.
 - **Atrás do ingress:** como na Api ([seção 3](#3-rate-limit-e-cors)), o `UseForwardedHeaders` é o primeiro middleware
-  do Web e só aceita `X-Forwarded-For` e `X-Forwarded-Proto` das redes de `Seguranca:ProxyConfiavel:Redes`; sem rede
+  do Bff e só aceita `X-Forwarded-For` e `X-Forwarded-Proto` das redes de `Seguranca:ProxyConfiavel:Redes`; sem rede
   configurada, os cabeçalhos são ignorados. Com o TLS terminando no ingress, é isso que faz o login montar o
   `redirect_uri` em `https`.
-- **Sessão:** cookie `HttpOnly`, `Secure` e `SameSite=Lax`. Access, refresh e id token ficam dentro do cookie cifrado
-  pelo Data Protection e na memória do circuito; nunca vão para a página, para as mensagens do SignalR nem para a resposta
-  repassada.
-  - **Renovação:** faltando menos de 60 s para o access token vencer, o Web pede tokens novos com o refresh token: o
-    `CookieOidcRefresher` nas requisições HTTP (regrava o cookie) e o `CircuitTokenStore` no circuito da `/rest`. Se o
-    Keycloak recusar (400 ou 401), a sessão local acaba e o navegador volta ao login. Se ele estiver indisponível (erro
-    de servidor ou sem resposta), a sessão continua: o cookie fica como está, a `/rest` mostra a Api indisponível
-    naquela verificação, e a renovação é tentada de novo na próxima.
+- **Sessão:** cookie `HttpOnly`, `Secure` e `SameSite=Lax`. Access, refresh e id token ficam só dentro do cookie, cifrado
+  pelo Data Protection; nunca vão para o app, para as respostas do Bff nem para a resposta repassada.
+  - **Renovação:** faltando menos de 60 s para o access token vencer, o `CookieOidcRefresher` pede tokens novos com o
+    refresh token, na própria requisição, e regrava o cookie. Se o Keycloak recusar (400 ou 401), a sessão local acaba,
+    e o 401 leva o app ao login. Se ele responder com erro de servidor, a sessão segue com os tokens que tem. Se ele não
+    responder, a chamada repassada recebe 500 sem chamar a Api, e o cookie fica como está: o app mostra a Api
+    indisponível naquela verificação, e a chamada seguinte tenta renovar de novo.
   - **Papéis na renovação:** o id token da resposta é validado como no login (assinatura pelas chaves do Keycloak,
-    emissor, audiência igual ao client do Web e validade); ausente ou inválido, conta como recusa e a sessão acaba. Os
-    papéis dele substituem os do cookie: quem ganha ou perde um papel no Keycloak passa a ter os papéis novos a partir
-    da renovação seguinte, em até um ciclo do access token (5 min no padrão do Keycloak). Quem perde o `hub.admin`
-    recebe 403 no repasse e vai para a `/acesso-negado` nas páginas. O circuito aberto da `/rest` fica com os papéis do
-    começo: se os do id token renovado forem diferentes, ele encerra a própria sessão e volta pelo login, que traz os
-    papéis atuais.
-  - **Mesmo refresh token:** o cookie e o circuito renovam com o mesmo refresh token, cada um por conta própria. Isso
-    funciona porque o "Revoke Refresh Token" do Keycloak fica desligado (o padrão); se o realm de produção ligar essa
-    rotação, quem renovar depois recebe `invalid_grant` e a sessão cai.
-  - **Duração:** a da sessão do Keycloak (30 min ociosa e 10 h no máximo, no padrão do realm). A `/rest` aberta renova o
-    token sozinha, então uma aba esquecida fica logada até o máximo.
-  - **Sair:** `POST /authentication/logout`, com antiforgery; encerra o cookie e a sessão do Keycloak (`id_token_hint`) e
-    volta para o login.
-- **Autorização:** a `FallbackPolicy` exige usuário autenticado. A policy `HubAdmin` protege as páginas (sem sessão, vai
-  para o login do Keycloak; sem o papel, para a `/acesso-negado`, que responde **403**). A policy `HubAdminApi` protege o
-  repasse e o JSON do Swagger: **401 e 403 sem redirecionar**, só com o esquema de cookie, porque quem chama é a tela do
-  Swagger, não o navegador abrindo uma página. A escolha entre o status e o redirecionamento vem da policy do endpoint
-  que a rota achou, não do caminho escrito: barra no fim ou maiúsculas não mudam a resposta.
-- **Repasse para a Api:** o YARP repassa só `/api/...` e `/swagger/{versao}/swagger.json`. O
-  `ApiForwardingTransform` tira o `Cookie` e o `Authorization` vindos do navegador, exige o cabeçalho `X-CSRF: 1`
-  (posto pela tela do Swagger; um site de fora não consegue mandá-lo junto com o cookie) e põe o `Authorization: Bearer`
-  com o access token da sessão. Sem o cabeçalho, 403 sem chamar a Api. A Api continua validando o token e aplicando as
-  próprias policies e o rate limit.
+    emissor, audiência igual ao client e validade); ausente ou inválido, conta como recusa e a sessão acaba. O `sub` dele
+    tem de ser o da sessão: um id token de outro usuário também conta como recusa, e a sessão acaba em vez de passar a
+    ser desse outro usuário. Os papéis dele substituem os do cookie: quem ganha ou perde um papel no Keycloak passa a
+    ter os papéis novos a partir da renovação seguinte, em até um ciclo do access token (5 min no padrão do Keycloak).
+    Quem perde o `hub.admin` recebe 403 no repasse (a `/rest` aberta mostra a Api indisponível) e vê o "Acesso negado"
+    quando o app carrega a sessão de novo.
+  - **Mesmo refresh token:** duas abas, ou duas chamadas ao mesmo tempo com o mesmo cookie, renovam com o mesmo refresh
+    token, cada uma por conta própria. Isso funciona porque o "Revoke Refresh Token" do Keycloak fica desligado (o
+    padrão); se o realm de produção ligar essa rotação, quem renovar depois recebe `invalid_grant`, e a sessão cai.
+  - **Duração:** a da sessão do Keycloak (30 min ociosa e 10 h no máximo, no padrão do realm). A `/rest` aberta consulta
+    a Api a cada intervalo, e cada consulta pode renovar o token, então uma aba esquecida fica logada até o máximo.
+  - **Sair:** o app envia um formulário (navegação do navegador, não `fetch`) `POST /authentication/logout` com o token
+    antiforgery que veio em `/bff/sessao`. O Bff confere o token, encerra o cookie e leva o navegador ao end_session do
+    Keycloak com o `id_token_hint`, que só aparece no redirecionamento e nunca passa pelo JavaScript do app. Com sessão
+    e sem token antiforgery válido, 400 sem encerrar a sessão. Um formulário de outro site nem leva o cookie da sessão
+    (`SameSite=Lax` não o manda num `POST` entre sites): o pedido chega sem sessão e cai no caso abaixo. O token
+    antiforgery protege contra um formulário do mesmo site (outro subdomínio da empresa), que leva o cookie, mas não
+    conhece o token. Sem sessão no Bff (cookie vencido ou apagado, ou o formulário de outro site), o pedido vai direto ao
+    end_session do Keycloak, sem id token: o Keycloak pede ao usuário que confirme a saída, em vez de devolvê-lo logado
+    pelo login único.
+  - **Cookie antiforgery:** `HttpOnly`, `SameSite=Strict` e `SecurePolicy.SameAsRequest` (em https, ele só volta por
+    conexão cifrada), gravado junto com a resposta de `/bff/sessao`.
+- **Sessão para o app:** `GET /bff/sessao` (policy `SessaoApi`) devolve o login, os papéis, o nome do ambiente, o
+  intervalo de atualização da `/rest`, o token antiforgery do logout e os links de observabilidade. A URL dos links só vai
+  para quem tem `hub.admin`, porque a do painel do Aspire leva o token de login dele; os outros recebem só o nome, sem a
+  URL, e o menu mostra o item desabilitado. Sem sessão, 401 sem redirecionar.
+- **Arquivos do app:** os arquivos do app só saem com sessão. O `UseStaticFiles` roda depois do `UseAuthorization`, e o
+  arquivo que não tem endpoint passa pela `FallbackPolicy`; sem sessão, o navegador vai ao login. Toda rota do app
+  recebe o `index.html`, com `Cache-Control: no-cache`, para o navegador sempre pegar o build novo, inclusive a rota
+  com ponto no último trecho (`/usuarios/joao.silva`); um arquivo do build que não existe (extensão de arquivo estático,
+  como `.js`, `.css` ou `.woff2`) dá 404, sem o app no lugar. Os arquivos com hash no nome (também o hash base64url dos
+  chunks, com `-` e `_`) saem com `private, max-age=31536000, immutable`: o cache longo fica só no navegador, e um cache
+  compartilhado (CDN, proxy do ingress ou proxy corporativo) não pode entregá-los a quem não tem sessão. A casca do app é
+  igual para todo usuário com sessão: quem não tem o papel vê o "Acesso negado" pelo guard do app, e a barreira de
+  verdade é o repasse, que responde 403 aos dados. No dev, o Bff repassa ao `ng serve` o que não atende, sem o cookie da
+  sessão.
+- **Enquadramento:** o `index.html`, os arquivos do app (também os que vêm do `ng serve` no dev) e a `/erro` saem com
+  `Content-Security-Policy: frame-ancestors 'self'`: outro site, mesmo um subdomínio da empresa, não põe o app num
+  iframe para induzir cliques com a sessão do usuário.
+- **Autorização:** a `FallbackPolicy` exige usuário autenticado. A policy `HubAdmin` protege a tela do Swagger (sem
+  sessão, vai para o login do Keycloak; sem o papel, para a `/acesso-negado` do app). A policy `HubAdminApi` protege o
+  repasse e o JSON do Swagger, e a `SessaoApi`, o `/bff/sessao` e o `/bff/...` que não existe (404 com sessão):
+  **401 e 403 sem redirecionar**, só com o esquema de cookie, porque quem chama é o app ou a tela do Swagger, não o
+  navegador abrindo uma página. A escolha entre o status e o redirecionamento vem da policy do endpoint que a rota
+  achou, não do caminho escrito: barra no fim ou maiúsculas não mudam a resposta.
+- **Repasse para a Api:** o YARP repassa só `/api/...` e `/swagger/{versao}/swagger.json`. O `ApiForwardingTransform`
+  tira o `Cookie` e o `Authorization` vindos do navegador, exige o cabeçalho `X-CSRF: 1` e põe o
+  `Authorization: Bearer` com o access token da sessão. O app põe o `X-CSRF: 1` em toda chamada a `/api/` e `/bff/`, e
+  a tela do Swagger também; um site de fora não consegue mandá-lo junto com o cookie. Sem o cabeçalho, 403 sem chamar a
+  Api. A Api continua validando o token e aplicando as próprias policies e o rate limit.
 - **Swagger em produção:** a tela e o repasse existem em `Development` e em `Production`, só para `hub.admin`, com o
   "Try it out" completo. **Atenção:** em produção, o "Try it out" chama a Api de produção de verdade, com o token de
   quem está logado; a chamada que altera dados altera dados reais (inclusive no Salesforce). Confira o método e o corpo
@@ -230,15 +272,18 @@ O `IntegrationHub.Web` é um BFF: o navegador guarda só o cookie de sessão, e 
 - **Painel do Aspire (só no dev):** com o AppHost, o link "Painel do Aspire" do menu traz a URL de login do painel com
   o token gerado na subida (`/login?t=<token>`) e abre já autenticado, em nova aba e sem referrer
   (`rel="noopener noreferrer"`). O token só existe no `Development`, muda a cada subida, não vai para arquivo
-  versionado e só aparece dentro do Web, depois do login; fora do Web, o painel continua pedindo o token.
-- **Erros:** fora do `Development`, erro não tratado vai para a `/erro`, com o código de rastreio (`traceId`) e sem pilha
-  nem mensagem interna; com o Keycloak fora do ar, o Web sobe (`/alive`) e o login cai nessa página. Na `/rest`, a Api
-  que falha vira um aviso, sem detalhe da falha.
+  versionado e só chega ao app pelo `/bff/sessao`, para quem tem `hub.admin`; fora do app, o painel continua pedindo o
+  token.
+- **Erros:** fora do `Development`, erro não tratado vai para a `/erro`, uma página HTML do próprio Bff, anônima, com o
+  código de rastreio (`traceId`) e sem pilha nem mensagem interna; com o Keycloak fora do ar, o Bff sobe (`/alive`) e o
+  login cai nessa página. Se o app não consegue carregar a sessão, ele também vai para a `/erro`. Na `/rest`, a Api que
+  falha vira um aviso, sem detalhe da falha.
 - **Logs:** a categoria `Yarp` fica em `Warning`, porque em `Information` o YARP registra o caminho repassado, com a query
   ([OBSERVABILIDADE.md](OBSERVABILIDADE.md#3-logs)). Token e cookie nunca vão para o log.
 - **Fica para a Fase 5:** chaves do Data Protection compartilhadas (várias instâncias e reinício do container),
-  cabeçalhos de segurança, HSTS e CSP do Web (inclusive na `/swagger`), o `AllowedHosts` e as redes do proxy do Web, e o
-  limite de requisições por IP no ingress, porque o login anônimo faz o Web chamar o Keycloak.
+  cabeçalhos de segurança, HSTS e a CSP completa do Bff (para o app e para a `/swagger`, que ainda não tem o
+  `frame-ancestors`; hoje o app e a `/erro` só têm o `frame-ancestors 'self'`), o `AllowedHosts` e as redes do proxy do
+  Bff, e o limite de requisições por IP no ingress, porque o login anônimo faz o Bff chamar o Keycloak.
 
 ## 10. Referências
 
@@ -251,7 +296,7 @@ O `IntegrationHub.Web` é um BFF: o navegador guarda só o cookie de sessão, e 
 | Proxy e load balancer | [Configure ASP.NET Core to work with proxy servers](https://learn.microsoft.com/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0), [KnownNetworks obsoleto](https://learn.microsoft.com/aspnet/core/breaking-changes/10/ipnetwork-knownnetworks-obsolete?view=aspnetcore-10.0) |
 | User Secrets | [Safe storage of app secrets in development](https://learn.microsoft.com/aspnet/core/security/app-secrets?view=aspnetcore-10.0) |
 | Health checks | [Health checks in ASP.NET Core](https://learn.microsoft.com/aspnet/core/host-and-deploy/health-checks?view=aspnetcore-10.0) |
-| Blazor com OIDC (BFF) | [Secure a Blazor Web App with OIDC](https://learn.microsoft.com/aspnet/core/blazor/security/blazor-web-app-with-oidc?view=aspnetcore-10.0&pivots=bff-pattern), [Additional security scenarios](https://learn.microsoft.com/aspnet/core/blazor/security/additional-scenarios?view=aspnetcore-10.0) |
+| BFF com OIDC e cookie | [Configure OpenID Connect Web (UI) authentication](https://learn.microsoft.com/aspnet/core/security/authentication/configure-oidc-web-authentication?view=aspnetcore-10.0), [Static file authorization](https://learn.microsoft.com/aspnet/core/fundamentals/static-files?view=aspnetcore-10.0#static-file-authorization), [Prevent CSRF attacks](https://learn.microsoft.com/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0) |
 | YARP | [Direct forwarding](https://learn.microsoft.com/aspnet/core/fundamentals/servers/yarp/direct-forwarding?view=aspnetcore-10.0), [Transforms](https://learn.microsoft.com/aspnet/core/fundamentals/servers/yarp/transforms?view=aspnetcore-10.0) |
 | Keycloak | [Server Administration Guide](https://www.keycloak.org/docs/latest/server_admin/index.html) (realms, clients, client scopes, [audience](https://www.keycloak.org/docs/latest/server_admin/index.html#audience-support)), [OIDC endpoints](https://www.keycloak.org/securing-apps/oidc-layers) |
 | Salesforce: client credentials e External Client Apps | [Client Credentials Flow](https://help.salesforce.com/s/articleView?id=xcloud.remoteaccess_oauth_client_credentials_flow.htm&type=5), [External Client Apps](https://help.salesforce.com/s/articleView?id=xcloud.external_client_apps.htm&type=5) |

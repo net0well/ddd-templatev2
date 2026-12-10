@@ -1,0 +1,8 @@
+:host {
+  display: block;
+}
+
+// No botão, e não no formulário: a margem do formulário se juntaria à do parágrafo de cima.
+button {
+  margin-top: 8px;
+}

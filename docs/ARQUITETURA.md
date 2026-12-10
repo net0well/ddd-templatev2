@@ -17,7 +17,7 @@ todo trabalho assíncrono é um comando numa fila com nome próprio ([ADR-0005](
 ## 2. Visão geral
 
 ```
- Front-end / outros sistemas
+ Bff (repasse do app Angular) / outros sistemas
         │ HTTPS
         ▼
 ┌────────────────── IntegrationHub.Api (:5000) ───────────────────┐  REST (consultas na hora,  ┌────────────┐
@@ -46,7 +46,8 @@ todo trabalho assíncrono é um comando numa fila com nome próprio ([ADR-0005](
 |---|---|---|
 | `IntegrationHub.Api` | HTTP, Swagger (tela anônima no `Development`; em `Production`, só o JSON, com `hub.admin`), health checks, status, consultas (locais e na hora), atualização imediata, pedidos de sincronismo, lote e exportação | Consumir filas, executar jobs |
 | `IntegrationHub.Jobs` | Consome as filas, executa os jobs, sincroniza, envia lotes ao Salesforce e gera exportações | Atender HTTP |
-| `IntegrationHub.Web` ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md), [ADR-0038](adr/0038-projeto-web-administrativo.md)) | Interface administrativa em Blazor Interactive Server: página `/rest` (status que se atualiza sozinho), tela do Swagger em `Development` e `Production`, só para `hub.admin` (o "Try it out" chega à Api pelo Web, com o token do usuário) e, na Fase 4, o painel do Hangfire; login pelo Keycloak e papel `hub.admin` | Regras de negócio, filas e jobs |
+| `IntegrationHub.Bff` ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md), [ADR-0040](adr/0040-front-end-angular-com-bff.md)) | Host do front-end, sem telas: login pelo Keycloak, sessão em cookie, entrega do app Angular, repasse de `/api/...` para a Api com o token do usuário (o token nunca vai para o navegador), tela do Swagger em `Development` e `Production`, só para `hub.admin`, e, na Fase 4, o painel do Hangfire | Regras de negócio, filas, jobs e telas |
+| `IntegrationHub.Web` ([ADR-0040](adr/0040-front-end-angular-com-bff.md)) | App Angular, entregue pelo Bff e fora da `.slnx`: página `/rest` (status que se atualiza sozinho), menu, tema e páginas de aviso; fala só com o Bff | Chamar a Api direto ou guardar token |
 
 - **Sem gateway:** segurança, rate limit e CORS ficam na Api ([ADR-0016](adr/0016-sem-gateway.md)).
 - **Token do Salesforce** em cache em cada processo ([ADR-0029](adr/0029-cache-do-token-do-salesforce.md)).
@@ -86,8 +87,8 @@ Jobs ────┤        ▲
          └──► Connectors.Salesforce ──► Application
 ```
 
-O `Web` fica fora do diagrama: não referencia nenhum projeto e fala com a Api só por HTTP
-([ADR-0038](adr/0038-projeto-web-administrativo.md)).
+O `Bff` e o app Angular (`Web`) ficam fora do diagrama: o Bff não referencia nenhum projeto e fala com a Api só por
+HTTP, e o app fala só com o Bff ([ADR-0040](adr/0040-front-end-angular-com-bff.md)).
 
 O `SharedKernel` guarda os tipos-base sem dependência (`Entity`, `IBusinessRule` e as exceções de domínio); o que é
 compartilhado e precisa de pacote fica no `Application/Common`

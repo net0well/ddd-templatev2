@@ -8,15 +8,16 @@ Tudo sobe com o Aspire 17 ([ADR-0032](adr/0032-aspire-17-ambiente-local.md)).
 |---|---|
 | .NET SDK | 10.0 (versão exata no `global.json`) |
 | CLI do Aspire | 17.x: `dotnet tool install --global Aspire.Cli` (ou `winget install Microsoft.Aspire`); conferir com `aspire --version` |
+| Node.js | 24 (LTS), com o npm que vem junto (11.x), no `PATH`; conferir com `node --version` e `npm --version`. Necessário para o app Angular (`src/IntegrationHub.Web`) e para a publicação do Bff |
 | Docker Desktop ou Podman | Recente, em execução |
 | Ferramenta do EF Core | `dotnet tool install --global dotnet-ef` (10.x) |
-| IDE | Visual Studio 2026, Rider ou VS Code com C# Dev Kit |
+| IDE | Visual Studio 2026, Rider ou VS Code com C# Dev Kit (e, para o app Angular, um editor com o Angular Language Service) |
 | Salesforce (opcional) | Uma org **Developer Edition** gratuita, para testar contra o Salesforce de verdade ([seção 4](#4-salesforce-no-desenvolvimento)) |
 
 ## 2. Rodar
 
-**Na primeira vez**, grave as duas senhas e o secret do client do Web nos User Secrets do AppHost (sem eles, os
-parâmetros aparecem como `ValueMissing` no painel e o banco, o Keycloak e o Web não sobem):
+**Na primeira vez**, grave as duas senhas e o secret do client `integrationhub-web` nos User Secrets do AppHost (sem
+eles, os parâmetros aparecem como `ValueMissing` no painel e o banco, o Keycloak e o Bff não sobem):
 
 ```powershell
 dotnet user-secrets set "Parameters:postgres-senha" "<senha>" --project src/IntegrationHub.AppHost
@@ -24,8 +25,8 @@ dotnet user-secrets set "Parameters:keycloak-senha-usuarios-teste" "<senha>" --p
 dotnet user-secrets set "Parameters:keycloak-segredo-client-web" "<valor longo e aleatório>" --project src/IntegrationHub.AppHost
 ```
 
-- **Secret do client do Web:** qualquer valor longo e aleatório. O AppHost passa o mesmo valor ao Keycloak, que cria o
-  client `integrationhub-web` com ele na importação do realm, e ao Web (`Autenticacao__ClientSecret`).
+- **Secret do client `integrationhub-web`:** qualquer valor longo e aleatório. O AppHost passa o mesmo valor ao Keycloak,
+  que cria o client com ele na importação do realm, e ao Bff (`Autenticacao__ClientSecret`).
 - **Trocar a senha dos usuários de teste ou o secret depois:** o Keycloak só importa o realm quando o volume é criado. Com o AppHost parado,
   apague o volume do Keycloak ([seção 9](#9-problemas-comuns)) e suba de novo.
 
@@ -35,8 +36,11 @@ dotnet user-secrets set "Parameters:keycloak-segredo-client-web" "<valor longo e
 dotnet run --project src/IntegrationHub.AppHost
 ```
 
-- **O que sobe:** PostgreSQL (com pgAdmin), RabbitMQ, Keycloak e o WireMock (que faz o papel do Salesforce); depois, a Api
-  e o Jobs; por último, o Web, que espera o Keycloak e a Api.
+- **O que sobe:** PostgreSQL (com pgAdmin), RabbitMQ, Keycloak e o WireMock (que faz o papel do Salesforce); depois, a
+  Api, o Jobs e o app Angular (`integrationhub-web`, o `ng serve`); por último, o Bff (`integrationhub-bff`), que espera
+  o Keycloak, a Api e o app.
+- **Primeira subida:** antes do `ng serve`, o Aspire roda o `npm install` do app, que baixa as dependências do npm e leva
+  alguns minutos; nas subidas seguintes, ele só confere o `node_modules`.
 - **Como roda:** o `dotnet run` usa o CLI do Aspire para subir o painel e o orquestrador. Dentro da pasta do AppHost,
   `aspire run` faz o mesmo, e `aspire stop` encerra.
 - **Migrations:** na primeira vez, aplique antes ([seção 6](#6-migrations)).
@@ -47,23 +51,39 @@ dotnet run --project src/IntegrationHub.AppHost
 | Swagger | `http://localhost:5000/swagger` (tela e JSON sem login, só no `Development`) |
 | Health checks | `http://localhost:5000/alive` e `http://localhost:5000/health` (anônimos) |
 | Status da aplicação | `http://localhost:5000/api/v1/status` (token com o papel `hub.admin`, que o `admin.teste` tem) |
-| Web | `https://localhost:7110` (vai para a `/rest`, com login pelo Keycloak) |
-| Swagger do Web | `https://localhost:7110/swagger` (login com o papel `hub.admin`; o "Try it out" chama a Api com o token do usuário, sem "Authorize") |
-| Painel do Hangfire | Fase 4, no Web (`/hangfire`, papel `hub.admin`) |
+| App (Bff) | `https://localhost:7110` (vai para a `/rest`, com login pelo Keycloak) |
+| Swagger do Bff | `https://localhost:7110/swagger` (login com o papel `hub.admin`; o "Try it out" chama a Api com o token do usuário, sem "Authorize") |
+| Painel do Hangfire | Fase 4, no Bff (`/hangfire`, papel `hub.admin`) |
 | Keycloak | `https://localhost:8080` (HTTPS com o certificado de desenvolvimento, que o CLI do Aspire configura) |
 | RabbitMQ (painel de gestão) | Link no dashboard do Aspire |
 | Grafana (se ligado) | `http://localhost:3000` |
-| Dashboard do Aspire | Endereço exibido no terminal, com o token de login; o "Painel do Aspire" do menu do Web já entra no painel, sem pedir o token |
+| Dashboard do Aspire | Endereço exibido no terminal, com o token de login; o "Painel do Aspire" do menu do app já entra no painel, sem pedir o token |
 
-**Entrar no Web:** abra `https://localhost:7110`; o Web leva ao login do Keycloak (em português, com o nome
+**Entrar no app:** abra `https://localhost:7110`; o Bff leva ao login do Keycloak (em português, com o nome
 "IntegrationHub"). Os usuários de teste usam a senha gravada em `Parameters:keycloak-senha-usuarios-teste`:
 
-| Usuário | Papéis | No Web |
+| Usuário | Papéis | No app |
 |---|---|---|
 | `admin.teste` | Todos, inclusive `hub.admin` | Chega à `/rest` e vê o Swagger no menu |
-| `consulta.teste` | Só `crm.leitura` | Vê a página "Acesso negado" (403), com o "Sair" |
+| `consulta.teste` | Só `crm.leitura` | Vê a página "Acesso negado", com o "Sair" e as "Ferramentas" desabilitadas; o repasse responde 403 aos dados |
 
-Os dois existem só no realm do dev. O "Sair" encerra a sessão do Web e a do Keycloak e volta para o login.
+Os dois existem só no realm do dev. O "Sair" encerra a sessão do Bff e a do Keycloak e volta para o login.
+
+**App Angular:** o código fica em `src/IntegrationHub.Web`
+([CONVENCOES-CODIGO.md](CONVENCOES-CODIGO.md#14-front-end-angular)). Com o AppHost rodando, o `ng serve` recompila a cada
+arquivo salvo, e o navegador recarrega sozinho, sempre em `https://localhost:7110`: o Bff repassa ao `ng serve` o que
+nenhum endpoint dele atende. Os comandos rodam da raiz do repositório:
+
+```powershell
+npm --prefix src/IntegrationHub.Web ci                            # instala o que está no package-lock.json (AppHost parado)
+npm --prefix src/IntegrationHub.Web test -- --watch=false         # testes unitários (Vitest)
+npm --prefix src/IntegrationHub.Web run lint -- --max-warnings 0  # lint, sem warnings
+npm --prefix src/IntegrationHub.Web run knip                      # código, exports e dependências sem uso
+npm --prefix src/IntegrationHub.Web run build                     # build de produção em dist/integrationhub-web/browser
+npm --prefix src/IntegrationHub.Web run ng -- generate component features/<area>/componentes/<nome>
+```
+
+O `dotnet build` e o `dotnet test` não precisam de Node; o `dotnet publish` do Bff roda o `npm ci` e o build do app.
 
 ## 3. AppHost
 
@@ -107,8 +127,8 @@ var api = builder.AddDotnetProject("integrationhub-api", "../IntegrationHub.Api/
     .WithEnvironment("Autenticacao__Audience", "integrationhub-api")
     .WithExternalHttpEndpoints();
 
-// A porta https fixa (7110) vem do launchSettings do Web: é a que o realm aceita na volta do login e da saída.
-var web = builder.AddDotnetProject("integrationhub-web", "../IntegrationHub.Web/IntegrationHub.Web.csproj")
+// A porta https fixa (7110) vem do launchSettings do BFF: é a que o realm aceita na volta do login e da saída.
+var bff = builder.AddDotnetProject("integrationhub-bff", "../IntegrationHub.Bff/IntegrationHub.Bff.csproj")
     .WaitFor(keycloak)
     .WaitFor(api)
     .WithEnvironment("Autenticacao__Authority", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/integrationhub"))
@@ -117,13 +137,25 @@ var web = builder.AddDotnetProject("integrationhub-web", "../IntegrationHub.Web/
     .WithEnvironment("Api__UrlBase", api.GetEndpoint("http"))
     .WithExternalHttpEndpoints();
 
-// O link "Painel do Aspire" do Web já entra no painel: é a URL de login com o token que o Aspire gerou nesta subida. Ele
-// só aparece dentro do Web, depois do login; fora dele, o painel continua pedindo o token.
+// O link "Painel do Aspire" do app já entra no painel: é a URL de login com o token que o Aspire gerou nesta subida. Ele
+// só chega ao app pelo BFF, depois do login; fora dele, o painel continua pedindo o token.
 var urlPainel = builder.Configuration["ASPNETCORE_URLS"]?.Split(';')
     .FirstOrDefault(url => url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
 if (urlPainel is not null && builder.Configuration["AppHost:BrowserToken"] is { Length: > 0 } tokenPainel)
-    web.WithEnvironment("Observabilidade__Links__0__Nome", "Painel do Aspire")
+    bff.WithEnvironment("Observabilidade__Links__0__Nome", "Painel do Aspire")
         .WithEnvironment("Observabilidade__Links__0__Url", $"{urlPainel.TrimEnd('/')}/login?t={Uri.EscapeDataString(tokenPainel)}");
+
+// O app Angular em modo de desenvolvimento (ng serve, que usa o Vite por dentro, com recarga ao salvar). O Aspire escolhe
+// a porta e o BFF repassa para ele o que não atende; o navegador continua no endereço do BFF. Na publicação o build do
+// Angular vai dentro do BFF, então o recurso só existe ao rodar localmente.
+if (builder.ExecutionContext.IsRunMode)
+{
+    var web = builder.AddViteApp("integrationhub-web", "../IntegrationHub.Web", "start")
+        .WithHttpHealthCheck("/");
+
+    bff.WaitFor(web)
+        .WithEnvironment("Spa__UrlDesenvolvimento", web.GetEndpoint("http"));
+}
 
 var jobs = builder.AddDotnetProject("integrationhub-jobs", "../IntegrationHub.Jobs/IntegrationHub.Jobs.csproj")
     .WithReference(banco).WaitFor(banco)
@@ -153,19 +185,23 @@ builder.Build().Run();
   variável `SENHA_USUARIOS_TESTE`; nenhuma senha fica no arquivo do realm, que é versionado.
 - **Autenticação da Api:** o AppHost passa `Autenticacao__Authority` (a URL do realm `integrationhub`, em HTTPS) e
   `Autenticacao__Audience` (`integrationhub-api`); a Api não tem essas chaves nos `appsettings`.
-- **Web:** o AppHost passa `Autenticacao__Authority`, `Autenticacao__ClientId` (`integrationhub-web`),
+- **Bff:** o AppHost passa `Autenticacao__Authority`, `Autenticacao__ClientId` (`integrationhub-web`),
   `Autenticacao__ClientSecret` (o parâmetro `keycloak-segredo-client-web`) e `Api__UrlBase` (o endpoint da Api). A porta
-  `https://localhost:7110` vem do `launchSettings.json` do Web e é fixa: o realm só aceita esse endereço na volta do
+  `https://localhost:7110` vem do `launchSettings.json` do Bff e é fixa: o realm só aceita esse endereço na volta do
   login e da saída.
-- **Painel do Aspire já autenticado:** o AppHost também passa ao Web `Observabilidade__Links__0__Nome` e
+- **App Angular:** o `AddViteApp` (o `ng serve` usa o Vite por dentro) só existe ao rodar localmente (`IsRunMode`). O
+  Aspire escolhe a porta, roda o `npm install` antes da primeira subida e confere o app pelo health check em `/`; o Bff
+  espera o app e recebe o endereço dele em `Spa__UrlDesenvolvimento`, que só é aceito no `Development`. Na publicação o
+  recurso não existe: o build do Angular vai dentro do Bff.
+- **Painel do Aspire já autenticado:** o AppHost também passa ao Bff `Observabilidade__Links__0__Nome` e
   `Observabilidade__Links__0__Url`, com a URL de login do painel e o token desta subida: o primeiro endereço `https` do
   `ASPNETCORE_URLS` do AppHost (o `launchSettings.json` dele) e o `AppHost:BrowserToken`, que o Aspire gera a cada
-  subida quando não há um configurado. O link do menu já entra no painel. O `appsettings.Development.json` do Web
-  continua com o link sem token, para quem roda o Web sem o AppHost; nenhum token vai para arquivo versionado.
+  subida quando não há um configurado. O link do menu já entra no painel. O `appsettings.Development.json` do Bff
+  continua com o link sem token, para quem roda o Bff sem o AppHost; nenhum token vai para arquivo versionado.
 - **Tags das imagens:** fixas no código; a lista está em [ESTRUTURA-SOLUCAO.md](ESTRUTURA-SOLUCAO.md#5-aspire).
 
 - **Grafana local (opcional):** para usar os painéis do Grafana no dev, acrescente o container `grafana/otel-lgtm`
-  (portas 3000, 4317 e 4318) e aponte `OTEL_EXPORTER_OTLP_ENDPOINT` da Api, do Jobs e do Web para ele
+  (portas 3000, 4317 e 4318) e aponte `OTEL_EXPORTER_OTLP_ENDPOINT` da Api, do Jobs e do Bff para ele
   ([OBSERVABILIDADE.md](OBSERVABILIDADE.md#8-ambientes)).
 
 ## 4. Salesforce no desenvolvimento
@@ -305,8 +341,8 @@ RabbitMQ, pelo Wolverine. Nada disso é migration do EF Core.
 ## 7. Segredos locais
 
 A Api não tem segredo próprio no dev: a connection string, o RabbitMQ e a autoridade do Keycloak chegam pelo AppHost, e as
-senhas do PostgreSQL e dos usuários de teste são parâmetros do AppHost ([seção 2](#2-rodar)). O Web também não: o secret
-do client dele é o parâmetro `keycloak-segredo-client-web` do AppHost.
+senhas do PostgreSQL e dos usuários de teste são parâmetros do AppHost ([seção 2](#2-rodar)). O Bff também não: o secret
+do client `integrationhub-web` é o parâmetro `keycloak-segredo-client-web` do AppHost. O app Angular não tem segredo.
 
 As credenciais do Salesforce só são necessárias no modo org Developer Edition ([seção 4](#org-developer-edition)). A
 Api e o Jobs chamam o Salesforce, então os dois precisam delas.
@@ -365,21 +401,26 @@ curl -o contas.csv http://localhost:5000/api/v1/exportacoes/<id>/arquivo -H "Aut
 | 503 nas consultas de leads, casos ou produtos | WireMock sem a resposta configurada, ou org fora do ar |
 | Erro de tabela inexistente | Migrations não aplicadas |
 | Job recorrente não aparece | O Jobs registra os recorrentes na subida; confira se ele iniciou |
-| Mudança no realm do Keycloak não aparece (por exemplo, 403 no status ou "Acesso negado" no Web com o `admin.teste` porque o papel `hub.admin` não existe) | O Keycloak pula a importação quando o realm já existe. Com o AppHost parado, apague o volume do Keycloak (`docker volume ls` mostra o nome, `integrationhub.apphost-<hash>-keycloak-data`; `docker volume rm <nome>`) e suba de novo |
-| Login do Web termina em erro do Keycloak (`invalid_client`, `unauthorized_client` ou "Invalid redirect uri") | Volume do Keycloak criado antes do client confidencial do Web, ou com outro valor de `keycloak-segredo-client-web`; ou o Web fora da porta 7110. Apague o volume do Keycloak (linha acima) e suba pelo AppHost |
-| Login do Web cai numa exceção ao ler a configuração do Keycloak | Keycloak fora do ar ou reiniciando: confira o recurso `keycloak` no painel do Aspire. Fora do `Development`, a mesma falha mostra a página de erro com o código de rastreio |
+| Mudança no realm do Keycloak não aparece (por exemplo, 403 no status ou "Acesso negado" no app com o `admin.teste` porque o papel `hub.admin` não existe) | O Keycloak pula a importação quando o realm já existe. Com o AppHost parado, apague o volume do Keycloak (`docker volume ls` mostra o nome, `integrationhub.apphost-<hash>-keycloak-data`; `docker volume rm <nome>`) e suba de novo |
+| Login termina em erro do Keycloak (`invalid_client`, `unauthorized_client` ou "Invalid redirect uri") | Volume do Keycloak criado antes do client confidencial `integrationhub-web`, ou com outro valor de `keycloak-segredo-client-web`; ou o Bff fora da porta 7110. Apague o volume do Keycloak (linha acima) e suba pelo AppHost |
+| Login cai numa exceção ao ler a configuração do Keycloak | Keycloak fora do ar ou reiniciando: confira o recurso `keycloak` no painel do Aspire. Fora do `Development`, a mesma falha mostra a página de erro com o código de rastreio |
 | Parâmetros `ValueMissing` no painel, mesmo com os User Secrets gravados | O AppHost subiu fora do ambiente `Development` (falta o `Properties/launchSettings.json` dele), e os User Secrets só são lidos em `Development` |
 | RabbitMQ `Unhealthy`, com `user 'guest' - invalid credentials` no log | O volume foi criado com outra senha gerada (por exemplo, numa subida fora de `Development`, que não grava a senha). Apague o volume do RabbitMQ no dev; a senha gerada fica guardada (`aspire secret list`) |
 | `http://localhost:8080` corta a conexão | O Keycloak sobe em HTTPS: use `https://localhost:8080` |
 | Fuso `America/Sao_Paulo` não encontrado | Imagem sem ICU ou com `InvariantGlobalization` ligado |
 | Campo novo vazio nos registros antigos | Falta rodar a sincronização completa (`?completa=true`) |
+| Recurso `integrationhub-web` com erro no painel do Aspire, e o Bff esperando por ele | Node.js 24 ou npm fora do `PATH`, ou o `npm install` falhou; o log do recurso no painel mostra o erro |
+| `npm warn allow-scripts` no `npm ci` ou na primeira subida do AppHost (esbuild, lmdb, msgpackr-extract) | É o npm 11 avisando que bloqueou os scripts de instalação desses pacotes até serem aprovados. O app não depende deles: build, testes e lint funcionam assim. Não precisa aprovar |
+| Pastas que não deviam existir depois de atualizar a branch da renomeação (o Web em C# virou o Bff, e o app Angular virou o `IntegrationHub.Web`) | O Git não apaga arquivos ignorados (`node_modules`, `dist`, `bin`, `obj`). Com o AppHost parado, apague `src/IntegrationHub.Web.Client`, as pastas `bin` e `obj` que sobraram em `src/IntegrationHub.Web` e a pasta `tests/IntegrationHub.Web.Tests` |
+| `dotnet build` falha com arquivo em uso | O AppHost rodando trava as DLLs: pare o AppHost antes do build |
 
 ## 10. Referências
 
 | Tema | Link oficial |
 |---|---|
+| Node.js | [Versões e LTS](https://nodejs.org/en/about/previous-releases) |
 | Aspire | [What is Aspire?](https://aspire.dev/get-started/what-is-aspire/), [AppHost](https://aspire.dev/get-started/app-host/), [parâmetros e segredos](https://aspire.dev/fundamentals/external-parameters/), [volumes](https://aspire.dev/fundamentals/persist-data-volumes/), [CLI](https://aspire.dev/get-started/install-cli/), [novidades do 17](https://aspire.dev/whats-new/aspire-17/) |
-| Integrações do Aspire | [PostgreSQL](https://aspire.dev/integrations/databases/postgres/postgres-host/) (fixe a tag da imagem antes do `WithDataVolume`), [RabbitMQ](https://aspire.dev/integrations/messaging/rabbitmq/rabbitmq-host/), [Keycloak](https://aspire.dev/integrations/security/keycloak/) (ainda em preview) |
+| Integrações do Aspire | [PostgreSQL](https://aspire.dev/integrations/databases/postgres/postgres-host/) (fixe a tag da imagem antes do `WithDataVolume`), [RabbitMQ](https://aspire.dev/integrations/messaging/rabbitmq/rabbitmq-host/), [Keycloak](https://aspire.dev/integrations/security/keycloak/) (ainda em preview), [JavaScript](https://aspire.dev/integrations/frameworks/javascript/) (`AddViteApp`) |
 | Keycloak | [Importing and Exporting Realms](https://www.keycloak.org/server/importExport) |
 | WireMock | [Docker](https://wiremock.org/docs/standalone/docker/), [Request matching](https://wiremock.org/docs/request-matching/), [Response templating](https://wiremock.org/docs/response-templating/) |
 | EF Core | [Ferramentas da CLI](https://learn.microsoft.com/ef/core/cli/dotnet), [Applying migrations](https://learn.microsoft.com/ef/core/managing-schemas/migrations/applying) |

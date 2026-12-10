@@ -1,7 +1,7 @@
 # Estrutura da solução
 
-Uma solução (`IntegrationHub.slnx`), três executáveis (`Api`, `Jobs` e `Web`) e um projeto por sistema externo (na v1,
-só o Salesforce).
+Uma solução (`IntegrationHub.slnx`), três executáveis (`Api`, `Jobs` e `Bff`), o app Angular (`Web`, fora da solução)
+e um projeto por sistema externo (na v1, só o Salesforce).
 
 ## 1. Árvore
 
@@ -19,7 +19,8 @@ IntegrationHubV3/
 │  ├─ IntegrationHub.AppHost/          (Realms/ do Keycloak e WireMock/ com as respostas simuladas do Salesforce)
 │  ├─ IntegrationHub.Api/
 │  ├─ IntegrationHub.Jobs/
-│  ├─ IntegrationHub.Web/              (interface administrativa: página /rest e tela do Swagger)
+│  ├─ IntegrationHub.Bff/              (host do front-end: login, sessão, entrega do app, repasse e tela do Swagger)
+│  ├─ IntegrationHub.Web/              (app Angular, fora da .slnx: página /rest e páginas de aviso)
 │  ├─ IntegrationHub.Application/
 │  ├─ IntegrationHub.SharedKernel/     (base do domínio, sem pacote nem referência)
 │  ├─ IntegrationHub.Domain/
@@ -33,7 +34,7 @@ IntegrationHubV3/
    ├─ IntegrationHub.Application.Tests/
    ├─ IntegrationHub.Connectors.Tests/
    ├─ IntegrationHub.IntegrationTests/
-   ├─ IntegrationHub.Web.Tests/
+   ├─ IntegrationHub.Bff.Tests/
    └─ IntegrationHub.ArchitectureTests/
 ```
 
@@ -41,39 +42,62 @@ As pastas de dentro de cada projeto estão em [CONVENCOES-CODIGO.md](CONVENCOES-
 ficam o `DependencyInjection.cs` (todo projeto que registra algo tem um) e, nos executáveis, o `Program.cs`; o resto vai
 para pastas ([ADR-0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md)).
 
-### Projeto Web
+### Bff e app Angular
 
-O `IntegrationHub.Web` é a interface administrativa, em Blazor Interactive Server com MudBlazor: página `/rest`, tela do
-Swagger (em `Development` e `Production`, só para `hub.admin`) e, na Fase 4, o painel do Hangfire
-([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md), [ADR-0038](adr/0038-projeto-web-administrativo.md)).
-Não referencia nenhum projeto de `src/`: fala com a Api só por HTTP e registra os próprios serviços no
-`DependencyInjection.cs`, sem as interfaces `IInject*` do `Application`.
+O front-end é o app Angular `IntegrationHub.Web`, entregue pelo `IntegrationHub.Bff`, um host ASP.NET Core sem telas
+([ADR-0040](adr/0040-front-end-angular-com-bff.md)). O Bff faz o login no Keycloak, guarda a sessão em cookie, entrega o
+app, repassa `/api/...` para a Api com o token do usuário e serve a tela do Swagger (em `Development` e `Production`, só
+para `hub.admin`) e, na Fase 4, o painel do Hangfire. Ele não referencia nenhum projeto de `src/`: fala com a Api só por
+HTTP e registra os próprios serviços no `DependencyInjection.cs`, sem as interfaces `IInject*` do `Application`.
 
 ```
-IntegrationHub.Web/
+IntegrationHub.Bff/
 ├─ Authentication/   AutenticacaoEndpoints · Politicas · KeycloakRolesClaims · CookieRedirectEvents
-│                    OidcTokenRefresher · OidcTokens · ResultadoRenovacao · SituacaoRenovacao
-│                    CookieOidcRefresher · CircuitTokenStore
-├─ Components/
-│  ├─ App.razor · Routes.razor · _Imports.razor
-│  ├─ Layout/        MainLayout · MenuLateral · SeloAmbiente · ErroLayout · ReconnectModal
-│  ├─ Pages/         Rest (/rest) · AcessoNegado (/acesso-negado) · Erro (/erro) · NaoEncontrado
-│  ├─ Shared/        CartaoAviso · RedirectToLogin
-│  ├─ Status/        PainelResumo · TabelaDependencias · GraficoTempoResposta · HistoricoVerificacoes
-│  └─ Theme/         TemaIntegrationHub · SeletorTema · PreferenciaTema
+│                    OidcTokenRefresher · OidcTokens · ResultadoRenovacao · SituacaoRenovacao · CookieOidcRefresher
+├─ Erros/            ErroEndpoints (/erro)
 ├─ Navigation/       RotulosAmbiente
 ├─ Options/          AutenticacaoOptions · ApiOptions · StatusOptions · ObservabilidadeOptions · SwaggerOptions
-│                    LinkObservabilidade · UrlHelper
-├─ Status/           StatusClient · IStatusService · StatusService · StatusDto · DependenciaDto
-│                    ResultadoConsulta · SituacaoConsulta · PainelStatus · SituacaoGeral · LinhaDependencia
-│                    HistoricoSessao · SerieTempo · MarcaEixo · SituacaoCelula
+│                    SpaOptions · LinkObservabilidade · UrlHelper
+├─ Sessao/           SessaoEndpoints (/bff/sessao) · SessaoDto · LinkSessaoDto
+├─ Spa/              SpaEndpoints (o build do app ou, no dev, o repasse para o ng serve)
 ├─ Swagger/          ApiForwardingTransform
-├─ wwwroot/          app.css · js/tema.js · favicon.png
 ├─ Properties/launchSettings.json   (https://localhost:7110)
 ├─ appsettings.json · appsettings.Development.json
+├─ IntegrationHub.Bff.csproj        (na publicação, põe o build do Angular no wwwroot)
 ├─ DependencyInjection.cs
 └─ Program.cs
 ```
+
+O `IntegrationHub.Web` é um workspace do Angular CLI. O `src/app` se divide em `core/` (o que é do app inteiro),
+`shared/` (apresentação reutilizável) e `features/` (uma pasta por área, com rotas lazy); as regras estão em
+[CONVENCOES-CODIGO.md](CONVENCOES-CODIGO.md#14-front-end-angular).
+
+```
+IntegrationHub.Web/
+├─ angular.json · package.json · package-lock.json · tsconfig*.json · eslint.config.js · knip.json
+├─ public/           favicon.ico
+└─ src/
+   ├─ index.html · main.ts · styles.scss · _theme-colors.scss · test-setup.ts
+   └─ app/
+      ├─ app.ts · app.html · app.scss · app.spec.ts · app.config.ts · app.routes.ts
+      ├─ core/
+      │  ├─ browser/      window-location
+      │  ├─ http/         csrf.interceptor · sessao-expirada.interceptor
+      │  ├─ layout/       layout · barra-superior · menu-lateral (componentes) · regras/itens-menu
+      │  ├─ sessao/       sessao · sessao.service · papel.guard · regras/rotulos-ambiente
+      │  └─ tema/         tema.service · seletor-tema.component
+      ├─ shared/
+      │  ├─ cartao-aviso/ cartao-aviso.component
+      │  └─ formatos/     formatos
+      └─ features/
+         ├─ status/       status.routes · pagina-status/ · dados/ (status.service, status)
+         │                regras/ (painel-status, historico-sessao, janela-historico, escala-grafico, versao)
+         │                componentes/ (painel-resumo, tabela-dependencias, grafico-tempo-resposta,
+         │                historico-verificacoes)
+         └─ avisos/       avisos.routes · acesso-negado/ · nao-encontrada/
+```
+
+Cada `.ts` de `src/app` tem o seu `.spec.ts` ao lado, quando é regra, serviço, guard, interceptor ou componente.
 
 ## 2. Projetos
 
@@ -87,7 +111,8 @@ IntegrationHub.Web/
 | `Connectors.Salesforce` | Adapters do Salesforce: token, SOQL, Bulk API 2.0 e CSV | `Microsoft.Extensions.Http.Resilience`, `Microsoft.Extensions.Caching.Hybrid`, `CsvHelper` |
 | `Api` | Executável HTTP | ASP.NET Core, JwtBearer, `Asp.Versioning.Mvc.ApiExplorer`, `Swashbuckle.AspNetCore`, `WolverineFx.RuntimeCompilation`, `Polly.Core` (`ExecutionRejectedException`), OpenTelemetry, health checks; `Microsoft.EntityFrameworkCore.Design` só para o `dotnet ef` (`PrivateAssets`) |
 | `Jobs` | Executável de segundo plano (sem HTTP) | `Hangfire.NetCore`, `WolverineFx.RuntimeCompilation`, OpenTelemetry |
-| `Web` | Executável HTTP da interface administrativa: login pelo Keycloak, página `/rest`, tela do Swagger e repasse para a Api | `Microsoft.AspNetCore.Authentication.OpenIdConnect`, `MudBlazor`, `Yarp.ReverseProxy`, `Swashbuckle.AspNetCore.SwaggerUI`, OpenTelemetry |
+| `Bff` | Executável HTTP do front-end, sem telas: login pelo Keycloak, sessão em cookie, `/bff/sessao`, entrega do app Angular, repasse para a Api, tela do Swagger e página de erro | `Microsoft.AspNetCore.Authentication.OpenIdConnect`, `Yarp.ReverseProxy`, `Swashbuckle.AspNetCore.SwaggerUI`, OpenTelemetry |
+| `Web` | App Angular, fora da `.slnx`: a `/rest`, o menu, o tema e as páginas de aviso | Angular e Angular Material ([pacotes do npm](#pacotes-do-npm)) |
 | `AppHost` | Ambiente local | `Aspire.Hosting.*` |
 
 ## 3. Referências permitidas
@@ -102,8 +127,9 @@ IntegrationHub.Web/
 | `Connectors.Salesforce` (e futuros conectores) | `Application` |
 | `Api` | `Application`, `Persistence`, `Infrastructure`, `Connectors.Salesforce` |
 | `Jobs` | `Application`, `Persistence`, `Infrastructure`, `Connectors.Salesforce` |
-| `Web` | Nada (fala com a Api por HTTP; [ADR-0038](adr/0038-projeto-web-administrativo.md)) |
-| `AppHost` | `Api`, `Jobs`, `Web` (registrados pelo caminho com `AddDotnetProject`, sem referência de projeto; [ADR-0032](adr/0032-aspire-17-ambiente-local.md)) |
+| `Bff` | Nada (fala com a Api por HTTP; [ADR-0040](adr/0040-front-end-angular-com-bff.md)) |
+| `Web` | Nenhum projeto .NET: o app fala só com o Bff, por HTTP |
+| `AppHost` | `Api`, `Jobs` e `Bff` (registrados pelo caminho com `AddDotnetProject`, sem referência de projeto; [ADR-0032](adr/0032-aspire-17-ambiente-local.md)) e o `Web` (pela pasta, com `AddViteApp`, só ao rodar localmente) |
 
 **Proibido:**
 - o `SharedKernel` depender de qualquer pacote ou projeto;
@@ -111,7 +137,7 @@ IntegrationHub.Web/
 - o `Application` depender de `Persistence`, `Infrastructure`, conectores, EF Core ou ASP.NET Core;
 - um conector acessar o banco ou referenciar outro conector;
 - o `Api` e o `Jobs` se referenciarem;
-- o `Web` referenciar qualquer projeto de `src/`.
+- o `Bff` referenciar qualquer projeto de `src/`.
 
 Os testes de arquitetura garantem essas regras ([TESTES.md](TESTES.md#7-testes-de-arquitetura)).
 
@@ -163,8 +189,8 @@ sobrecarga `CreateVersion7(DateTimeOffset)` continua liberada.
 ### `Directory.Packages.props`
 
 Gerenciamento central de pacotes; nenhum `.csproj` declara versão (um `Version` no `PackageReference` dá o erro
-NU1008). Todos são gratuitos. Versões conferidas em 03/12/2026, atualizadas na Fase 1 (09/12/2026) e com os pacotes do
-Web acrescentados na página de status (10/12/2026):
+NU1008). Todos são gratuitos. Versões conferidas em 03/12/2026, atualizadas na Fase 1 (09/12/2026) e revistas na página
+de status e na troca do front-end para o Angular (10/12/2026):
 
 | Pacote | Versão | Licença |
 |---|---|---|
@@ -172,28 +198,29 @@ Web acrescentados na página de status (10/12/2026):
 | `Hangfire.Core`, `Hangfire.AspNetCore`, `Hangfire.NetCore` | 1.8.25 | LGPL v3 |
 | `Hangfire.PostgreSql` | 1.21.1 | LGPL v3 |
 | `Swashbuckle.AspNetCore` | 11.0.1 (usa Microsoft.OpenApi 3.x) | MIT |
-| `Swashbuckle.AspNetCore.SwaggerUI` (só a tela, no Web) | 11.0.1 | MIT |
-| `MudBlazor` (componentes do Web) | 9.15.0 | MIT |
-| `Yarp.ReverseProxy` (repasse do Swagger no Web) | 2.3.0 (publica até `net8.0` e roda no .NET 10) | MIT |
-| `Microsoft.AspNetCore.Authentication.OpenIdConnect` (login do Web) | 10.0.15 | MIT |
+| `Swashbuckle.AspNetCore.SwaggerUI` (só a tela, no Bff) | 11.0.1 | MIT |
+| `Yarp.ReverseProxy` (repasse para a Api e, no dev, para o `ng serve`, no Bff) | 2.3.0 (publica até `net8.0` e roda no .NET 10) | MIT |
+| `Microsoft.AspNetCore.Authentication.OpenIdConnect` (login do Bff) | 10.0.16 | MIT |
 | `Asp.Versioning.Mvc`, `Asp.Versioning.Mvc.ApiExplorer` | 10.2.1 | MIT |
 | `Scrutor` | 7.0.0 | MIT |
 | `FluentValidation` | 12.2.0 | Apache 2.0 |
 | `CsvHelper` | 34.1.0 (a 34 reescreveu a configuração; exemplos da 33 não compilam) | MS-PL / Apache 2.0 |
-| `Microsoft.EntityFrameworkCore`, `.Design` | 10.0.15 | MIT |
+| `Microsoft.EntityFrameworkCore`, `.Design` | 10.0.16 | MIT |
 | `Npgsql.EntityFrameworkCore.PostgreSQL`, `Npgsql.OpenTelemetry` | 10.0.4 | PostgreSQL |
 | `EFCore.NamingConventions` | 10.0.1 | Apache 2.0 |
-| `Microsoft.AspNetCore.Authentication.JwtBearer`, `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore` | 10.0.15 | MIT |
-| `Microsoft.Extensions.Options.ConfigurationExtensions`, `Microsoft.Extensions.Options.DataAnnotations` | 10.0.15 | MIT |
+| `Microsoft.AspNetCore.Authentication.JwtBearer`, `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore` | 10.0.16 | MIT |
+| `Microsoft.Extensions.Options.ConfigurationExtensions`, `Microsoft.Extensions.Options.DataAnnotations` | 10.0.16 | MIT |
 | `Microsoft.Extensions.Http.Resilience`, `Microsoft.Extensions.Caching.Hybrid` | 10.x (entram com o conector, na Fase 2) | MIT |
 | `Polly.Core` (a Api trata o `ExecutionRejectedException`) | 8.9.1 | BSD-3 |
 | `RabbitMQ.Client` (health check da Api) | 7.2.2 | Apache 2.0 / MPL 2.0 |
 | `Microsoft.CodeAnalysis.BannedApiAnalyzers` | 5.6.0 | MIT |
-| `Microsoft.Extensions.Hosting`, `Microsoft.Extensions.DependencyInjection` | 10.0.15 | MIT |
+| `Microsoft.Extensions.Hosting`, `Microsoft.Extensions.DependencyInjection` | 10.0.16 | MIT |
+| `Microsoft.Bcl.Cryptography` (Api e Bff), referenciado só para fixar a versão corrigida da dependência do `Microsoft.IdentityModel.Tokens` | 10.0.16 | MIT |
 | `Microsoft.CodeAnalysis.CSharp` (só nos testes de arquitetura) | 5.12.0 | MIT |
 | `Microsoft.CodeAnalysis`, `Microsoft.CodeAnalysis.Scripting` (só nos testes de arquitetura e de integração, para alinhar o Roslyn acima do 5.0.0 que o `WolverineFx.RuntimeCompilation` fixa) | 5.12.0 | MIT |
 | `OpenTelemetry.Extensions.Hosting`, `.Exporter.OpenTelemetryProtocol` e as instrumentações de ASP.NET Core, HttpClient e runtime | 1.21.0 | Apache 2.0 |
 | `Aspire.Hosting.AppHost`, `.Dotnet`, `.PostgreSQL`, `.RabbitMQ` | 17.0.0 ([ADR-0032](adr/0032-aspire-17-ambiente-local.md)) | MIT |
+| `Aspire.Hosting.JavaScript` (o app Angular no AppHost, com `AddViteApp`) | 17.0.0 | MIT |
 | `Aspire.Hosting.Keycloak` | 17.0.0-preview.1.26567.5 (só existe em preview) | MIT |
 | `xunit.v3` | 4.0.3 (xUnit v3 sobre o Microsoft.Testing.Platform v2) | Apache 2.0 |
 | `Microsoft.Extensions.TimeProvider.Testing` | 10.11.1 | MIT |
@@ -202,12 +229,37 @@ Web acrescentados na página de status (10/12/2026):
 | `Testcontainers.PostgreSql`, `Testcontainers.RabbitMq` | 4.17.0 | MIT |
 | `Alba` | 9.0.0 | Apache 2.0 |
 | `WireMock.Net` | 2.36.0 | Apache 2.0 |
-| `Microsoft.AspNetCore.Mvc.Testing` (testes de integração e do Web, com o Alba) | 10.0.15 | MIT |
-| `bunit` (componentes do Web) | 2.15.2 | MIT |
+| `Microsoft.AspNetCore.Mvc.Testing` (testes de integração e do Bff, com o Alba) | 10.0.16 | MIT |
+| `AngleSharp` (lê o HTML da página de erro nos testes do Bff) | 1.10.1 | MIT |
 | `TngTech.ArchUnitNET` (+ `.xUnitV3`) | 0.13.5 (fora por enquanto; [ADR-0037](adr/0037-testes-de-arquitetura-proprios.md)) | Apache 2.0 |
 
 **Atualizar pacote:** só com motivo, uma biblioteca por vez, lendo as notas da versão. O WolverineFx 6 e 7 exige .NET 9
 ou 10.
+
+### Pacotes do npm
+
+Os do app Angular (`src/IntegrationHub.Web`). O `package.json` traz a faixa aceita (`^22.3.0`), e o `package-lock.json`, a
+versão instalada, que é a da tabela; o `npm ci` instala exatamente a do lock. Todos são gratuitos e de licença aberta.
+
+| Pacote | Versão | Licença |
+|---|---|---|
+| `@angular/core`, `@angular/common`, `@angular/compiler`, `@angular/forms`, `@angular/platform-browser`, `@angular/router` | 22.3.3 | MIT |
+| `@angular/material`, `@angular/cdk` (componentes e harnesses) | 22.3.3 | MIT |
+| `@angular/cli`, `@angular/build` (build, `ng serve` e o runner dos testes) | 22.3.1 | MIT |
+| `@angular/compiler-cli` | 22.3.3 | MIT |
+| `material-icons` (fonte outlined dos ícones, servida pelo app) | 1.13.14 | Apache-2.0 |
+| `rxjs` | 7.8.2 | Apache-2.0 |
+| `tslib` | 2.9.1 | 0BSD |
+| `typescript` | 6.0.3 | Apache-2.0 |
+| `angular-eslint` (lint do Angular) | 22.8.0 | MIT |
+| `eslint`, `@eslint/js`, `typescript-eslint` | 10.16.0, 10.0.1 e 8.75.0 | MIT |
+| `knip` (código, exports e dependências sem uso) | 6.55.0 | ISC |
+| `vitest` (runner dos testes, pelo Angular CLI) | 5.1.2 | MIT |
+| `jsdom` (DOM dos testes) | 31.1.0 | MIT |
+| `prettier` (formata o que o `ng generate` cria) | 3.10.2 | MIT |
+
+**Atualizar pacote do npm:** pelo Angular CLI (`ng update`) para o Angular e o Angular Material, que migra o código junto;
+os demais, um por vez, com o build, o lint, o `knip` e os testes verdes depois de cada um.
 
 ## 5. Aspire
 
@@ -218,7 +270,8 @@ Aspire 17 ([ADR-0032](adr/0032-aspire-17-ambiente-local.md)). Toda imagem tem a 
 |---|---|---|---|
 | Api | `integrationhub-api` | — | 5000 |
 | Jobs | `integrationhub-jobs` | — | — |
-| Web | `integrationhub-web` | — | 7110, HTTPS (fixa: é o endereço que o realm aceita na volta do login) |
+| Bff | `integrationhub-bff` | — | 7110, HTTPS (fixa: é o endereço que o realm aceita na volta do login) |
+| Web (app Angular) | `integrationhub-web` | — | Dinâmica (o `ng serve`, só ao rodar localmente; o navegador usa o endereço do Bff) |
 | PostgreSQL | `postgres`, banco `integrationhub-db` | `postgres:18.6` | 5432 (fixa) |
 | pgAdmin | filho do `postgres` | `dpage/pgadmin4:9.19.0` | Dinâmica |
 | RabbitMQ | `rabbitmq` | `rabbitmq:4.4-management` | Dinâmica no host (5672 no container); painel de gestão no dashboard |
@@ -239,3 +292,4 @@ junto (o volume do PostgreSQL, por exemplo, não aceita troca de versão princip
 | Símbolos proibidos | [BannedApiAnalyzers](https://github.com/dotnet/roslyn/blob/main/src/RoslynAnalyzers/Microsoft.CodeAnalysis.BannedApiAnalyzers/BannedApiAnalyzers.Help.md) |
 | Suporte do .NET 10 | [.NET support policy](https://dotnet.microsoft.com/platform/support/policy/dotnet-core) |
 | Versões dos pacotes | [WolverineFx no NuGet](https://www.nuget.org/packages/WolverineFx), [Hangfire.Core](https://www.nuget.org/packages/Hangfire.Core/), [CsvHelper](https://joshclose.github.io/CsvHelper/) |
+| Pacotes do npm | [`npm ci`](https://docs.npmjs.com/cli/commands/npm-ci), [`ng update`](https://angular.dev/cli/update), [Knip](https://knip.dev/) |

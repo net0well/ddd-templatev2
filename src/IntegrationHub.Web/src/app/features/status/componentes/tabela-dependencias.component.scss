@@ -1,0 +1,48 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+:host > .painel {
+  height: 100%;
+  margin-bottom: 0;
+}
+
+// No celular a tabela rola dentro do painel, sem empurrar a página para os lados.
+.tabela-rolagem {
+  overflow-x: auto;
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--ih-linhas-tabela);
+  line-height: 1.5;
+  text-align: left;
+}
+
+th {
+  font-weight: 700;
+  color: var(--ih-texto-secundario);
+  white-space: nowrap;
+}
+
+// No alto da linha, a situação não a deixa mais alta que as outras.
+td .situacao {
+  vertical-align: top;
+}
+
+tbody tr:hover td {
+  background: var(--ih-tabela-hover);
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
