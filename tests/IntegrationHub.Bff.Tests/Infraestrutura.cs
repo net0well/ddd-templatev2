@@ -10,12 +10,14 @@ namespace IntegrationHub.Bff.Tests;
 // Sobe uma vez para todos os testes um coletor OTLP falso, para o BFF não esperar um coletor que não existe a cada
 // host que para, e um Keycloak falso só com o discovery (o teste que precisa do endpoint de token sobe o seu). Cria
 // também o build do app que o BFF serve nos testes, como o do Angular: o index.html, arquivos com hash no nome (o do
-// main em maiúsculas e o de um chunk com letras misturadas) e arquivos sem hash.
+// main em maiúsculas e os dos chunks com letras misturadas, alguns em base64url, com "_" ou "-") e arquivos sem hash.
 public sealed class Infraestrutura : IDisposable
 {
     public const string IndexDoApp = "<!doctype html><html lang=\"pt-BR\"><body><ih-root></ih-root></body></html>";
     public const string ArquivoComHash = "main-AJCACF4A.js";
     public const string ChunkComHash = "chunk-CaprhUjt.js";
+    public const string ChunkComSublinhadoNoHash = "chunk-Ca_rhUjt.js";
+    public const string ChunkComHifenNoHash = "chunk-Ca-rhUjt.js";
     public const string ConteudoComHash = "console.log('app de teste');";
     public const string ArquivoSemHash = "favicon.ico";
     public const string FonteSemHash = "x-outlined.woff2";
@@ -32,6 +34,8 @@ public sealed class Infraestrutura : IDisposable
         File.WriteAllText(Path.Combine(PastaBuild, "index.html"), IndexDoApp);
         File.WriteAllText(Path.Combine(PastaBuild, ArquivoComHash), ConteudoComHash);
         File.WriteAllText(Path.Combine(PastaBuild, ChunkComHash), ConteudoComHash);
+        File.WriteAllText(Path.Combine(PastaBuild, ChunkComSublinhadoNoHash), ConteudoComHash);
+        File.WriteAllText(Path.Combine(PastaBuild, ChunkComHifenNoHash), ConteudoComHash);
         File.WriteAllBytes(Path.Combine(PastaBuild, ArquivoSemHash), [0, 0, 1, 0]);
         File.WriteAllBytes(Path.Combine(PastaBuild, FonteSemHash), [0, 1, 0, 0]);
     }

@@ -68,12 +68,17 @@ public sealed class SpaEndpointsTests(Infraestrutura infraestrutura, BffTeste bf
         rota.Context.Response.Headers.CacheControl.ToString().ShouldBe("no-cache");
         index.Context.Response.Headers.CacheControl.ToString().ShouldBe("no-cache");
         (await index.ReadAsTextAsync()).ShouldBe(Infraestrutura.IndexDoApp);
-        // O main e os estilos levam o hash em maiúsculas; os chunks lazy, com letras misturadas.
-        foreach (var arquivo in new[] { Infraestrutura.ArquivoComHash, Infraestrutura.ChunkComHash })
+        // O main e os estilos levam o hash em maiúsculas; os chunks lazy, com letras misturadas e, no base64url, "_" e "-".
+        // O cache longo é só do navegador: um cache compartilhado entregaria o arquivo sem sessão.
+        foreach (var arquivo in new[]
+                 {
+                     Infraestrutura.ArquivoComHash, Infraestrutura.ChunkComHash, Infraestrutura.ChunkComSublinhadoNoHash,
+                     Infraestrutura.ChunkComHifenNoHash,
+                 })
         {
             var comHash = await AbrirAsync("/" + arquivo, sessao, 200);
 
-            comHash.Context.Response.Headers.CacheControl.ToString().ShouldBe("public, max-age=31536000, immutable", arquivo);
+            comHash.Context.Response.Headers.CacheControl.ToString().ShouldBe("private, max-age=31536000, immutable", arquivo);
             comHash.Context.Response.ContentType.ShouldNotBeNull().ShouldContain("javascript", customMessage: arquivo);
             (await comHash.ReadAsTextAsync()).ShouldBe(Infraestrutura.ConteudoComHash, arquivo);
         }

@@ -32,18 +32,18 @@ public static partial class SpaEndpoints
     }
 
     // O index.html é sempre revalidado, para o navegador pegar o build novo; os arquivos com hash no nome mudam de nome
-    // a cada build e podem ficar no cache.
+    // a cada build e podem ficar no cache, só no do navegador: um cache compartilhado os entregaria sem sessão.
     private static void DefinirCache(StaticFileResponseContext contexto)
     {
         if (contexto.File.Name == Index)
             contexto.Context.Response.Headers.CacheControl = "no-cache";
         else if (ArquivoComHash().IsMatch(contexto.File.Name))
-            contexto.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+            contexto.Context.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
     }
 
-    // Nome que o build do Angular gera: main-AJCACF4A.js, styles-EV4FERET.css e, nos chunks, letras misturadas
-    // (chunk-CaprhUjt.js). Oito letras ou dígitos com ao menos uma maiúscula ou um dígito: um nome comum todo em
-    // minúsculas (x-outlined.woff2) não é hash.
-    [GeneratedRegex("-(?![a-z]{8}\\.)[A-Za-z0-9]{8}\\.[a-z0-9]+$")]
+    // Nome que o build do Angular gera: main-AJCACF4A.js, styles-EV4FERET.css e, nos chunks, o hash em base64url
+    // (chunk-CaprhUjt.js, chunk-Ca_rhUjt.js, chunk-Ca-rhUjt.js). Oito caracteres de letras, dígitos, "_" ou "-", com ao
+    // menos um que não seja minúscula: um nome comum todo em minúsculas (x-outlined.woff2) não é hash.
+    [GeneratedRegex("-(?![a-z]{8}\\.)[A-Za-z0-9_-]{8}\\.[a-z0-9]+$")]
     private static partial Regex ArquivoComHash();
 }
