@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using Bunit;
+using IntegrationHub.Web.Authentication;
 using IntegrationHub.Web.Components.Layout;
 
 namespace IntegrationHub.Web.Tests.Components;
@@ -13,6 +14,7 @@ public sealed class MenuLateralTests : BunitContext
     public void DeveTerAsSecoesEOsItens_QuandoRenderizarOMenu()
     {
         Tela.Preparar(this, "Development", LinksDoDesenvolvimento);
+        Entrar(this, admin: true);
 
         var menu = Render<MenuLateral>();
 
@@ -31,6 +33,7 @@ public sealed class MenuLateralTests : BunitContext
     public void DeveDesabilitarOsItensEmBreve_QuandoRenderizarOMenu()
     {
         Tela.Preparar(this, "Development", LinksDoDesenvolvimento);
+        Entrar(this, admin: true);
 
         var menu = Render<MenuLateral>();
 
@@ -55,6 +58,7 @@ public sealed class MenuLateralTests : BunitContext
         {
             using var contexto = new BunitContext();
             Tela.Preparar(contexto, ambiente, ("Grafana", "https://grafana.exemplo.com/d/hub"));
+            Entrar(contexto, admin: true);
 
             var menu = contexto.Render<MenuLateral>();
 
@@ -67,6 +71,7 @@ public sealed class MenuLateralTests : BunitContext
     public void DeveMostrarOsLinksDeObservabilidadeEmNovaAba_QuandoHouverLinks()
     {
         Tela.Preparar(this, "Development", ("Grafana", "https://grafana.exemplo.com/d/hub"), ("Painel do Aspire", "https://localhost:17044"));
+        Entrar(this, admin: true);
 
         var menu = Render<MenuLateral>();
 
@@ -83,6 +88,7 @@ public sealed class MenuLateralTests : BunitContext
     public void DeveAbrirOPainelDoAspireJaAutenticado_QuandoOLinkTrouxerOToken()
     {
         Tela.Preparar(this, "Development", ("Painel do Aspire", "https://localhost:17044/login?t=token-de-teste"));
+        Entrar(this, admin: true);
 
         var menu = Render<MenuLateral>();
 
@@ -96,11 +102,40 @@ public sealed class MenuLateralTests : BunitContext
     public void DeveOmitirOsLinksDeObservabilidade_QuandoNaoHouverLinks()
     {
         Tela.Preparar(this, "Development");
+        Entrar(this, admin: true);
 
         var menu = Render<MenuLateral>();
 
         menu.FindAll("a[target]").ShouldBeEmpty();
         Secoes(menu).Last().ShouldBe("Ferramentas: Swagger");
+    }
+
+    [Fact]
+    public void DeveDesabilitarAsFerramentasSemEnderecoNemToken_QuandoOUsuarioNaoTiverHubAdmin()
+    {
+        Tela.Preparar(this, "Development", ("Painel do Aspire", "https://localhost:17044/login?t=token-de-teste"));
+        Entrar(this, admin: false);
+
+        var menu = Render<MenuLateral>();
+
+        Secoes(menu).Last().ShouldBe("Ferramentas: Swagger, Painel do Aspire");
+        foreach (var item in new[] { Link(menu, "Swagger"), Link(menu, "Painel do Aspire") })
+        {
+            item.HasAttribute("href").ShouldBeFalse();
+            item.ClassList.ShouldContain("mud-nav-link-disabled");
+        }
+
+        menu.Markup.ShouldNotContain("token-de-teste");
+        menu.Markup.ShouldNotContain("/swagger");
+        Link(menu, "Status").GetAttribute("href").ShouldBe("/rest");
+    }
+
+    private static void Entrar(BunitContext contexto, bool admin)
+    {
+        var autorizacao = contexto.AddAuthorization();
+        autorizacao.SetAuthorized(admin ? "admin.teste" : "consulta.teste");
+        if (admin)
+            autorizacao.SetPolicies(Politicas.HubAdmin);
     }
 
     // "Seção: item, item", com os itens que vêm logo depois do título de cada seção.

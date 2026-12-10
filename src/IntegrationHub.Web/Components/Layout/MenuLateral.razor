@@ -1,3 +1,4 @@
+@using IntegrationHub.Web.Authentication
 @using IntegrationHub.Web.Options
 @using Microsoft.Extensions.Options
 @inject IOptions<ObservabilidadeOptions> Observabilidade
@@ -23,12 +24,24 @@
     </MudNavMenu>
     <div class="menu-secao">Ferramentas</div>
     <MudNavMenu Dense="true">
-        <MudNavLink Href="/swagger" Icon="@Icons.Material.Outlined.Api">Swagger</MudNavLink>
-        @foreach (var link in Observabilidade.Value.Links)
-        {
-            <MudNavLink Href="@link.Url" Target="_blank" Rel="noopener noreferrer" Icon="@Icons.Material.Outlined.Insights">
-                @link.Nome <MudIcon Icon="@Icons.Material.Outlined.OpenInNew" Class="externo" />
-            </MudNavLink>
-        }
+        <AuthorizeView Policy="@Politicas.HubAdmin">
+            <Authorized>
+                <MudNavLink Href="/swagger" Icon="@Icons.Material.Outlined.Api">Swagger</MudNavLink>
+                @foreach (var link in Observabilidade.Value.Links)
+                {
+                    <MudNavLink Href="@link.Url" Target="_blank" Rel="noopener noreferrer" Icon="@Icons.Material.Outlined.Insights">
+                        @link.Nome <MudIcon Icon="@Icons.Material.Outlined.OpenInNew" Class="externo" />
+                    </MudNavLink>
+                }
+            </Authorized>
+            <NotAuthorized>
+                @* Sem o hub.admin, os itens aparecem desabilitados e sem endereço: o link do painel do Aspire leva o token. *@
+                <MudNavLink Disabled="true" Icon="@Icons.Material.Outlined.Api" title="Disponível para hub.admin">Swagger</MudNavLink>
+                @foreach (var link in Observabilidade.Value.Links)
+                {
+                    <MudNavLink Disabled="true" Icon="@Icons.Material.Outlined.Insights" title="Disponível para hub.admin">@link.Nome</MudNavLink>
+                }
+            </NotAuthorized>
+        </AuthorizeView>
     </MudNavMenu>
 </nav>
