@@ -82,6 +82,23 @@ public sealed class PainelStatusTests
     }
 
     [Fact]
+    public void DeveAbreviarOCommit_QuandoAVersaoTrouxerOCommitCompleto()
+    {
+        const string completa = "1.0.0+5a613dc786a38e00d86c4b11df0cfbc5c673c148";
+
+        var comCommitCompleto = Painel(Status() with { Versao = completa });
+        var comCommitCurto = Painel(Status() with { Versao = "1.0.0+0de3ba1" });
+        var semCommit = Painel(Status() with { Versao = "1.0.0" });
+        var semStatus = Painel(null);
+
+        comCommitCompleto.Versao.ShouldBe("1.0.0+5a613dc");
+        comCommitCompleto.VersaoCompleta.ShouldBe(completa);
+        comCommitCurto.Versao.ShouldBe("1.0.0+0de3ba1");
+        semCommit.Versao.ShouldBe("1.0.0");
+        semStatus.VersaoCompleta.ShouldBeNull();
+    }
+
+    [Fact]
     public void DeveCalcularASituacaoGeral_QuandoMontarOPainel()
     {
         var operacional = Painel(Status(Conectada("PostgreSQL", 12), Conectada("RabbitMQ", 8), Conectada("Keycloak", 41)));

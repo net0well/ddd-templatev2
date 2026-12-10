@@ -30,7 +30,10 @@ public sealed class PainelStatus(ResultadoConsulta resultado, TimeSpan intervalo
 
     public string Versao => _status is null ? Traco
         : string.IsNullOrWhiteSpace(_status.Versao) ? NaoInformada
-        : _status.Versao;
+        : AbreviarCommit(_status.Versao);
+
+    // A versão inteira, para quem passar o mouse no campo; nula quando não há versão.
+    public string? VersaoCompleta => _status?.Versao is { } versao && !string.IsNullOrWhiteSpace(versao) ? versao : null;
 
     public string DataDaVersao => _status is null ? Traco
         : _status.DataDaVersao is { } data ? FormatarData(data)
@@ -71,6 +74,14 @@ public sealed class PainelStatus(ResultadoConsulta resultado, TimeSpan intervalo
                 _ => $"{comErro.Count} dependências com erro: {string.Join(", ", comErro)}.",
             };
         }
+    }
+
+    // "1.0.0+5a613dc786a3..." vira "1.0.0+5a613dc": o commit completo quebraria a linha do campo.
+    private static string AbreviarCommit(string versao)
+    {
+        var separador = versao.IndexOf('+', StringComparison.Ordinal);
+
+        return separador >= 0 && versao.Length - separador - 1 > 7 ? versao[..(separador + 8)] : versao;
     }
 
     private static string FormatarData(DateTimeOffset data) =>
