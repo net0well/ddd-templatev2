@@ -9,7 +9,7 @@ using WireMock.Server;
 namespace IntegrationHub.Web.Tests.Status;
 
 // Api falsa no WireMock no lugar do GET /api/v1/status, com o JSON que a Api devolve (camelCase, enum em texto).
-public sealed class ClienteDaApiTests(Infraestrutura infraestrutura)
+public sealed class StatusClientTests(Infraestrutura infraestrutura)
 {
     private const string CaminhoDoStatus = "/api/v1/status";
     private static readonly Guid MapeamentoDoStatus = Guid.Parse("9c1e7a52-3d4b-4f60-8a71-2b5c6d7e8f90");
@@ -44,7 +44,7 @@ public sealed class ClienteDaApiTests(Infraestrutura infraestrutura)
     {
         using var api = WireMockServer.Start();
         await using var host = await IniciarAsync(api);
-        var cliente = host.Services.GetRequiredService<ClienteDaApi>();
+        var cliente = host.Services.GetRequiredService<StatusClient>();
         var cancelamento = TestContext.Current.CancellationToken;
 
         Responder(api, 200, StatusComData);
@@ -62,7 +62,7 @@ public sealed class ClienteDaApiTests(Infraestrutura infraestrutura)
         comData.Ambiente.ShouldBe("Production");
         comData.Versao.ShouldBe("1.0.0+0de3ba1");
         comData.DataDaVersao.ShouldBe(new DateTimeOffset(2026, 12, 9, 21, 14, 3, TimeSpan.Zero));
-        comData.Dependencias.ShouldBe([new DependenciaDaApi("PostgreSQL", "Conectado", 12), new DependenciaDaApi("RabbitMQ", "Erro", 3002)]);
+        comData.Dependencias.ShouldBe([new DependenciaDto("PostgreSQL", "Conectado", 12), new DependenciaDto("RabbitMQ", "Erro", 3002)]);
         comData.Conectores.ShouldBe(["Salesforce"]);
 
         semData.ShouldNotBeNull();
@@ -78,10 +78,10 @@ public sealed class ClienteDaApiTests(Infraestrutura infraestrutura)
     {
         using var api = WireMockServer.Start();
         await using var host = await IniciarAsync(api);
-        var cliente = host.Services.GetRequiredService<ClienteDaApi>();
+        var cliente = host.Services.GetRequiredService<StatusClient>();
         // Limite menor que os 10 s do Web, para o teste não esperar 10 s; os 10 s são conferidos no fim.
         using var httpComLimiteCurto = new HttpClient { BaseAddress = new Uri(api.Url!), Timeout = TimeSpan.FromSeconds(1) };
-        var clienteComLimiteCurto = new ClienteDaApi(httpComLimiteCurto);
+        var clienteComLimiteCurto = new StatusClient(httpComLimiteCurto);
         var cancelamento = TestContext.Current.CancellationToken;
 
         Responder(api, 500, """{ "title": "Erro interno" }""");
@@ -97,7 +97,7 @@ public sealed class ClienteDaApiTests(Infraestrutura infraestrutura)
         com401.ShouldBeNull();
         comAtraso.ShouldBeNull();
         comPortaFechada.ShouldBeNull();
-        using var httpDoWeb = host.Services.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(ClienteDaApi));
+        using var httpDoWeb = host.Services.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(StatusClient));
         httpDoWeb.Timeout.ShouldBe(TimeSpan.FromSeconds(10));
     }
 
@@ -106,7 +106,7 @@ public sealed class ClienteDaApiTests(Infraestrutura infraestrutura)
     {
         using var api = WireMockServer.Start();
         await using var host = await IniciarAsync(api);
-        var cliente = host.Services.GetRequiredService<ClienteDaApi>();
+        var cliente = host.Services.GetRequiredService<StatusClient>();
         var cancelamento = TestContext.Current.CancellationToken;
 
         Responder(api, 200, "isto não é json");
@@ -127,7 +127,7 @@ public sealed class ClienteDaApiTests(Infraestrutura infraestrutura)
         using var api = WireMockServer.Start();
         Responder(api, 200, StatusComData, atraso: TimeSpan.FromSeconds(2));
         using var http = new HttpClient { BaseAddress = new Uri(api.Url!), Timeout = TimeSpan.FromSeconds(10) };
-        var cliente = new ClienteDaApi(http);
+        var cliente = new StatusClient(http);
         using var cancelamento = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         cancelamento.CancelAfter(TimeSpan.FromMilliseconds(200));
 

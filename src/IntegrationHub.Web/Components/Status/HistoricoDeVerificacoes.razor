@@ -31,12 +31,12 @@
 
 @code {
     [Parameter, EditorRequired]
-    public HistoricoDaSessao Historico { get; set; } = default!;
+    public HistoricoSessao Historico { get; set; } = default!;
 
-    private static string Classe(SituacaoDaCelula celula) => celula switch
+    private static string Classe(SituacaoCelula celula) => celula switch
     {
-        SituacaoDaCelula.Conectado => "celula-ok",
-        SituacaoDaCelula.Erro => "celula-erro",
+        SituacaoCelula.Conectado => "celula-ok",
+        SituacaoCelula.Erro => "celula-erro",
         _ => "celula-sem",
     };
 }

@@ -10,7 +10,7 @@ public sealed class ApiOptions : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (!UrlHttp.EhAbsoluta(UrlBase))
+        if (!UrlHelper.EhAbsoluta(UrlBase))
             yield return new ValidationResult($"{Secao}:{nameof(UrlBase)} deve ser uma URL absoluta http ou https.", [nameof(UrlBase)]);
     }
 }

@@ -1,6 +1,6 @@
 namespace IntegrationHub.Web.Status;
 
-public enum SituacaoDaCelula
+public enum SituacaoCelula
 {
     Conectado,
     Erro,

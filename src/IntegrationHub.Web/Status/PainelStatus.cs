@@ -1,23 +1,23 @@
 using System.Globalization;
-using IntegrationHub.Web.Navegacao;
+using IntegrationHub.Web.Navigation;
 
 namespace IntegrationHub.Web.Status;
 
 // O que a /rest mostra de uma consulta. Datas em UTC no formato dd/MM/yyyy HH:mm:ss UTC; sem status (a Api não
 // respondeu), os campos que vêm dela mostram um traço.
-public sealed class PainelDeStatus(ResultadoDaConsulta resultado, TimeSpan intervaloDeAtualizacao)
+public sealed class PainelStatus(ResultadoConsulta resultado, TimeSpan intervaloDeAtualizacao)
 {
     private const string Traco = "—";
     private const string NaoInformada = "não informada";
 
-    private readonly StatusDaApi? _status = resultado.Status;
+    private readonly StatusDto? _status = resultado.Status;
 
     public string VerificadoEm { get; } = FormatarData(resultado.VerificadoEm);
 
     public string IntervaloDeAtualizacao { get; } = FormatarIntervalo(intervaloDeAtualizacao);
 
-    public IReadOnlyList<LinhaDeDependencia> Dependencias { get; } = resultado.Status?.Dependencias
-        .Select(dependencia => new LinhaDeDependencia(
+    public IReadOnlyList<LinhaDependencia> Dependencias { get; } = resultado.Status?.Dependencias
+        .Select(dependencia => new LinhaDependencia(
             dependencia.Nome,
             dependencia.Conectada ? "Conectado" : "Erro",
             dependencia.TempoDeRespostaEmMs.ToString(CultureInfo.InvariantCulture) + " ms",
@@ -89,7 +89,7 @@ public sealed class PainelDeStatus(ResultadoDaConsulta resultado, TimeSpan inter
     // "Produção (Production)"; sem rótulo em português, só o nome.
     private static string ComRotulo(string ambiente)
     {
-        var rotulo = RotulosDeAmbiente.Rotulo(ambiente);
+        var rotulo = RotulosAmbiente.Rotulo(ambiente);
 
         return rotulo == ambiente ? ambiente : $"{rotulo} ({ambiente})";
     }

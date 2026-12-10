@@ -160,12 +160,12 @@ public static class DependencyInjection
     // A Api que não responde em 10 s conta como indisponível naquela consulta.
     private static void AdicionarStatus(WebApplicationBuilder builder)
     {
-        builder.Services.AddHttpClient<ClienteDaApi>((servicos, http) =>
+        builder.Services.AddHttpClient<StatusClient>((servicos, http) =>
         {
             http.BaseAddress = new Uri(servicos.GetRequiredService<IOptions<ApiOptions>>().Value.UrlBase);
             http.Timeout = TimeSpan.FromSeconds(10);
         });
-        builder.Services.AddScoped<IConsultaDeStatus, ConsultaDeStatus>();
+        builder.Services.AddScoped<IStatusService, StatusService>();
     }
 
     // Configuração inválida impede a subida; a mensagem de cada erro nomeia a chave.
@@ -191,9 +191,9 @@ public static class DependencyInjection
     private static void MapearRepasseParaAApi(WebApplication app)
     {
         var api = app.Services.GetRequiredService<IOptions<ApiOptions>>().Value.UrlBase;
-        app.MapForwarder("/swagger/{versao}/swagger.json", api, TransformacaoDoRepasse.Configurar)
+        app.MapForwarder("/swagger/{versao}/swagger.json", api, ApiForwardingTransform.Configurar)
             .RequireAuthorization(Politicas.HubAdminApi);
-        app.MapForwarder("/api/{**caminho}", api, TransformacaoDoRepasse.Configurar)
+        app.MapForwarder("/api/{**caminho}", api, ApiForwardingTransform.Configurar)
             .RequireAuthorization(Politicas.HubAdminApi);
     }
 
@@ -206,7 +206,7 @@ public static class DependencyInjection
             {
                 foreach (var versao in versoes)
                     opcoes.SwaggerEndpoint($"/swagger/{versao}/swagger.json", versao);
-                opcoes.UseRequestInterceptor($"(req) => {{ req.headers['{TransformacaoDoRepasse.CabecalhoCsrf}'] = '1'; return req; }}");
+                opcoes.UseRequestInterceptor($"(req) => {{ req.headers['{ApiForwardingTransform.CabecalhoCsrf}'] = '1'; return req; }}");
             })
             .RequireAuthorization(Politicas.HubAdmin);
     }

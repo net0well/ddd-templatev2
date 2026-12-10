@@ -4,14 +4,14 @@ namespace IntegrationHub.Web.Status;
 
 // Últimas verificações de uma aba da /rest (a página cria um por circuito), para os gráficos e o Resumo. Horas em UTC;
 // os valores que não dá para calcular (nenhuma verificação ou nenhuma resposta da Api) voltam nulos.
-public sealed class HistoricoDaSessao
+public sealed class HistoricoSessao
 {
     private const int Limite = 60;
     private const int PosicoesEntreHoras = 20;
     private const int PosicoesLivresAntesDeAgora = 12;
     private static readonly NumberFormatInfo VirgulaDecimal = new() { NumberDecimalSeparator = "," };
 
-    private readonly Queue<ResultadoDaConsulta> _verificacoes = new();
+    private readonly Queue<ResultadoConsulta> _verificacoes = new();
 
     public int Quantidade => _verificacoes.Count;
 
@@ -37,8 +37,8 @@ public sealed class HistoricoDaSessao
             .Select(verificacao => Hora(verificacao.VerificadoEm, "HH:mm"))
             .ToList();
 
-    public IReadOnlyList<SerieDeTempo> Series =>
-        Dependencias.Select(nome => new SerieDeTempo(
+    public IReadOnlyList<SerieTempo> Series =>
+        Dependencias.Select(nome => new SerieTempo(
                 nome,
                 Respondidas.Select(status => Dependencia(status, nome)?.TempoDeRespostaEmMs).ToList()))
             .ToList();
@@ -80,25 +80,25 @@ public sealed class HistoricoDaSessao
 
     // Eixo das células do histórico: a hora (HH:mm) da verificação a cada 20 posições (23:10, 23:20 e 23:30 numa sessão
     // cheia de 30 s) e "agora" na mais recente; a hora que ficaria em cima de "agora" sai.
-    public IReadOnlyList<MarcaDoEixo> MarcasDoEixo
+    public IReadOnlyList<MarcaEixo> MarcasDoEixo
     {
         get
         {
             var verificacoes = _verificacoes.ToList();
-            var marcas = new List<MarcaDoEixo>();
+            var marcas = new List<MarcaEixo>();
             for (var posicao = 0; posicao < verificacoes.Count - PosicoesLivresAntesDeAgora; posicao += PosicoesEntreHoras)
-                marcas.Add(new MarcaDoEixo(posicao, Hora(verificacoes[posicao].VerificadoEm, "HH:mm")));
+                marcas.Add(new MarcaEixo(posicao, Hora(verificacoes[posicao].VerificadoEm, "HH:mm")));
             if (verificacoes.Count > 0)
-                marcas.Add(new MarcaDoEixo(verificacoes.Count - 1, "agora"));
+                marcas.Add(new MarcaEixo(verificacoes.Count - 1, "agora"));
 
             return marcas;
         }
     }
 
     // A sessão encerrada não é uma verificação: a página vai para o login.
-    public void Registrar(ResultadoDaConsulta resultado)
+    public void Registrar(ResultadoConsulta resultado)
     {
-        if (resultado.Situacao == SituacaoDaConsulta.SessaoEncerrada)
+        if (resultado.Situacao == SituacaoConsulta.SessaoEncerrada)
             return;
 
         _verificacoes.Enqueue(resultado);
@@ -107,31 +107,31 @@ public sealed class HistoricoDaSessao
     }
 
     // Uma célula por verificação guardada; sem a dependência na resposta, a célula fica sem resposta.
-    public IReadOnlyList<SituacaoDaCelula> Celulas(string dependencia) =>
+    public IReadOnlyList<SituacaoCelula> Celulas(string dependencia) =>
         _verificacoes.Select(verificacao => Celula(verificacao, dependencia)).ToList();
 
     // Conectado ÷ verificações em que a Api respondeu com a dependência, com até uma casa decimal ("96,7%", "100%").
     public string? DisponibilidadeDe(string dependencia)
     {
-        var respondidas = Celulas(dependencia).Where(celula => celula != SituacaoDaCelula.SemResposta).ToList();
+        var respondidas = Celulas(dependencia).Where(celula => celula != SituacaoCelula.SemResposta).ToList();
 
         return respondidas.Count == 0
             ? null
-            : Percentual(respondidas.Count(celula => celula == SituacaoDaCelula.Conectado), respondidas.Count);
+            : Percentual(respondidas.Count(celula => celula == SituacaoCelula.Conectado), respondidas.Count);
     }
 
-    private IEnumerable<StatusDaApi> Respondidas => _verificacoes.Select(verificacao => verificacao.Status).OfType<StatusDaApi>();
+    private IEnumerable<StatusDto> Respondidas => _verificacoes.Select(verificacao => verificacao.Status).OfType<StatusDto>();
 
-    private static SituacaoDaCelula Celula(ResultadoDaConsulta verificacao, string dependencia)
+    private static SituacaoCelula Celula(ResultadoConsulta verificacao, string dependencia)
     {
         var encontrada = verificacao.Status is null ? null : Dependencia(verificacao.Status, dependencia);
         if (encontrada is null)
-            return SituacaoDaCelula.SemResposta;
+            return SituacaoCelula.SemResposta;
 
-        return encontrada.Conectada ? SituacaoDaCelula.Conectado : SituacaoDaCelula.Erro;
+        return encontrada.Conectada ? SituacaoCelula.Conectado : SituacaoCelula.Erro;
     }
 
-    private static DependenciaDaApi? Dependencia(StatusDaApi status, string nome) =>
+    private static DependenciaDto? Dependencia(StatusDto status, string nome) =>
         status.Dependencias.FirstOrDefault(dependencia => dependencia.Nome == nome);
 
     private static string Percentual(int parte, int total) =>

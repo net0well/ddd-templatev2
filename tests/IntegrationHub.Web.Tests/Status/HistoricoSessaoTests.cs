@@ -4,18 +4,18 @@ namespace IntegrationHub.Web.Tests.Status;
 
 // Uma verificação a cada 30 s a partir de 23:10:30 UTC, com o horário de Brasília na hora da consulta (as horas do
 // histórico saem em UTC).
-public sealed class HistoricoDaSessaoTests
+public sealed class HistoricoSessaoTests
 {
     private static readonly DateTimeOffset Inicio = new(2026, 12, 9, 20, 10, 30, TimeSpan.FromHours(-3));
 
     [Fact]
     public void DeveGuardarAsUltimas60Verificacoes_QuandoRegistrar()
     {
-        var historico = new HistoricoDaSessao();
+        var historico = new HistoricoSessao();
         historico.Registrar(Respondida(0, Conectada("PostgreSQL", 12), ComErro("RabbitMQ", 3002)));
         for (var indice = 1; indice < 60; indice++)
             historico.Registrar(Respondida(indice, Conectada("PostgreSQL", 12), Conectada("RabbitMQ", 8)));
-        historico.Registrar(new ResultadoDaConsulta(SituacaoDaConsulta.SessaoEncerrada, null, Inicio.AddMinutes(30)));
+        historico.Registrar(new ResultadoConsulta(SituacaoConsulta.SessaoEncerrada, null, Inicio.AddMinutes(30)));
 
         var quantidadeCom60 = historico.Quantidade;
         var celulasCom60 = historico.Celulas("RabbitMQ");
@@ -26,12 +26,12 @@ public sealed class HistoricoDaSessaoTests
         // A sessão encerrada não entrou: a primeira verificação, com o erro, continuava guardada.
         quantidadeCom60.ShouldBe(60);
         celulasCom60.Count.ShouldBe(60);
-        celulasCom60[0].ShouldBe(SituacaoDaCelula.Erro);
+        celulasCom60[0].ShouldBe(SituacaoCelula.Erro);
         desdeCom60.ShouldBe("60 (desde 23:10:30 UTC)");
         disponibilidadeCom60.ShouldBe("98,3% (59 de 60 verificações)");
         historico.Quantidade.ShouldBe(60);
         historico.Celulas("RabbitMQ").Count.ShouldBe(60);
-        historico.Celulas("RabbitMQ").ShouldAllBe(celula => celula == SituacaoDaCelula.Conectado);
+        historico.Celulas("RabbitMQ").ShouldAllBe(celula => celula == SituacaoCelula.Conectado);
         historico.VerificacoesNaSessao.ShouldBe("60 (desde 23:11:00 UTC)");
         historico.DisponibilidadeGeral.ShouldBe("100% (60 de 60 verificações)");
         historico.RotulosDasSeries.Count.ShouldBe(60);
@@ -42,7 +42,7 @@ public sealed class HistoricoDaSessaoTests
     [Fact]
     public void DeveMontarUmaSeriePorDependenciaComAHora_QuandoMontarAsSeries()
     {
-        var historico = new HistoricoDaSessao();
+        var historico = new HistoricoSessao();
         historico.Registrar(Respondida(0, Conectada("PostgreSQL", 10), Conectada("RabbitMQ", 6), Conectada("Keycloak", 32)));
         historico.Registrar(ApiSemResposta(1));
         historico.Registrar(Respondida(2, Conectada("PostgreSQL", 12), ComErro("RabbitMQ", 3001), Conectada("Keycloak", 40)));
@@ -60,24 +60,24 @@ public sealed class HistoricoDaSessaoTests
     [Fact]
     public void DeveMarcarAsCelulasPorSituacao_QuandoMontarOHistorico()
     {
-        var historico = new HistoricoDaSessao();
+        var historico = new HistoricoSessao();
         historico.Registrar(Respondida(0, Conectada("PostgreSQL", 10), Conectada("RabbitMQ", 6)));
         historico.Registrar(Respondida(1, Conectada("PostgreSQL", 12), ComErro("RabbitMQ", 3001)));
         historico.Registrar(ApiSemResposta(2));
         historico.Registrar(Respondida(3, Conectada("PostgreSQL", 11), Conectada("RabbitMQ", 7), ComErro("Redis", 2000)));
 
         historico.Celulas("PostgreSQL").ShouldBe(
-            [SituacaoDaCelula.Conectado, SituacaoDaCelula.Conectado, SituacaoDaCelula.SemResposta, SituacaoDaCelula.Conectado]);
+            [SituacaoCelula.Conectado, SituacaoCelula.Conectado, SituacaoCelula.SemResposta, SituacaoCelula.Conectado]);
         historico.Celulas("RabbitMQ").ShouldBe(
-            [SituacaoDaCelula.Conectado, SituacaoDaCelula.Erro, SituacaoDaCelula.SemResposta, SituacaoDaCelula.Conectado]);
+            [SituacaoCelula.Conectado, SituacaoCelula.Erro, SituacaoCelula.SemResposta, SituacaoCelula.Conectado]);
         historico.Celulas("Redis").ShouldBe(
-            [SituacaoDaCelula.SemResposta, SituacaoDaCelula.SemResposta, SituacaoDaCelula.SemResposta, SituacaoDaCelula.Erro]);
+            [SituacaoCelula.SemResposta, SituacaoCelula.SemResposta, SituacaoCelula.SemResposta, SituacaoCelula.Erro]);
     }
 
     [Fact]
     public void DeveCalcularADisponibilidadeDeCadaDependencia_QuandoHouverVerificacoes()
     {
-        var sessaoCheia = new HistoricoDaSessao();
+        var sessaoCheia = new HistoricoSessao();
         for (var indice = 0; indice < 60; indice++)
         {
             sessaoCheia.Registrar(Respondida(indice,
@@ -85,7 +85,7 @@ public sealed class HistoricoDaSessaoTests
                 indice is 10 or 20 ? ComErro("RabbitMQ", 3002) : Conectada("RabbitMQ", 8),
                 indice % 2 == 0 ? ComErro("Keycloak", 5000) : Conectada("Keycloak", 41)));
         }
-        var comApiSemResposta = new HistoricoDaSessao();
+        var comApiSemResposta = new HistoricoSessao();
         comApiSemResposta.Registrar(Respondida(0, Conectada("PostgreSQL", 10), Conectada("RabbitMQ", 6)));
         comApiSemResposta.Registrar(Respondida(1, Conectada("PostgreSQL", 12), ComErro("RabbitMQ", 3001)));
         comApiSemResposta.Registrar(ApiSemResposta(2));
@@ -103,7 +103,7 @@ public sealed class HistoricoDaSessaoTests
     [Fact]
     public void DeveCalcularADisponibilidadeGeral_QuandoHouverVerificacoes()
     {
-        var sessaoCheia = new HistoricoDaSessao();
+        var sessaoCheia = new HistoricoSessao();
         for (var indice = 0; indice < 60; indice++)
         {
             sessaoCheia.Registrar(indice switch
@@ -113,11 +113,11 @@ public sealed class HistoricoDaSessaoTests
                 _ => Respondida(indice, Conectada("PostgreSQL", 12), Conectada("RabbitMQ", 8)),
             });
         }
-        var umaConectada = new HistoricoDaSessao();
+        var umaConectada = new HistoricoSessao();
         umaConectada.Registrar(Respondida(0, Conectada("PostgreSQL", 12)));
-        var umaSemResposta = new HistoricoDaSessao();
+        var umaSemResposta = new HistoricoSessao();
         umaSemResposta.Registrar(ApiSemResposta(0));
-        var duas = new HistoricoDaSessao();
+        var duas = new HistoricoSessao();
         duas.Registrar(Respondida(0, Conectada("PostgreSQL", 12)));
         duas.Registrar(Respondida(1, ComErro("PostgreSQL", 5000)));
 
@@ -130,13 +130,13 @@ public sealed class HistoricoDaSessaoTests
     [Fact]
     public void DeveCalcularOTempoMedioEAPrimeiraVerificacao_QuandoHouverVerificacoes()
     {
-        var historico = new HistoricoDaSessao();
+        var historico = new HistoricoSessao();
         historico.Registrar(ApiSemResposta(0));
         historico.Registrar(Respondida(1, Conectada("PostgreSQL", 10), Conectada("RabbitMQ", 6), Conectada("Keycloak", 32)));
         historico.Registrar(Respondida(2, Conectada("PostgreSQL", 12), ComErro("RabbitMQ", 3001), Conectada("Keycloak", 40)));
-        var meioMilissegundo = new HistoricoDaSessao();
+        var meioMilissegundo = new HistoricoSessao();
         meioMilissegundo.Registrar(Respondida(0, Conectada("PostgreSQL", 10), Conectada("RabbitMQ", 11)));
-        var soSemResposta = new HistoricoDaSessao();
+        var soSemResposta = new HistoricoSessao();
         soSemResposta.Registrar(ApiSemResposta(0));
 
         // (10 + 6 + 32 + 12 + 3001 + 40) / 6 = 516,8; a verificação sem resposta não entra.
@@ -150,16 +150,16 @@ public sealed class HistoricoDaSessaoTests
     [Fact]
     public void DeveMarcarAsHorasEAgoraNoEixo_QuandoMontarOHistorico()
     {
-        var cheio = new HistoricoDaSessao();
+        var cheio = new HistoricoSessao();
         for (var indice = 0; indice < 60; indice++)
             cheio.Registrar(indice % 2 == 0 ? Respondida(indice, Conectada("PostgreSQL", 12)) : ApiSemResposta(indice));
-        var comTreze = new HistoricoDaSessao();
+        var comTreze = new HistoricoSessao();
         for (var indice = 0; indice < 13; indice++)
             comTreze.Registrar(Respondida(indice, Conectada("PostgreSQL", 12)));
-        var comDoze = new HistoricoDaSessao();
+        var comDoze = new HistoricoSessao();
         for (var indice = 0; indice < 12; indice++)
             comDoze.Registrar(Respondida(indice, Conectada("PostgreSQL", 12)));
-        var comUma = new HistoricoDaSessao();
+        var comUma = new HistoricoSessao();
         comUma.Registrar(ApiSemResposta(0));
 
         // Horas de todas as verificações guardadas, com ou sem resposta da Api, como as células.
@@ -167,14 +167,14 @@ public sealed class HistoricoDaSessaoTests
         comTreze.MarcasDoEixo.ShouldBe([new(0, "23:10"), new(12, "agora")]);
         comDoze.MarcasDoEixo.ShouldBe([new(11, "agora")]);
         comUma.MarcasDoEixo.ShouldBe([new(0, "agora")]);
-        new HistoricoDaSessao().MarcasDoEixo.ShouldBeEmpty();
+        new HistoricoSessao().MarcasDoEixo.ShouldBeEmpty();
     }
 
     [Fact]
     public void DeveFicarSemValores_QuandoNaoHouverVerificacoes()
     {
-        var historico = new HistoricoDaSessao();
-        historico.Registrar(new ResultadoDaConsulta(SituacaoDaConsulta.SessaoEncerrada, null, Inicio));
+        var historico = new HistoricoSessao();
+        historico.Registrar(new ResultadoConsulta(SituacaoConsulta.SessaoEncerrada, null, Inicio));
 
         historico.Quantidade.ShouldBe(0);
         historico.Dependencias.ShouldBeEmpty();
@@ -187,15 +187,15 @@ public sealed class HistoricoDaSessaoTests
         historico.VerificacoesNaSessao.ShouldBeNull();
     }
 
-    private static ResultadoDaConsulta Respondida(int indice, params DependenciaDaApi[] dependencias) =>
-        new(SituacaoDaConsulta.Ok,
-            new StatusDaApi("IntegrationHub", "Production", "1.0.0+0de3ba1", null, dependencias, ["Salesforce"]),
+    private static ResultadoConsulta Respondida(int indice, params DependenciaDto[] dependencias) =>
+        new(SituacaoConsulta.Ok,
+            new StatusDto("IntegrationHub", "Production", "1.0.0+0de3ba1", null, dependencias, ["Salesforce"]),
             Inicio.AddSeconds(30 * indice));
 
-    private static ResultadoDaConsulta ApiSemResposta(int indice) =>
-        new(SituacaoDaConsulta.ApiIndisponivel, null, Inicio.AddSeconds(30 * indice));
+    private static ResultadoConsulta ApiSemResposta(int indice) =>
+        new(SituacaoConsulta.ApiIndisponivel, null, Inicio.AddSeconds(30 * indice));
 
-    private static DependenciaDaApi Conectada(string nome, long tempoEmMs) => new(nome, "Conectado", tempoEmMs);
+    private static DependenciaDto Conectada(string nome, long tempoEmMs) => new(nome, "Conectado", tempoEmMs);
 
-    private static DependenciaDaApi ComErro(string nome, long tempoEmMs) => new(nome, "Erro", tempoEmMs);
+    private static DependenciaDto ComErro(string nome, long tempoEmMs) => new(nome, "Erro", tempoEmMs);
 }

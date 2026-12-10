@@ -15,7 +15,7 @@ public sealed class LogsTests(Infraestrutura infraestrutura)
     {
         const string CaminhoComQuery = "/api/v1/contas?email=maria.silva%40exemplo.com.br&nome=Maria%20Silva";
         const string TokenDoNavegador = "token-falso-do-navegador";
-        var logs = new LogsDeTeste();
+        var logs = new LogsTeste();
         using var api = new ApiFalsa(200, """{"total":1}""");
         await using var host = await WebTeste.IniciarAsync(infraestrutura, builder =>
         {

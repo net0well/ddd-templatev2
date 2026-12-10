@@ -51,7 +51,7 @@ public sealed class RestPaginaTests : BunitContext
         // Antes do MudBlazor, que registra o relógio do sistema quando não há outro.
         Services.AddSingleton<TimeProvider>(_relogio);
         Tela.Preparar(this, "Development", ("Painel do Aspire", "https://localhost:17044"));
-        Services.AddSingleton<IConsultaDeStatus>(_consulta);
+        Services.AddSingleton<IStatusService>(_consulta);
         Services.AddSingleton(Microsoft.Extensions.Options.Options.Create(new StatusOptions { IntervaloDeAtualizacao = TimeSpan.FromSeconds(30) }));
         AddAuthorization().SetAuthorized("admin.teste");
         SetRendererInfo(new RendererInfo("Server", isInteractive: true));
@@ -111,7 +111,7 @@ public sealed class RestPaginaTests : BunitContext
     [Fact]
     public void DeveMostrarOAvisoDeApiIndisponivel_QuandoAConsultaFalhar()
     {
-        _consulta.Responder(new ResultadoDaConsulta(SituacaoDaConsulta.ApiIndisponivel, null, Agora));
+        _consulta.Responder(new ResultadoConsulta(SituacaoConsulta.ApiIndisponivel, null, Agora));
 
         var tela = Renderizar();
         tela.WaitForAssertion(() => tela.FindAll(".aviso").Count.ShouldBe(1));
@@ -146,7 +146,7 @@ public sealed class RestPaginaTests : BunitContext
     [Fact]
     public void DeveVoltarAMostrarOStatus_QuandoAApiVoltar()
     {
-        _consulta.Responder(new ResultadoDaConsulta(SituacaoDaConsulta.ApiIndisponivel, null, Agora));
+        _consulta.Responder(new ResultadoConsulta(SituacaoConsulta.ApiIndisponivel, null, Agora));
         _consulta.Responder(Respondida(Agora.AddSeconds(30)));
         var tela = Renderizar();
         tela.WaitForAssertion(() => tela.FindAll(".aviso").Count.ShouldBe(1));
@@ -165,7 +165,7 @@ public sealed class RestPaginaTests : BunitContext
     public void DeveIrParaOLogin_QuandoASessaoAcabar()
     {
         _consulta.Responder(Respondida(Agora));
-        _consulta.Responder(new ResultadoDaConsulta(SituacaoDaConsulta.SessaoEncerrada, null, Agora.AddSeconds(30)));
+        _consulta.Responder(new ResultadoConsulta(SituacaoConsulta.SessaoEncerrada, null, Agora.AddSeconds(30)));
         var tela = Renderizar();
         tela.WaitForAssertion(() => UltimaVerificacao(tela).ShouldBe("09/12/2026 23:40:12 UTC"));
 
@@ -273,14 +273,14 @@ public sealed class RestPaginaTests : BunitContext
     private static string Texto(IElement elemento) =>
         string.Join(' ', elemento.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-    private static ResultadoDaConsulta Respondida(DateTimeOffset verificadoEm, params (string Nome, string Situacao, long Tempo)[] dependencias)
+    private static ResultadoConsulta Respondida(DateTimeOffset verificadoEm, params (string Nome, string Situacao, long Tempo)[] dependencias)
     {
         var lista = dependencias.Length == 0
             ? [new("PostgreSQL", "Conectado", 12), new("RabbitMQ", "Conectado", 8), new("Keycloak", "Conectado", 41)]
-            : dependencias.Select(dependencia => new DependenciaDaApi(dependencia.Nome, dependencia.Situacao, dependencia.Tempo)).ToList();
+            : dependencias.Select(dependencia => new DependenciaDto(dependencia.Nome, dependencia.Situacao, dependencia.Tempo)).ToList();
 
-        return new ResultadoDaConsulta(SituacaoDaConsulta.Ok,
-            new StatusDaApi("IntegrationHub", "Production", "1.0.0+0de3ba1", new DateTimeOffset(2026, 12, 9, 21, 14, 3, TimeSpan.Zero),
+        return new ResultadoConsulta(SituacaoConsulta.Ok,
+            new StatusDto("IntegrationHub", "Production", "1.0.0+0de3ba1", new DateTimeOffset(2026, 12, 9, 21, 14, 3, TimeSpan.Zero),
                 lista, ["Salesforce"]),
             verificadoEm);
     }

@@ -3,7 +3,7 @@ using IntegrationHub.Web.Status;
 
 namespace IntegrationHub.Web.Tests.Status;
 
-public sealed class PainelDeStatusTests
+public sealed class PainelStatusTests
 {
     private static readonly DateTimeOffset VerificadoEm = new(2026, 12, 9, 23, 40, 12, TimeSpan.Zero);
     private static readonly TimeSpan Intervalo = TimeSpan.FromSeconds(30);
@@ -27,9 +27,9 @@ public sealed class PainelDeStatusTests
 
         painel.Dependencias.ShouldBe(
         [
-            new LinhaDeDependencia("PostgreSQL", "Conectado", "12 ms", Conectada: true),
-            new LinhaDeDependencia("RabbitMQ", "Erro", "3002 ms", Conectada: false),
-            new LinhaDeDependencia("Keycloak", "Conectado", "41 ms", Conectada: true),
+            new LinhaDependencia("PostgreSQL", "Conectado", "12 ms", Conectada: true),
+            new LinhaDependencia("RabbitMQ", "Erro", "3002 ms", Conectada: false),
+            new LinhaDependencia("Keycloak", "Conectado", "41 ms", Conectada: true),
         ]);
     }
 
@@ -41,10 +41,10 @@ public sealed class PainelDeStatusTests
         CultureInfo.CurrentCulture = new CultureInfo("de-DE");
         try
         {
-            var deBrasilia = new PainelDeStatus(
-                new ResultadoDaConsulta(SituacaoDaConsulta.Ok, Status(), new DateTimeOffset(2026, 12, 9, 20, 40, 12, TimeSpan.FromHours(-3))), Intervalo);
-            var semResposta = new PainelDeStatus(
-                new ResultadoDaConsulta(SituacaoDaConsulta.ApiIndisponivel, null, new DateTimeOffset(2026, 1, 5, 8, 3, 9, TimeSpan.Zero)), Intervalo);
+            var deBrasilia = new PainelStatus(
+                new ResultadoConsulta(SituacaoConsulta.Ok, Status(), new DateTimeOffset(2026, 12, 9, 20, 40, 12, TimeSpan.FromHours(-3))), Intervalo);
+            var semResposta = new PainelStatus(
+                new ResultadoConsulta(SituacaoConsulta.ApiIndisponivel, null, new DateTimeOffset(2026, 1, 5, 8, 3, 9, TimeSpan.Zero)), Intervalo);
 
             deBrasilia.VerificadoEm.ShouldBe("09/12/2026 23:40:12 UTC");
             semResposta.VerificadoEm.ShouldBe("05/01/2026 08:03:09 UTC");
@@ -146,14 +146,14 @@ public sealed class PainelDeStatusTests
         painel.VerificadoEm.ShouldBe("09/12/2026 23:40:12 UTC");
     }
 
-    private static PainelDeStatus Painel(StatusDaApi? status, TimeSpan? intervalo = null) =>
-        new(new ResultadoDaConsulta(status is null ? SituacaoDaConsulta.ApiIndisponivel : SituacaoDaConsulta.Ok, status, VerificadoEm),
+    private static PainelStatus Painel(StatusDto? status, TimeSpan? intervalo = null) =>
+        new(new ResultadoConsulta(status is null ? SituacaoConsulta.ApiIndisponivel : SituacaoConsulta.Ok, status, VerificadoEm),
             intervalo ?? Intervalo);
 
-    private static StatusDaApi Status(params DependenciaDaApi[] dependencias) =>
+    private static StatusDto Status(params DependenciaDto[] dependencias) =>
         new("IntegrationHub", "Production", "1.0.0+0de3ba1", new DateTimeOffset(2026, 12, 9, 21, 14, 3, TimeSpan.Zero), dependencias, ["Salesforce"]);
 
-    private static DependenciaDaApi Conectada(string nome, long tempoEmMs) => new(nome, "Conectado", tempoEmMs);
+    private static DependenciaDto Conectada(string nome, long tempoEmMs) => new(nome, "Conectado", tempoEmMs);
 
-    private static DependenciaDaApi ComErro(string nome, long tempoEmMs) => new(nome, "Erro", tempoEmMs);
+    private static DependenciaDto ComErro(string nome, long tempoEmMs) => new(nome, "Erro", tempoEmMs);
 }

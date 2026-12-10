@@ -1,8 +1,8 @@
-namespace IntegrationHub.Web.Navegacao;
+namespace IntegrationHub.Web.Navigation;
 
 // Nome em português dos ambientes do ASP.NET Core (que não diferencia maiúsculas); outro ambiente aparece com o próprio
 // nome.
-public static class RotulosDeAmbiente
+public static class RotulosAmbiente
 {
     private static readonly Dictionary<string, string> Rotulos = new(StringComparer.OrdinalIgnoreCase)
     {

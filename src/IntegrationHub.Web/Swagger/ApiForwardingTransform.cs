@@ -10,7 +10,7 @@ namespace IntegrationHub.Web.Swagger;
 // Chamadas da tela do Swagger repassadas para a Api: a Api recebe o access token da sessão do usuário e nunca os
 // cookies nem o Authorization vindos do navegador. Só a tela do Swagger põe o X-CSRF: 1; um site de fora não consegue
 // mandar esse cabeçalho junto com o cookie da sessão, então a chamada sem ele para aqui.
-public static class TransformacaoDoRepasse
+public static class ApiForwardingTransform
 {
     public const string CabecalhoCsrf = "X-CSRF";
 

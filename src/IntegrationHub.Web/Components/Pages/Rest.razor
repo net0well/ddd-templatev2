@@ -5,7 +5,7 @@
 @using IntegrationHub.Web.Options
 @using IntegrationHub.Web.Status
 @using Microsoft.Extensions.Options
-@inject IConsultaDeStatus Consulta
+@inject IStatusService Consulta
 @inject IOptions<StatusOptions> Opcoes
 @inject TimeProvider Relogio
 @inject NavigationManager Navegacao
@@ -50,16 +50,16 @@
     private const string LoginDeVoltaParaARest = "authentication/login?returnUrl=%2Frest";
 
     // Cada aba tem o seu histórico, que recomeça quando a página é recarregada.
-    private readonly HistoricoDaSessao _historico = new();
+    private readonly HistoricoSessao _historico = new();
     private readonly CancellationTokenSource _cancelamento = new();
     private PeriodicTimer? _timer;
-    private PainelDeStatus? _painel;
+    private PainelStatus? _painel;
     private bool _consultando;
 
     // A consulta feita na pré-renderização vai junto com a página: o circuito mostra o mesmo resultado em vez de
     // consultar a Api de novo.
     [PersistentState]
-    public ResultadoDaConsulta? PrimeiraConsulta { get; set; }
+    public ResultadoConsulta? PrimeiraConsulta { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -109,15 +109,15 @@
         StateHasChanged();
     }
 
-    private void Mostrar(ResultadoDaConsulta resultado)
+    private void Mostrar(ResultadoConsulta resultado)
     {
-        if (resultado.Situacao == SituacaoDaConsulta.SessaoEncerrada)
+        if (resultado.Situacao == SituacaoConsulta.SessaoEncerrada)
         {
             Navegacao.NavigateTo(LoginDeVoltaParaARest, forceLoad: true);
             return;
         }
 
         _historico.Registrar(resultado);
-        _painel = new PainelDeStatus(resultado, Opcoes.Value.IntervaloDeAtualizacao);
+        _painel = new PainelStatus(resultado, Opcoes.Value.IntervaloDeAtualizacao);
     }
 }

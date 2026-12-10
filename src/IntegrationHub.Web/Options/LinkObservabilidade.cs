@@ -1,6 +1,6 @@
 namespace IntegrationHub.Web.Options;
 
-public sealed class LinkDeObservabilidade
+public sealed class LinkObservabilidade
 {
     public string Nome { get; set; } = string.Empty;
 

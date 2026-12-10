@@ -5,7 +5,7 @@ namespace IntegrationHub.Web.Tests.Swagger;
 
 // Provedor de log que guarda cada registro que passa pelos filtros do Web, com o texto inteiro que um exportador
 // veria: categoria, mensagem, valores, escopos e exceção.
-public sealed class LogsDeTeste : ILoggerProvider, ISupportExternalScope
+public sealed class LogsTeste : ILoggerProvider, ISupportExternalScope
 {
     private readonly ConcurrentQueue<(LogLevel Nivel, string Texto)> _registros = new();
 
@@ -13,7 +13,7 @@ public sealed class LogsDeTeste : ILoggerProvider, ISupportExternalScope
 
     public List<(LogLevel Nivel, string Texto)> Registros => _registros.ToList();
 
-    public ILogger CreateLogger(string categoryName) => new RegistradorDeTeste(this, categoryName);
+    public ILogger CreateLogger(string categoryName) => new RegistradorTeste(this, categoryName);
 
     public void SetScopeProvider(IExternalScopeProvider scopeProvider) => Escopos = scopeProvider;
 

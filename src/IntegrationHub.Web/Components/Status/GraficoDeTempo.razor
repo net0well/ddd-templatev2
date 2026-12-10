@@ -14,7 +14,7 @@
     private string[] _rotulos = [];
 
     [Parameter, EditorRequired]
-    public HistoricoDaSessao Historico { get; set; } = default!;
+    public HistoricoSessao Historico { get; set; } = default!;
 
     // O gráfico de linha não aceita ponto vazio: a dependência que não veio numa verificação aparece com 0 ms.
     protected override void OnParametersSet()

@@ -7,7 +7,7 @@ using MudBlazor.Services;
 
 namespace IntegrationHub.Web.Tests.Components;
 
-// Verificações a cada 30 s desde 23:10:30 UTC; os painéis mostram o que o PainelDeStatus e o HistoricoDaSessao dão.
+// Verificações a cada 30 s desde 23:10:30 UTC; os painéis mostram o que o PainelStatus e o HistoricoSessao dão.
 public sealed class PaineisTests : BunitContext
 {
     private static readonly DateTimeOffset Inicio = new(2026, 12, 9, 23, 10, 30, TimeSpan.Zero);
@@ -196,25 +196,25 @@ public sealed class PaineisTests : BunitContext
         string.Join(' ', elemento.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     // O painel mostra a última verificação; o histórico guarda todas.
-    private static (PainelDeStatus Painel, HistoricoDaSessao Historico) Sessao(params ResultadoDaConsulta[] verificacoes)
+    private static (PainelStatus Painel, HistoricoSessao Historico) Sessao(params ResultadoConsulta[] verificacoes)
     {
-        var historico = new HistoricoDaSessao();
+        var historico = new HistoricoSessao();
         foreach (var verificacao in verificacoes)
             historico.Registrar(verificacao);
 
-        return (new PainelDeStatus(verificacoes[^1], Intervalo), historico);
+        return (new PainelStatus(verificacoes[^1], Intervalo), historico);
     }
 
-    private static ResultadoDaConsulta Respondida(int indice, params DependenciaDaApi[] dependencias) =>
-        new(SituacaoDaConsulta.Ok,
-            new StatusDaApi("IntegrationHub", "Production", "1.0.0+0de3ba1", new DateTimeOffset(2026, 12, 9, 21, 14, 3, TimeSpan.Zero),
+    private static ResultadoConsulta Respondida(int indice, params DependenciaDto[] dependencias) =>
+        new(SituacaoConsulta.Ok,
+            new StatusDto("IntegrationHub", "Production", "1.0.0+0de3ba1", new DateTimeOffset(2026, 12, 9, 21, 14, 3, TimeSpan.Zero),
                 dependencias, ["Salesforce"]),
             Inicio.AddSeconds(30 * indice));
 
-    private static ResultadoDaConsulta ApiSemResposta(int indice) =>
-        new(SituacaoDaConsulta.ApiIndisponivel, null, Inicio.AddSeconds(30 * indice));
+    private static ResultadoConsulta ApiSemResposta(int indice) =>
+        new(SituacaoConsulta.ApiIndisponivel, null, Inicio.AddSeconds(30 * indice));
 
-    private static DependenciaDaApi Conectada(string nome, long tempoEmMs) => new(nome, "Conectado", tempoEmMs);
+    private static DependenciaDto Conectada(string nome, long tempoEmMs) => new(nome, "Conectado", tempoEmMs);
 
-    private static DependenciaDaApi ComErro(string nome, long tempoEmMs) => new(nome, "Erro", tempoEmMs);
+    private static DependenciaDto ComErro(string nome, long tempoEmMs) => new(nome, "Erro", tempoEmMs);
 }

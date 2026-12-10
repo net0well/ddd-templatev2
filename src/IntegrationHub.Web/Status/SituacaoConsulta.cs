@@ -1,6 +1,6 @@
 namespace IntegrationHub.Web.Status;
 
-public enum SituacaoDaConsulta
+public enum SituacaoConsulta
 {
     Ok,
     ApiIndisponivel,

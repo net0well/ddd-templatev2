@@ -3,8 +3,8 @@ using Microsoft.Extensions.Logging;
 
 namespace IntegrationHub.Web.Tests.Swagger;
 
-// Escreve no LogsDeTeste o registro já com a categoria, a mensagem, os valores do estado, os escopos e a exceção.
-public sealed class RegistradorDeTeste(LogsDeTeste logs, string categoria) : ILogger
+// Escreve no LogsTeste o registro já com a categoria, a mensagem, os valores do estado, os escopos e a exceção.
+public sealed class RegistradorTeste(LogsTeste logs, string categoria) : ILogger
 {
     public IDisposable? BeginScope<TState>(TState state) where TState : notnull => logs.Escopos?.Push(state);
 

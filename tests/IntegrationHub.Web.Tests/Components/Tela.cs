@@ -19,7 +19,7 @@ public static class Tela
         contexto.Services.AddSingleton<IHostEnvironment>(new HostingEnvironment { EnvironmentName = ambiente });
         contexto.Services.AddSingleton(Microsoft.Extensions.Options.Options.Create(new ObservabilidadeOptions
         {
-            Links = links.Select(link => new LinkDeObservabilidade { Nome = link.Nome, Url = link.Url }).ToList(),
+            Links = links.Select(link => new LinkObservabilidade { Nome = link.Nome, Url = link.Url }).ToList(),
         }));
         contexto.Services.AddSingleton<AntiforgeryStateProvider, AntiforgeryDeTeste>();
     }
