@@ -109,6 +109,32 @@ public sealed class SpaEndpointsTests(Infraestrutura infraestrutura, BffTeste bf
     }
 
     [Fact]
+    public async Task DeveResponder404ComSessaoE401SemSessao_QuandoOCaminhoBffNaoExistir()
+    {
+        var admin = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var semHubAdmin = SessaoTeste.Cookie(bff.Host, "consulta.teste", SessaoTeste.SemHubAdmin);
+        string[] caminhos = ["/bff", "/bff/", "/bff/outra", "/bff/sessao/extra", "/BFF/Outra"];
+
+        foreach (var caminho in caminhos)
+        {
+            var semSessao = await AbrirAsync(caminho, sessao: null, 401);
+            var semSessaoPost = await EnviarAsync(caminho, sessao: null, 401);
+
+            foreach (var resultado in new[] { semSessao, semSessaoPost })
+            {
+                resultado.Context.Response.Headers.Location.ToString().ShouldBeEmpty(caminho);
+                (await resultado.ReadAsTextAsync()).ShouldNotContain("ih-root", customMessage: caminho);
+            }
+            foreach (var sessao in new[] { admin, semHubAdmin })
+            {
+                // Não é rota do app: nada do index.html.
+                foreach (var resultado in new[] { await AbrirAsync(caminho, sessao, 404), await EnviarAsync(caminho, sessao, 404) })
+                    (await resultado.ReadAsTextAsync()).ShouldNotContain("ih-root", customMessage: caminho);
+            }
+        }
+    }
+
+    [Fact]
     public async Task DeveRepassarParaOServidorDeDesenvolvimento_QuandoHouverUrlDeDesenvolvimento()
     {
         // O WireMock fica no lugar do ng serve e da Api.
@@ -151,6 +177,15 @@ public sealed class SpaEndpointsTests(Infraestrutura infraestrutura, BffTeste bf
     }
 
     private Task<IScenarioResult> AbrirAsync(string caminho, string? sessao, int status) => AbrirAsync(bff.Host, caminho, sessao, status);
+
+    private Task<IScenarioResult> EnviarAsync(string caminho, string? sessao, int status) =>
+        bff.Host.Scenario(cenario =>
+        {
+            cenario.Post.Url(caminho);
+            if (sessao is not null)
+                cenario.WithRequestHeader(HeaderNames.Cookie, sessao);
+            cenario.StatusCodeShouldBe(status);
+        });
 
     private static Task<IScenarioResult> AbrirAsync(IAlbaHost host, string caminho, string? sessao, int status) =>
         host.Scenario(cenario =>

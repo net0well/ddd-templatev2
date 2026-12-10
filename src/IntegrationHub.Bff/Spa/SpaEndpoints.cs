@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using IntegrationHub.Bff.Authentication;
 using IntegrationHub.Bff.Options;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Options;
@@ -19,6 +20,8 @@ public static partial class SpaEndpoints
         var urlDesenvolvimento = app.Services.GetRequiredService<IOptions<SpaOptions>>().Value.UrlDesenvolvimento;
 
         app.UseStaticFiles(arquivos);
+        // Caminho do BFF que não existe não é rota do app: 404 com sessão e 401 sem ela, em qualquer método.
+        app.Map("/bff/{**resto}", () => TypedResults.NotFound()).RequireAuthorization(Politicas.SessaoApi);
         // Toda rota que o servidor não atende recebe o index.html; o roteador do Angular escolhe a tela. No
         // desenvolvimento, tudo o que o servidor não atende (rotas, arquivos e o WebSocket da recarga ao salvar) vai para
         // o ng serve, sem o cookie da sessão.
