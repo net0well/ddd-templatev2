@@ -7,10 +7,11 @@ namespace IntegrationHub.Bff.Authentication;
 
 // A cada requisição com sessão: faltando menos de 60 s para o access token vencer, renova e regrava o cookie com os
 // tokens novos e com os papéis do id token renovado, que já valem nesta requisição. Se o Keycloak recusar, ou o id token
-// vier ausente ou inválido, a sessão local acaba; se ele estiver indisponível, a sessão segue com os tokens que tem e a
-// requisição seguinte tenta de novo.
+// vier ausente, inválido ou de outro usuário (outro sub), a sessão local acaba; se ele estiver indisponível, a sessão
+// segue com os tokens que tem e a requisição seguinte tenta de novo.
 public sealed class CookieOidcRefresher(OidcTokenRefresher renovador, TimeProvider relogio)
 {
+    private const string ClaimDoUsuario = "sub";
     private static readonly TimeSpan JanelaDeRenovacao = TimeSpan.FromSeconds(60);
     private static readonly ResultadoRenovacao SemRefreshToken = new(SituacaoRenovacao.Recusada, null);
 
@@ -25,7 +26,9 @@ public sealed class CookieOidcRefresher(OidcTokenRefresher renovador, TimeProvid
         if (renovacao.Situacao == SituacaoRenovacao.Indisponivel)
             return;
 
-        if (renovacao is not { Tokens: { } tokens, Identidade: { } identidade })
+        if (renovacao is not { Tokens: { } tokens, Identidade: { } identidade }
+            || identidade.FindFirst(ClaimDoUsuario)?.Value is not { } usuario
+            || usuario != contexto.Principal?.FindFirst(ClaimDoUsuario)?.Value)
         {
             contexto.RejectPrincipal();
             await contexto.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);

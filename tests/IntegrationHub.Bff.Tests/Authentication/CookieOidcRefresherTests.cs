@@ -197,6 +197,40 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
         keycloak.ChamadasAoToken().Count.ShouldBe(2);
     }
 
+    [Fact]
+    public async Task DeveEncerrarASessao_QuandoOSubDoIdTokenRenovadoMudar()
+    {
+        using var keycloak = new KeycloakFalso();
+        using var api = new ApiFalsa(200, "{}");
+        var relogio = new FakeTimeProvider(Agora);
+        await using var host = await IniciarAsync(keycloak, api, relogio);
+        // Id token válido (assinado, emissor e audiência certos), mas de outro usuário.
+        keycloak.ResponderAoToken("access-token-de-outro", "refresh-token-de-outro", keycloak.CriarIdToken("outro.usuario", SessaoTeste.SoHubAdmin), 300);
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+        relogio.Advance(TimeSpan.FromSeconds(270));
+
+        var repasse = await RepassarAsync(host, sessao, 401);
+        var dadosDaSessao = await host.Scenario(cenario =>
+        {
+            cenario.Get.Url("/bff/sessao");
+            cenario.WithRequestHeader(HeaderNames.Cookie, sessao);
+            cenario.StatusCodeShouldBe(401);
+        });
+        var pagina = await AbrirARestAsync(host, sessao, 302);
+
+        repasse.Context.Response.Headers.Location.ToString().ShouldBeEmpty();
+        (await dadosDaSessao.ReadAsTextAsync()).ShouldNotContain("outro.usuario");
+        new Uri(pagina.Context.Response.Headers.Location.ToString()).GetLeftPart(UriPartial.Path).ShouldBe(keycloak.EnderecoDeAutorizacao);
+        foreach (var resultado in new[] { repasse, dadosDaSessao, pagina })
+        {
+            var cookieApagado = CookieDaSessao(host, resultado).ShouldNotBeNull();
+            cookieApagado.Value.ToString().ShouldBeEmpty();
+            cookieApagado.Expires.ShouldNotBeNull().ShouldBeLessThan(Agora);
+        }
+        api.Chamadas.ShouldBeEmpty();
+        keycloak.ChamadasAoToken().Count.ShouldBe(3);
+    }
+
     private static string? IdTokenInvalido(KeycloakFalso keycloak, string caso) => caso switch
     {
         "assinado por outra chave" => keycloak.CriarIdTokenDeOutraChave("admin.teste", SessaoTeste.SoHubAdmin),
