@@ -1,10 +1,13 @@
+using System.Reflection;
 using System.Text.RegularExpressions;
 
 namespace IntegrationHub.ArchitectureTests;
 
-// Estrutura e regras do app Angular, lidas dos arquivos de src/app.
+// Estrutura e regras do app Angular, lidas dos arquivos de src/app; o front-end é só ele.
 public sealed partial class FrontEndTests
 {
+    private const string HostDoWeb = "IntegrationHub.Web";
+
     private static readonly string[] ArquivosPermitidosNaRaiz =
         ["app.ts", "app.html", "app.scss", "app.spec.ts", "app.config.ts", "app.routes.ts"];
 
@@ -12,8 +15,56 @@ public sealed partial class FrontEndTests
 
     private static readonly string[] AreasAtuais = ["status", "avisos"];
 
+    private static readonly string[] ExtensoesDeTexto = [".cs", ".csproj", ".json", ".js", ".css", ".html", ".props"];
+
+    private static readonly string[] TrechosDoBlazor =
+        ["Microsoft.AspNetCore.Components", "AddRazorComponents", "MapRazorComponents", "_blazor", "CircuitTokenStore"];
+
     private static DirectoryInfo PastaApp =>
         new(Path.Combine(Solucao.PastaSrc.FullName, "IntegrationHub.Web.Client", "src", "app"));
+
+    private static DirectoryInfo PastaHost => new(Path.Combine(Solucao.PastaSrc.FullName, HostDoWeb));
+
+    private static DirectoryInfo PastaTestesHost => new(Path.Combine(Solucao.PastaTests.FullName, $"{HostDoWeb}.Tests"));
+
+    // Sem circuito, SignalR nem componentes: nada de Blazor ou MudBlazor no host, nos testes dele e nos pacotes.
+    [Fact]
+    public void DeveNaoTerBlazorNemMudBlazor_QuandoForOWeb()
+    {
+        var arquivos = new[] { PastaHost, PastaTestesHost }
+            .SelectMany(pasta => pasta.GetFiles("*", SearchOption.AllDirectories))
+            .Where(arquivo => !Solucao.EstaEmPastaDeBuild(arquivo))
+            .Append(new FileInfo(Path.Combine(Solucao.Raiz.FullName, "Directory.Packages.props")))
+            .ToList();
+        var razor = arquivos
+            .Where(arquivo => arquivo.Name.Contains(".razor", StringComparison.OrdinalIgnoreCase))
+            .Select(Solucao.CaminhoRelativo)
+            .ToList();
+        var pacotes = arquivos
+            .Where(arquivo => arquivo.Extension is ".csproj" or ".props")
+            .SelectMany(arquivo => PacoteDoBlazor().Matches(File.ReadAllText(arquivo.FullName))
+                .Select(pacote => $"{Solucao.CaminhoRelativo(arquivo)}: {pacote.Groups["pacote"].Value}"))
+            .ToList();
+        var trechos = arquivos
+            .Where(arquivo => ExtensoesDeTexto.Contains(arquivo.Extension))
+            .SelectMany(arquivo =>
+            {
+                var texto = File.ReadAllText(arquivo.FullName);
+                return TrechosDoBlazor
+                    .Where(trecho => texto.Contains(trecho, StringComparison.Ordinal))
+                    .Select(trecho => $"{Solucao.CaminhoRelativo(arquivo)}: {trecho}");
+            })
+            .ToList();
+        var referencias = Assembly.Load(HostDoWeb).GetReferencedAssemblies()
+            .Select(referencia => referencia.Name ?? string.Empty)
+            .Where(nome => PacoteDoBlazor().IsMatch($"Include=\"{nome}\""))
+            .ToList();
+
+        razor.ShouldBeEmpty();
+        pacotes.ShouldBeEmpty();
+        trechos.ShouldBeEmpty();
+        referencias.ShouldBeEmpty();
+    }
 
     [Fact]
     public void DeveOrganizarEmCoreSharedEFeatures_QuandoForOAppAngular()
@@ -151,6 +202,10 @@ public sealed partial class FrontEndTests
     }
 
     private static string SemComentariosNemTextos(string codigo) => ComentarioOuTexto().Replace(codigo, " ");
+
+    // PackageReference e PackageVersion dos pacotes do Blazor, do MudBlazor e do bUnit.
+    [GeneratedRegex(@"Include=""(?<pacote>MudBlazor[^""]*|bunit[^""]*|Microsoft\.AspNetCore\.Components[^""]*)""", RegexOptions.IgnoreCase)]
+    private static partial Regex PacoteDoBlazor();
 
     [GeneratedRegex(@"""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|//[^\n]*|/\*[\s\S]*?\*/")]
     private static partial Regex ComentarioOuTexto();

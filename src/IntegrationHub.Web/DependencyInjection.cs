@@ -4,7 +4,6 @@ using IntegrationHub.Web.Erros;
 using IntegrationHub.Web.Options;
 using IntegrationHub.Web.Sessao;
 using IntegrationHub.Web.Spa;
-using IntegrationHub.Web.Status;
 using IntegrationHub.Web.Swagger;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -47,7 +46,6 @@ public static class DependencyInjection
 
         builder.Services.AddSingleton(TimeProvider.System);
         AdicionarAutenticacao(builder);
-        AdicionarStatus(builder);
         builder.Services.AddHealthChecks();
         builder.Services.AddHttpForwarder();
         builder.Services.Configure<ForwardedHeadersOptions>(opcoes => ConfigurarProxyConfiavel(opcoes, builder.Configuration));
@@ -163,8 +161,6 @@ public static class DependencyInjection
 
         builder.Services.AddSingleton<OidcTokenRefresher>();
         builder.Services.AddSingleton<CookieOidcRefresher>();
-        builder.Services.AddHttpContextAccessor();
-        builder.Services.AddScoped<CircuitTokenStore>();
         // Token do formulário de logout, entregue ao app em /bff/sessao. Em https o cookie só volta por conexão cifrada.
         builder.Services.AddAntiforgery(opcoes =>
         {
@@ -182,17 +178,6 @@ public static class DependencyInjection
             .AddPolicy(Politicas.SessaoApi, politica => politica
                 .AddAuthenticationSchemes(CookieAuthenticationDefaults.AuthenticationScheme)
                 .RequireAuthenticatedUser());
-    }
-
-    // A Api que não responde em 10 s conta como indisponível naquela consulta.
-    private static void AdicionarStatus(WebApplicationBuilder builder)
-    {
-        builder.Services.AddHttpClient<StatusClient>((servicos, http) =>
-        {
-            http.BaseAddress = new Uri(servicos.GetRequiredService<IOptions<ApiOptions>>().Value.UrlBase);
-            http.Timeout = TimeSpan.FromSeconds(10);
-        });
-        builder.Services.AddScoped<IStatusService, StatusService>();
     }
 
     // Configuração inválida impede a subida; a mensagem de cada erro nomeia a chave.
