@@ -165,8 +165,13 @@ public static class DependencyInjection
         builder.Services.AddSingleton<CookieOidcRefresher>();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<CircuitTokenStore>();
-        // Token do formulário de logout, entregue ao app em /bff/sessao.
-        builder.Services.AddAntiforgery();
+        // Token do formulário de logout, entregue ao app em /bff/sessao. Em https o cookie só volta por conexão cifrada.
+        builder.Services.AddAntiforgery(opcoes =>
+        {
+            opcoes.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            opcoes.Cookie.HttpOnly = true;
+            opcoes.Cookie.SameSite = SameSiteMode.Strict;
+        });
 
         builder.Services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())

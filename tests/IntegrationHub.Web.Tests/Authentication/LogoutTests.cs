@@ -1,7 +1,10 @@
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 
 namespace IntegrationHub.Web.Tests.Authentication;
@@ -145,6 +148,39 @@ public sealed class LogoutTests(Infraestrutura infraestrutura, WebTeste web) : I
             endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().ShouldNotBeEmpty(endpoint.DisplayName);
             endpoint.Metadata.GetMetadata<IAllowAnonymous>().ShouldBeNull(endpoint.DisplayName);
         }
+    }
+
+    [Fact]
+    public async Task DeveMarcarOCookieAntiforgeryComoSeguro_QuandoOPedidoVierEmHttps()
+    {
+        var opcoes = web.Host.Services.GetRequiredService<IOptions<AntiforgeryOptions>>().Value.Cookie;
+        var sessao = SessaoTeste.Cookie(web.Host, "admin.teste", SessaoTeste.SoHubAdmin);
+
+        // O cookie que acompanha o token do logout nasce no /bff/sessao.
+        var cookies = new List<(bool Secure, bool HttpOnly, Microsoft.Net.Http.Headers.SameSiteMode SameSite)>();
+        foreach (var esquema in new[] { "https", "http" })
+        {
+            var resposta = await web.Host.Scenario(cenario =>
+            {
+                cenario.Get.Url("/bff/sessao");
+                cenario.ConfigureHttpContext(contexto => contexto.Request.Scheme = esquema);
+                cenario.WithRequestHeader(HeaderNames.Cookie, sessao);
+                cenario.StatusCodeShouldBe(200);
+            });
+            var cookie = SetCookieHeaderValue.ParseList(resposta.Context.Response.Headers.SetCookie)
+                .Single(item => item.Name.ToString().StartsWith(".AspNetCore.Antiforgery.", StringComparison.Ordinal));
+            cookies.Add((cookie.Secure, cookie.HttpOnly, cookie.SameSite));
+        }
+
+        opcoes.SecurePolicy.ShouldBe(CookieSecurePolicy.SameAsRequest);
+        opcoes.HttpOnly.ShouldBeTrue();
+        opcoes.SameSite.ShouldBe(Microsoft.AspNetCore.Http.SameSiteMode.Strict);
+        // Em https o navegador só devolve o cookie por conexão cifrada; num http local ele vai sem a marca.
+        cookies.ShouldBe(
+        [
+            (true, true, Microsoft.Net.Http.Headers.SameSiteMode.Strict),
+            (false, true, Microsoft.Net.Http.Headers.SameSiteMode.Strict),
+        ]);
     }
 
     private static List<SetCookieHeaderValue> CookiesDaSessao(Alba.IScenarioResult resultado, string sessao) =>
