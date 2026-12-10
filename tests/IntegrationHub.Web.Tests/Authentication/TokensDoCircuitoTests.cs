@@ -19,7 +19,7 @@ public sealed class TokensDoCircuitoTests(Infraestrutura infraestrutura)
         var relogio = new FakeTimeProvider(Agora);
         await using var host = await WebDeTeste.IniciarAsync(infraestrutura, keycloak, relogio);
         await using var escopo = host.Services.CreateAsyncScope();
-        using var tokens = new TokensDoCircuito(AcessoAoHttp(host, escopo), Renovador(host), relogio);
+        var tokens = new TokensDoCircuito(AcessoAoHttp(host, escopo), Renovador(host), relogio);
         var cancelamento = TestContext.Current.CancellationToken;
 
         var doInicio = await tokens.ObterAccessTokenAsync(cancelamento);
@@ -44,7 +44,7 @@ public sealed class TokensDoCircuitoTests(Infraestrutura infraestrutura)
         var relogio = new FakeTimeProvider(Agora);
         await using var host = await WebDeTeste.IniciarAsync(infraestrutura, keycloak, relogio);
         await using var escopo = host.Services.CreateAsyncScope();
-        using var tokens = new TokensDoCircuito(AcessoAoHttp(host, escopo), Renovador(host), relogio);
+        var tokens = new TokensDoCircuito(AcessoAoHttp(host, escopo), Renovador(host), relogio);
         var cancelamento = TestContext.Current.CancellationToken;
 
         var doInicio = await tokens.ObterAccessTokenAsync(cancelamento);
@@ -69,7 +69,7 @@ public sealed class TokensDoCircuitoTests(Infraestrutura infraestrutura)
         await using var escopo = host.Services.CreateAsyncScope();
         await using var escopoDeOutraRequisicao = host.Services.CreateAsyncScope();
         var acessoAoHttp = AcessoAoHttp(host, escopo);
-        using var tokens = new TokensDoCircuito(acessoAoHttp, Renovador(host), relogio);
+        var tokens = new TokensDoCircuito(acessoAoHttp, Renovador(host), relogio);
         var cancelamento = TestContext.Current.CancellationToken;
 
         var doInicio = await tokens.ObterAccessTokenAsync(cancelamento);
@@ -93,7 +93,7 @@ public sealed class TokensDoCircuitoTests(Infraestrutura infraestrutura)
         var relogio = new FakeTimeProvider(Agora);
         await using var host = await WebDeTeste.IniciarAsync(infraestrutura, keycloak, relogio);
         await using var escopo = host.Services.CreateAsyncScope();
-        using var tokens = new TokensDoCircuito(AcessoAoHttp(host, escopo), Renovador(host), relogio);
+        var tokens = new TokensDoCircuito(AcessoAoHttp(host, escopo), Renovador(host), relogio);
         var cancelamento = TestContext.Current.CancellationToken;
         await tokens.ObterAccessTokenAsync(cancelamento);
         relogio.Advance(TimeSpan.FromMinutes(5));
@@ -102,6 +102,28 @@ public sealed class TokensDoCircuitoTests(Infraestrutura infraestrutura)
 
         obtidos.ShouldBe(["access-token-novo", "access-token-novo"]);
         keycloak.ChamadasAoToken().ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task DeveCancelarSemErroDeDescarte_QuandoOCircuitoTerminarDuranteARenovacao()
+    {
+        using var keycloak = new KeycloakFalso();
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300, atraso: TimeSpan.FromSeconds(5));
+        var relogio = new FakeTimeProvider(Agora);
+        await using var host = await WebDeTeste.IniciarAsync(infraestrutura, keycloak, relogio);
+        await using var escopo = host.Services.CreateAsyncScope();
+        var tokens = new TokensDoCircuito(AcessoAoHttp(host, escopo), Renovador(host), relogio);
+        using var circuito = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        await tokens.ObterAccessTokenAsync(circuito.Token);
+        relogio.Advance(TimeSpan.FromMinutes(5));
+
+        // O circuito termina com a renovação esperando o Keycloak: o scope descarta o que for descartável e cancela.
+        var renovacao = tokens.ObterAccessTokenAsync(circuito.Token);
+        await Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
+        ((object)tokens as IDisposable)?.Dispose();
+        await circuito.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => renovacao);
     }
 
     private static HttpContextAccessor AcessoAoHttp(IAlbaHost host, AsyncServiceScope escopo) =>

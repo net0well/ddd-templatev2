@@ -6,10 +6,11 @@ namespace IntegrationHub.Web.Authentication;
 
 // Um por circuito (scoped). Copia os tokens da sessão do HttpContext uma única vez, no início do circuito, porque o que
 // se lê dele depois não se atualiza; daí em diante renova em memória. Nulo quando o Keycloak recusa: a sessão acabou.
-public sealed class TokensDoCircuito(IHttpContextAccessor acessoAoHttp, RenovadorDeTokens renovador, TimeProvider relogio) : IDisposable
+public sealed class TokensDoCircuito(IHttpContextAccessor acessoAoHttp, RenovadorDeTokens renovador, TimeProvider relogio)
 {
     private static readonly TimeSpan JanelaDeRenovacao = TimeSpan.FromSeconds(60);
 
+    // Sem Dispose: o circuito pode terminar com uma renovação esperando o Keycloak, e o Release dela viria depois.
     private readonly SemaphoreSlim _umaChamadaPorVez = new(1, 1);
     private bool _copiados;
     private string? _accessToken;
@@ -34,8 +35,6 @@ public sealed class TokensDoCircuito(IHttpContextAccessor acessoAoHttp, Renovado
             _umaChamadaPorVez.Release();
         }
     }
-
-    public void Dispose() => _umaChamadaPorVez.Dispose();
 
     private async Task CopiarDaSessaoAsync()
     {

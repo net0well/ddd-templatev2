@@ -45,17 +45,23 @@ public sealed class KeycloakFalso : IDisposable
         Mapear();
     }
 
-    public void ResponderAoToken(string accessToken, string refreshToken, string idToken, int expiraEmSegundos) =>
+    public void ResponderAoToken(string accessToken, string refreshToken, string idToken, int expiraEmSegundos, TimeSpan? atraso = null)
+    {
+        var resposta = Json(200, new
+        {
+            access_token = accessToken,
+            refresh_token = refreshToken,
+            id_token = idToken,
+            token_type = "Bearer",
+            expires_in = expiraEmSegundos,
+        });
+        if (atraso is not null)
+            resposta = resposta.WithDelay(atraso.Value);
+
         _servidor.Given(Request.Create().WithPath(CaminhoDoToken).UsingPost())
             .WithGuid(MapeamentoDoToken)
-            .RespondWith(Json(200, new
-            {
-                access_token = accessToken,
-                refresh_token = refreshToken,
-                id_token = idToken,
-                token_type = "Bearer",
-                expires_in = expiraEmSegundos,
-            }));
+            .RespondWith(resposta);
+    }
 
     public void RecusarOToken() =>
         _servidor.Given(Request.Create().WithPath(CaminhoDoToken).UsingPost())
