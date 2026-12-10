@@ -6,6 +6,8 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
+    <!-- Versão corrigida de dependência de outro pacote, com vulnerabilidade conhecida na anterior. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="MudBlazor" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />

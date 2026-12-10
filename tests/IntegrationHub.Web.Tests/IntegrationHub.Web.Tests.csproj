@@ -8,6 +8,8 @@
     <PackageReference Include="Alba" />
     <PackageReference Include="bunit" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <!-- Versão corrigida de dependência de outro pacote, com vulnerabilidade conhecida na anterior. -->
+    <PackageReference Include="Microsoft.Extensions.Validation" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="WireMock.Net" />
