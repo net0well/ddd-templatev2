@@ -3,17 +3,6 @@
 :host {
   display: block;
 
-  @include mat.button-overrides(
-    (
-      outlined-container-height: 30px,
-      outlined-horizontal-padding: 10px,
-      outlined-icon-spacing: 6px,
-      outlined-icon-offset: 0,
-      outlined-label-text-size: 0.875rem,
-      outlined-label-text-weight: 600,
-      outlined-outline-color: var(--ih-primaria),
-    )
-  );
   @include mat.progress-bar-overrides(
     (
       active-indicator-color: var(--ih-primaria),
@@ -39,12 +28,6 @@
     font-weight: 600;
     color: var(--ih-texto);
   }
-}
-
-button mat-icon {
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
 }
 
 // A barra fica sobre a linha do cabeçalho, sem empurrar a página.

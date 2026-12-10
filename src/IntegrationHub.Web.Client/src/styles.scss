@@ -82,6 +82,7 @@ html {
     )
   );
 
+  // Botões de texto pequenos, como os das telas aprovadas.
   @include mat.button-overrides(
     (
       filled-container-shape: var(--ih-raio),
@@ -89,6 +90,19 @@ html {
       protected-container-shape: var(--ih-raio),
       text-container-shape: var(--ih-raio),
       tonal-container-shape: var(--ih-raio),
+      filled-container-height: 30px,
+      filled-horizontal-padding: 10px,
+      filled-icon-spacing: 6px,
+      filled-icon-offset: 0,
+      filled-label-text-size: 0.875rem,
+      filled-label-text-weight: 600,
+      outlined-container-height: 30px,
+      outlined-horizontal-padding: 10px,
+      outlined-icon-spacing: 6px,
+      outlined-icon-offset: 0,
+      outlined-label-text-size: 0.875rem,
+      outlined-label-text-weight: 600,
+      outlined-outline-color: var(--ih-primaria),
     )
   );
 }

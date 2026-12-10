@@ -1,27 +1,8 @@
-@use '@angular/material' as mat;
-
 :host {
   display: block;
-
-  @include mat.button-overrides(
-    (
-      filled-container-height: 30px,
-      filled-horizontal-padding: 10px,
-      filled-icon-spacing: 6px,
-      filled-icon-offset: 0,
-      filled-label-text-size: 0.875rem,
-      filled-label-text-weight: 600,
-    )
-  );
 }
 
 // No botão, e não no formulário: a margem do formulário se juntaria à do parágrafo de cima.
 button {
   margin-top: 8px;
-}
-
-button mat-icon {
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
 }
