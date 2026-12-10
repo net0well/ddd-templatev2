@@ -119,6 +119,35 @@ public sealed class RepasseTests(Infraestrutura infraestrutura)
         api.Chamadas.ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task DeveResponderPelaPolicy_QuandoOCaminhoTerminarComBarra()
+    {
+        using var api = new ApiFalsa(200, "{}");
+        await using var host = await IniciarAsync(api.Url);
+        using var cliente = host.Server.CreateClient();
+        var semPapel = SessaoTeste.Cookie(host, "consulta.teste", SessaoTeste.SemHubAdmin);
+
+        foreach (var caminho in new[] { "/swagger/v1/swagger.json/", "/api/v1/status/" })
+        {
+            using var semSessao = await EnviarAsync(cliente, HttpMethod.Get, caminho, cookie: null);
+            using var semHubAdmin = await EnviarAsync(cliente, HttpMethod.Get, caminho, semPapel);
+
+            semSessao.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, caminho);
+            semSessao.Headers.Location.ShouldBeNull(caminho);
+            semHubAdmin.StatusCode.ShouldBe(HttpStatusCode.Forbidden, caminho);
+            semHubAdmin.Headers.Location.ShouldBeNull(caminho);
+        }
+        // A página continua levando ao login do Keycloak e à página de acesso negado.
+        using var paginaSemSessao = await EnviarAsync(cliente, HttpMethod.Get, "/swagger/index.html", cookie: null);
+        using var paginaSemHubAdmin = await EnviarAsync(cliente, HttpMethod.Get, "/swagger/index.html", semPapel);
+
+        paginaSemSessao.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        paginaSemSessao.Headers.Location.ShouldNotBeNull().GetLeftPart(UriPartial.Path).ShouldBe(infraestrutura.Keycloak.EnderecoDeAutorizacao);
+        paginaSemHubAdmin.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        paginaSemHubAdmin.Headers.Location.ShouldNotBeNull().AbsolutePath.ShouldBe("/acesso-negado");
+        api.Chamadas.ShouldBeEmpty();
+    }
+
     [Theory]
     [InlineData("/api/v1/status", null)]
     [InlineData("/api/v1/status", "0")]

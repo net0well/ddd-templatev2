@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 
 namespace IntegrationHub.Web.Authentication;
 
@@ -15,7 +16,7 @@ public static class CookieRedirectEvents
 
     private static Task Responder(RedirectContext<CookieAuthenticationOptions> contexto, int status)
     {
-        if (EhChamadaDaApi(contexto.Request.Path))
+        if (EhChamadaDaApi(contexto.HttpContext))
             contexto.Response.StatusCode = status;
         else
             contexto.Response.Redirect(contexto.RedirectUri);
@@ -23,10 +24,8 @@ public static class CookieRedirectEvents
         return Task.CompletedTask;
     }
 
-    // /api/... e /swagger/{versao}/swagger.json
-    private static bool EhChamadaDaApi(PathString caminho) =>
-        caminho.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
-        || (caminho.StartsWithSegments("/swagger", StringComparison.OrdinalIgnoreCase, out var resto)
-            && resto.Value?.Split('/') is ["", { Length: > 0 }, var arquivo]
-            && arquivo.Equals("swagger.json", StringComparison.OrdinalIgnoreCase));
+    // Decide pela policy do endpoint que a rota achou, não pelo caminho escrito (barra no fim, maiúsculas).
+    private static bool EhChamadaDaApi(HttpContext contexto) =>
+        contexto.GetEndpoint()?.Metadata.GetOrderedMetadata<IAuthorizeData>()
+            .Any(autorizacao => autorizacao.Policy == Politicas.HubAdminApi) == true;
 }

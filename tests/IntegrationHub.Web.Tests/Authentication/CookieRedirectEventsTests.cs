@@ -1,10 +1,12 @@
 using IntegrationHub.Web.Authentication;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 
 namespace IntegrationHub.Web.Tests.Authentication;
 
+// O contexto traz o endpoint que a rota acharia para o caminho, com a policy dele.
 public sealed class CookieRedirectEventsTests
 {
     private const string Login = "http://localhost/authentication/login?ReturnUrl=%2Fapi";
@@ -16,7 +18,7 @@ public sealed class CookieRedirectEventsTests
     [InlineData("/swagger/v1/swagger.json")]
     public async Task DeveResponder401SemRedirecionar_QuandoAChamadaDaApiNaoTiverSessao(string caminho)
     {
-        var contexto = Contexto(caminho, Login);
+        var contexto = Contexto(caminho, Login, Politicas.HubAdminApi);
 
         await CookieRedirectEvents.SemSessao(contexto);
 
@@ -29,7 +31,7 @@ public sealed class CookieRedirectEventsTests
     [InlineData("/swagger/v2/swagger.json")]
     public async Task DeveResponder403SemRedirecionar_QuandoAChamadaDaApiNaoTiverHubAdmin(string caminho)
     {
-        var contexto = Contexto(caminho, AcessoNegado);
+        var contexto = Contexto(caminho, AcessoNegado, Politicas.HubAdminApi);
 
         await CookieRedirectEvents.SemPermissao(contexto);
 
@@ -44,8 +46,8 @@ public sealed class CookieRedirectEventsTests
     [InlineData("/apis")]
     public async Task DeveRedirecionar_QuandoForUmaPagina(string caminho)
     {
-        var semSessao = Contexto(caminho, Login);
-        var semPermissao = Contexto(caminho, AcessoNegado);
+        var semSessao = Contexto(caminho, Login, Politicas.HubAdmin);
+        var semPermissao = Contexto(caminho, AcessoNegado, Politicas.HubAdmin);
 
         await CookieRedirectEvents.SemSessao(semSessao);
         await CookieRedirectEvents.SemPermissao(semPermissao);
@@ -56,10 +58,11 @@ public sealed class CookieRedirectEventsTests
         semPermissao.Response.Headers.Location.ToString().ShouldBe(AcessoNegado);
     }
 
-    private static RedirectContext<CookieAuthenticationOptions> Contexto(string caminho, string destino)
+    private static RedirectContext<CookieAuthenticationOptions> Contexto(string caminho, string destino, string politica)
     {
         var http = new DefaultHttpContext();
         http.Request.Path = caminho;
+        http.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new AuthorizeAttribute(politica)), caminho));
         var esquema = new AuthenticationScheme(CookieAuthenticationDefaults.AuthenticationScheme, null, typeof(CookieAuthenticationHandler));
 
         return new RedirectContext<CookieAuthenticationOptions>(http, esquema, new CookieAuthenticationOptions(), new AuthenticationProperties(), destino);
