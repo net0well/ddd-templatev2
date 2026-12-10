@@ -36,17 +36,10 @@ var api = builder.AddDotnetProject("integrationhub-api", "../IntegrationHub.Api/
     .WithEnvironment("Autenticacao__Audience", "integrationhub-api")
     .WithExternalHttpEndpoints();
 
-// O app Angular em modo de desenvolvimento (ng serve, com recarga ao salvar), na porta fixa do script start. O Web repassa
-// para ele o que não atende, e o navegador continua no endereço do Web.
-var webClient = builder.AddJavaScriptApp("integrationhub-web-client", "../IntegrationHub.Web.Client", "start")
-    .WithHttpEndpoint(port: 4200, targetPort: 4200, isProxied: false);
-
 // A porta https fixa (7110) vem do launchSettings do Web: é a que o realm aceita na volta do login e da saída.
 var web = builder.AddDotnetProject("integrationhub-web", "../IntegrationHub.Web/IntegrationHub.Web.csproj")
     .WaitFor(keycloak)
     .WaitFor(api)
-    .WaitFor(webClient)
-    .WithEnvironment("Spa__UrlDesenvolvimento", webClient.GetEndpoint("http"))
     .WithEnvironment("Autenticacao__Authority", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/integrationhub"))
     .WithEnvironment("Autenticacao__ClientId", "integrationhub-web")
     .WithEnvironment("Autenticacao__ClientSecret", segredoClientWeb)
@@ -60,6 +53,18 @@ var urlPainel = builder.Configuration["ASPNETCORE_URLS"]?.Split(';')
 if (urlPainel is not null && builder.Configuration["AppHost:BrowserToken"] is { Length: > 0 } tokenPainel)
     web.WithEnvironment("Observabilidade__Links__0__Nome", "Painel do Aspire")
         .WithEnvironment("Observabilidade__Links__0__Url", $"{urlPainel.TrimEnd('/')}/login?t={Uri.EscapeDataString(tokenPainel)}");
+
+// O app Angular em modo de desenvolvimento (ng serve, que usa o Vite por dentro, com recarga ao salvar). O Aspire escolhe
+// a porta e o Web repassa para ele o que não atende; o navegador continua no endereço do Web. Na publicação o build do
+// Angular vai dentro do Web, então o recurso só existe ao rodar localmente.
+if (builder.ExecutionContext.IsRunMode)
+{
+    var webClient = builder.AddViteApp("integrationhub-web-client", "../IntegrationHub.Web.Client", "start")
+        .WithHttpHealthCheck("/");
+
+    web.WaitFor(webClient)
+        .WithEnvironment("Spa__UrlDesenvolvimento", webClient.GetEndpoint("http"));
+}
 
 var jobs = builder.AddDotnetProject("integrationhub-jobs", "../IntegrationHub.Jobs/IntegrationHub.Jobs.csproj")
     .WithReference(banco).WaitFor(banco)
