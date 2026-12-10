@@ -18,6 +18,10 @@
     <MudNavMenu Dense="true">
         <MudNavLink Disabled="true" Icon="@Icons.Material.Outlined.Schedule">Hangfire <span class="em-breve">em breve</span></MudNavLink>
     </MudNavMenu>
+    <div class="menu-secao">Administração</div>
+    <MudNavMenu Dense="true">
+        <MudNavLink Disabled="true" Icon="@Icons.Material.Outlined.ManageAccounts">Usuários <span class="em-breve">em breve</span></MudNavLink>
+    </MudNavMenu>
     @if (_swagger || Observabilidade.Value.Links.Count > 0)
     {
         <div class="menu-secao">Ferramentas</div>

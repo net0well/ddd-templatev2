@@ -21,6 +21,7 @@ public sealed class MenuLateralTests : BunitContext
             "Monitoramento: Status",
             "Integrações: Sincronizações em breve, Lotes em breve, Exportações em breve",
             "Operação: Hangfire em breve",
+            "Administração: Usuários em breve",
             "Ferramentas: Swagger, Painel do Aspire, Grafana",
         ]);
         Link(menu, "Status").GetAttribute("href").ShouldBe("/rest");
@@ -33,7 +34,7 @@ public sealed class MenuLateralTests : BunitContext
 
         var menu = Render<MenuLateral>();
 
-        string[] emBreve = ["Sincronizações", "Lotes", "Exportações", "Hangfire"];
+        string[] emBreve = ["Sincronizações", "Lotes", "Exportações", "Hangfire", "Usuários"];
         foreach (var item in emBreve.Select(nome => Link(menu, nome + " em breve")))
         {
             item.HasAttribute("href").ShouldBeFalse();
@@ -102,7 +103,7 @@ public sealed class MenuLateralTests : BunitContext
         menu.FindAll("a[target]").ShouldBeEmpty();
         Secoes(menu).Last().ShouldBe("Ferramentas: Swagger");
         // Em produção, sem Swagger e sem links, a seção Ferramentas fica vazia e some.
-        menuDaProducao.FindAll(".menu-secao").Select(secao => secao.TextContent).ShouldBe(["Monitoramento", "Integrações", "Operação"]);
+        menuDaProducao.FindAll(".menu-secao").Select(secao => secao.TextContent).ShouldBe(["Monitoramento", "Integrações", "Operação", "Administração"]);
     }
 
     // "Seção: item, item", com os itens que vêm logo depois do título de cada seção.
