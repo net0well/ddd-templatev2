@@ -102,6 +102,26 @@ public sealed class ClienteDaApiTests(Infraestrutura infraestrutura)
     }
 
     [Fact]
+    public async Task DeveDevolverNulo_QuandoAApiResponder200SemUmStatusValido()
+    {
+        using var api = WireMockServer.Start();
+        await using var host = await IniciarAsync(api);
+        var cliente = host.Services.GetRequiredService<ClienteDaApi>();
+        var cancelamento = TestContext.Current.CancellationToken;
+
+        Responder(api, 200, "isto não é json");
+        var semJson = await cliente.ObterStatusAsync("access-token-do-usuario", cancelamento);
+        Responder(api, 200, "{}");
+        var semCampos = await cliente.ObterStatusAsync("access-token-do-usuario", cancelamento);
+        Responder(api, 200, StatusComData.Replace("\"aplicacao\": \"IntegrationHub\"", "\"aplicacao\": null", StringComparison.Ordinal));
+        var comCampoNulo = await cliente.ObterStatusAsync("access-token-do-usuario", cancelamento);
+
+        semJson.ShouldBeNull();
+        semCampos.ShouldBeNull();
+        comCampoNulo.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task DeveDeixarOCancelamentoSeguir_QuandoQuemChamouCancelar()
     {
         using var api = WireMockServer.Start();
