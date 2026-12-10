@@ -1,0 +1,220 @@
+using AngleSharp.Dom;
+using Bunit;
+using IntegrationHub.Web.Components.Status;
+using IntegrationHub.Web.Status;
+using MudBlazor.Interop;
+using MudBlazor.Services;
+
+namespace IntegrationHub.Web.Tests.Components;
+
+// Verificações a cada 30 s desde 23:10:30 UTC; os painéis mostram o que o PainelDeStatus e o HistoricoDaSessao dão.
+public sealed class PaineisTests : BunitContext
+{
+    private static readonly DateTimeOffset Inicio = new(2026, 12, 9, 23, 10, 30, TimeSpan.Zero);
+    private static readonly TimeSpan Intervalo = TimeSpan.FromSeconds(30);
+
+    public PaineisTests()
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        Services.AddMudServices();
+    }
+
+    [Fact]
+    public void DeveMostrarOResumoDaVerificacao_QuandoAApiResponder()
+    {
+        var (painel, historico) = Sessao(
+            Respondida(0, Conectada("PostgreSQL", 12), Conectada("RabbitMQ", 8), Conectada("Keycloak", 41)),
+            Respondida(1, Conectada("PostgreSQL", 10), ComErro("RabbitMQ", 3002), Conectada("Keycloak", 40)));
+
+        var resumo = Render<PainelDeResumo>(parametros => parametros
+            .Add(componente => componente.Painel, painel)
+            .Add(componente => componente.Historico, historico));
+
+        resumo.Find(".painel-titulo").TextContent.ShouldBe("Resumo");
+        Campos(resumo.Find(".resumo")).ShouldBe(
+        [
+            "Aplicação: IntegrationHub",
+            "Ambiente: Homologação (Staging)",
+            "Versão: 1.0.0+0de3ba1",
+            "Data da versão: 09/12/2026 21:14:03 UTC",
+            "Conectores: Salesforce",
+            "Situação geral: Degradado",
+            "Dependências: 2 de 3 conectadas",
+            "Disponibilidade na sessão: 50% (1 de 2 verificações)",
+            "Tempo médio de resposta: 519 ms",
+            "Verificações na sessão: 2 (desde 23:10:30 UTC)",
+        ]);
+        resumo.Find(".situacao").ClassList.ShouldContain("situacao-atencao");
+    }
+
+    [Fact]
+    public void DeveMostrarTracoNosCamposDaApi_QuandoAApiNaoResponderNaVerificacaoAtual()
+    {
+        var (painel, historico) = Sessao(
+            Respondida(0, Conectada("PostgreSQL", 12), Conectada("RabbitMQ", 8)),
+            Respondida(1, Conectada("PostgreSQL", 10), Conectada("RabbitMQ", 6)),
+            ApiSemResposta(2));
+
+        var resumo = Render<PainelDeResumo>(parametros => parametros
+            .Add(componente => componente.Painel, painel)
+            .Add(componente => componente.Historico, historico));
+
+        Campos(resumo.Find(".resumo")).ShouldBe(
+        [
+            "Aplicação: —",
+            "Ambiente: —",
+            "Versão: —",
+            "Data da versão: —",
+            "Conectores: —",
+            "Situação geral: Indisponível",
+            "Dependências: —",
+            "Disponibilidade na sessão: 66,7% (2 de 3 verificações)",
+            "Tempo médio de resposta: —",
+            "Verificações na sessão: 3 (desde 23:10:30 UTC)",
+        ]);
+        resumo.Find(".situacao").ClassList.ShouldContain("situacao-erro");
+    }
+
+    [Fact]
+    public void DeveMostrarASituacaoOperacional_QuandoTodasAsDependenciasEstiveremConectadas()
+    {
+        var (painel, historico) = Sessao(Respondida(0, Conectada("PostgreSQL", 12), Conectada("RabbitMQ", 8)));
+
+        var resumo = Render<PainelDeResumo>(parametros => parametros
+            .Add(componente => componente.Painel, painel)
+            .Add(componente => componente.Historico, historico));
+
+        var situacao = resumo.Find(".situacao");
+        situacao.TextContent.ShouldBe("Operacional");
+        situacao.ClassList.ShouldContain("situacao-ok");
+    }
+
+    [Fact]
+    public void DeveListarAsDependenciasComSituacaoTempoEDisponibilidade_QuandoAApiResponder()
+    {
+        var (painel, historico) = Sessao(
+            Respondida(0, Conectada("PostgreSQL", 12), Conectada("RabbitMQ", 8), Conectada("Keycloak", 41)),
+            Respondida(1, Conectada("PostgreSQL", 10), ComErro("RabbitMQ", 3002), Conectada("Keycloak", 40)));
+
+        var tabela = Render<TabelaDeDependencias>(parametros => parametros
+            .Add(componente => componente.Painel, painel)
+            .Add(componente => componente.Historico, historico));
+
+        tabela.Find(".painel-titulo").TextContent.ShouldBe("Dependências");
+        tabela.FindAll("thead th").Select(Texto).ShouldBe(["Dependência", "Situação", "Tempo", "Disponibilidade"]);
+        tabela.FindAll("tbody tr").Select(linha => string.Join(" | ", linha.QuerySelectorAll("td").Select(Texto))).ShouldBe(
+        [
+            "PostgreSQL | Conectado | 10 ms | 100%",
+            "RabbitMQ | Erro | 3002 ms | 50%",
+            "Keycloak | Conectado | 40 ms | 100%",
+        ]);
+        tabela.FindAll("tbody .situacao").Select(situacao => situacao.ClassList.Last())
+            .ShouldBe(["situacao-ok", "situacao-erro", "situacao-ok"]);
+    }
+
+    [Fact]
+    public void DeveAvisarQueNaoHaDados_QuandoAApiNaoResponderNaVerificacaoAtual()
+    {
+        var (painel, historico) = Sessao(Respondida(0, Conectada("PostgreSQL", 12)), ApiSemResposta(1));
+
+        var tabela = Render<TabelaDeDependencias>(parametros => parametros
+            .Add(componente => componente.Painel, painel)
+            .Add(componente => componente.Historico, historico));
+
+        tabela.Find(".vazio").TextContent.ShouldBe("Sem dados: a Api não respondeu na última verificação.");
+        tabela.FindAll("table").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void DeveDesenharUmaLinhaPorDependenciaComAHora_QuandoMontarOGrafico()
+    {
+        var (_, historico) = Sessao(
+            Respondida(0, Conectada("PostgreSQL", 12), Conectada("RabbitMQ", 8)),
+            ApiSemResposta(1),
+            Respondida(2, Conectada("PostgreSQL", 10), ComErro("RabbitMQ", 3002)));
+        // O gráfico se desenha depois de o navegador informar o tamanho do quadro.
+        JSInterop.Setup<ElementSize>("mudObserveElementSize", _ => true).SetResult(new ElementSize { Width = 700, Height = 300 });
+
+        var grafico = Render<GraficoDeTempo>(parametros => parametros.Add(componente => componente.Historico, historico));
+        grafico.WaitForAssertion(() => grafico.FindAll(".mud-chart-legend-item").Count.ShouldBe(2));
+
+        grafico.Find(".painel-titulo").TextContent.ShouldBe("Tempo de resposta (ms) · últimos 30 min desta aba");
+        grafico.FindAll(".mud-chart-legend-item").Select(Texto).ShouldBe(["PostgreSQL", "RabbitMQ"]);
+        grafico.FindAll(".mud-charts-line-series path.mud-chart-line").Count.ShouldBe(2);
+        grafico.FindAll(".mud-charts-xaxis text").Select(Texto).First().ShouldBe("23:10");
+    }
+
+    [Fact]
+    public void DeveDesenharOGraficoSemLinhas_QuandoAApiNuncaTiverRespondido()
+    {
+        var (_, historico) = Sessao(ApiSemResposta(0));
+        JSInterop.Setup<ElementSize>("mudObserveElementSize", _ => true).SetResult(new ElementSize { Width = 700, Height = 300 });
+
+        var grafico = Render<GraficoDeTempo>(parametros => parametros.Add(componente => componente.Historico, historico));
+        grafico.WaitForAssertion(() => grafico.FindAll(".mud-charts-gridlines-yaxis path").ShouldNotBeEmpty());
+
+        grafico.Find(".painel-titulo").TextContent.ShouldBe("Tempo de resposta (ms) · últimos 30 min desta aba");
+        grafico.FindAll(".mud-chart-legend-item").ShouldBeEmpty();
+        grafico.FindAll(".mud-charts-line-series path").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void DeveMostrarUmaCelulaPorVerificacaoComALegenda_QuandoMontarOHistorico()
+    {
+        var verificacoes = Enumerable.Range(0, 60)
+            .Select(indice => indice switch
+            {
+                23 => Respondida(indice, Conectada("PostgreSQL", 12), Conectada("RabbitMQ", 8), ComErro("Keycloak", 5000)),
+                >= 56 => ApiSemResposta(indice),
+                _ => Respondida(indice, Conectada("PostgreSQL", 12), Conectada("RabbitMQ", 8), Conectada("Keycloak", 41)),
+            })
+            .ToArray();
+        var (_, historico) = Sessao(verificacoes);
+
+        var painel = Render<HistoricoDeVerificacoes>(parametros => parametros.Add(componente => componente.Historico, historico));
+
+        painel.Find(".painel-titulo").TextContent.ShouldBe("Histórico das verificações · últimos 30 min desta aba");
+        painel.FindAll(".historico-nome").Select(Texto).ShouldBe(["PostgreSQL", "RabbitMQ", "Keycloak"]);
+        var keycloak = painel.FindAll(".historico-linha")[2].QuerySelectorAll(".celula").Select(celula => celula.ClassList.Last()).ToList();
+        keycloak.Count.ShouldBe(60);
+        keycloak[23].ShouldBe("celula-erro");
+        keycloak.Take(23).ShouldAllBe(classe => classe == "celula-ok");
+        keycloak.Skip(56).ShouldAllBe(classe => classe == "celula-sem");
+        painel.FindAll(".historico-eixo span").Select(marca => (Texto(marca), marca.GetAttribute("style")))
+            .ShouldBe([("23:10", "grid-column: 1"), ("23:20", "grid-column: 21"), ("23:30", "grid-column: 41"), ("agora", "grid-column: 60")]);
+        painel.FindAll(".historico-legenda > span").Select(Texto).ShouldBe(["Conectado", "Erro", "Api sem resposta"]);
+        painel.FindAll(".historico-legenda > span > .celula").Select(celula => celula.ClassList.Last())
+            .ShouldBe(["celula-ok", "celula-erro", "celula-sem"]);
+    }
+
+    private static List<string> Campos(IElement resumo) =>
+        resumo.QuerySelectorAll(".campos > div")
+            .Select(campo => Texto(campo.QuerySelector("dt")!) + ": " + Texto(campo.QuerySelector("dd")!))
+            .ToList();
+
+    private static string Texto(IElement elemento) =>
+        string.Join(' ', elemento.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    // O painel mostra a última verificação; o histórico guarda todas.
+    private static (PainelDeStatus Painel, HistoricoDaSessao Historico) Sessao(params ResultadoDaConsulta[] verificacoes)
+    {
+        var historico = new HistoricoDaSessao();
+        foreach (var verificacao in verificacoes)
+            historico.Registrar(verificacao);
+
+        return (new PainelDeStatus(verificacoes[^1], Intervalo), historico);
+    }
+
+    private static ResultadoDaConsulta Respondida(int indice, params DependenciaDaApi[] dependencias) =>
+        new(SituacaoDaConsulta.Ok,
+            new StatusDaApi("IntegrationHub", "Staging", "1.0.0+0de3ba1", new DateTimeOffset(2026, 12, 9, 21, 14, 3, TimeSpan.Zero),
+                dependencias, ["Salesforce"]),
+            Inicio.AddSeconds(30 * indice));
+
+    private static ResultadoDaConsulta ApiSemResposta(int indice) =>
+        new(SituacaoDaConsulta.ApiIndisponivel, null, Inicio.AddSeconds(30 * indice));
+
+    private static DependenciaDaApi Conectada(string nome, long tempoEmMs) => new(nome, "Conectado", tempoEmMs);
+
+    private static DependenciaDaApi ComErro(string nome, long tempoEmMs) => new(nome, "Erro", tempoEmMs);
+}

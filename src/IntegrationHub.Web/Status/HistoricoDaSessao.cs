@@ -7,6 +7,8 @@ namespace IntegrationHub.Web.Status;
 public sealed class HistoricoDaSessao
 {
     private const int Limite = 60;
+    private const int PosicoesEntreHoras = 20;
+    private const int PosicoesLivresAntesDeAgora = 12;
     private static readonly NumberFormatInfo VirgulaDecimal = new() { NumberDecimalSeparator = "," };
 
     private readonly Queue<ResultadoDaConsulta> _verificacoes = new();
@@ -75,6 +77,23 @@ public sealed class HistoricoDaSessao
     // "60 (desde 23:10:30 UTC)", com a hora da verificação mais antiga guardada.
     public string? VerificacoesNaSessao =>
         Quantidade == 0 ? null : $"{Quantidade} (desde {Hora(_verificacoes.Peek().VerificadoEm, "HH:mm:ss")} UTC)";
+
+    // Eixo das células do histórico: a hora (HH:mm) da verificação a cada 20 posições (23:10, 23:20 e 23:30 numa sessão
+    // cheia de 30 s) e "agora" na mais recente; a hora que ficaria em cima de "agora" sai.
+    public IReadOnlyList<MarcaDoEixo> MarcasDoEixo
+    {
+        get
+        {
+            var verificacoes = _verificacoes.ToList();
+            var marcas = new List<MarcaDoEixo>();
+            for (var posicao = 0; posicao < verificacoes.Count - PosicoesLivresAntesDeAgora; posicao += PosicoesEntreHoras)
+                marcas.Add(new MarcaDoEixo(posicao, Hora(verificacoes[posicao].VerificadoEm, "HH:mm")));
+            if (verificacoes.Count > 0)
+                marcas.Add(new MarcaDoEixo(verificacoes.Count - 1, "agora"));
+
+            return marcas;
+        }
+    }
 
     // A sessão encerrada não é uma verificação: a página vai para o login.
     public void Registrar(ResultadoDaConsulta resultado)

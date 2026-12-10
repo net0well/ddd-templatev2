@@ -96,7 +96,11 @@ html, body { background: var(--mud-palette-background); }
 .celula-ok { background: var(--mud-palette-success); opacity: .8; }
 .celula-erro { background: var(--mud-palette-error); }
 .celula-sem { background: var(--mud-palette-lines-inputs); }
-.historico-eixo { display: flex; justify-content: space-between; margin-left: 122px; font-size: .72rem; color: var(--mud-palette-text-secondary); }
+/* O eixo tem as mesmas 60 colunas das células: cada hora fica sob a sua verificação e "agora" sob a mais recente. */
+.historico-eixo { display: grid; grid-template-columns: repeat(60, minmax(0, 1fr)); gap: 2px; margin-left: 122px; font-size: .72rem;
+  color: var(--mud-palette-text-secondary); }
+.historico-eixo span { grid-row: 1; white-space: nowrap; }
+.historico-eixo span:last-child { justify-self: end; }
 .historico-legenda { display: flex; gap: 16px; flex-wrap: wrap; font-size: .75rem; color: var(--mud-palette-text-secondary); margin-top: 4px; }
 .historico-legenda .celula { width: 10px; height: 10px; vertical-align: -1px; margin-right: 4px; }
 @media (max-width: 600px) { .historico-linha { grid-template-columns: 1fr; gap: 4px; } .historico-eixo { margin-left: 0; } .celula { height: 14px; } }

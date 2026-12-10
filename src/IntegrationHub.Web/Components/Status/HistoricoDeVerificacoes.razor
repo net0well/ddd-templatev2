@@ -1,0 +1,42 @@
+@using IntegrationHub.Web.Status
+
+<section class="painel mt-4">
+    <h2 class="painel-titulo">Histórico das verificações · últimos 30 min desta aba</h2>
+    <div class="painel-corpo historico">
+        @foreach (var dependencia in Historico.Dependencias)
+        {
+            <div class="historico-linha">
+                <span class="historico-nome">@dependencia</span>
+                <span class="historico-celulas">
+                    @foreach (var celula in Historico.Celulas(dependencia))
+                    {
+                        <span class="celula @Classe(celula)"></span>
+                    }
+                </span>
+            </div>
+        }
+        <div class="historico-eixo">
+            @foreach (var marca in Historico.MarcasDoEixo)
+            {
+                <span style="grid-column: @(marca.Posicao + 1)">@marca.Texto</span>
+            }
+        </div>
+        <div class="historico-legenda">
+            <span><span class="celula celula-ok"></span> Conectado</span>
+            <span><span class="celula celula-erro"></span> Erro</span>
+            <span><span class="celula celula-sem"></span> Api sem resposta</span>
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public HistoricoDaSessao Historico { get; set; } = default!;
+
+    private static string Classe(SituacaoDaCelula celula) => celula switch
+    {
+        SituacaoDaCelula.Conectado => "celula-ok",
+        SituacaoDaCelula.Erro => "celula-erro",
+        _ => "celula-sem",
+    };
+}

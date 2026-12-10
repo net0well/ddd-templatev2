@@ -148,6 +148,29 @@ public sealed class HistoricoDaSessaoTests
     }
 
     [Fact]
+    public void DeveMarcarAsHorasEAgoraNoEixo_QuandoMontarOHistorico()
+    {
+        var cheio = new HistoricoDaSessao();
+        for (var indice = 0; indice < 60; indice++)
+            cheio.Registrar(indice % 2 == 0 ? Respondida(indice, Conectada("PostgreSQL", 12)) : ApiSemResposta(indice));
+        var comTreze = new HistoricoDaSessao();
+        for (var indice = 0; indice < 13; indice++)
+            comTreze.Registrar(Respondida(indice, Conectada("PostgreSQL", 12)));
+        var comDoze = new HistoricoDaSessao();
+        for (var indice = 0; indice < 12; indice++)
+            comDoze.Registrar(Respondida(indice, Conectada("PostgreSQL", 12)));
+        var comUma = new HistoricoDaSessao();
+        comUma.Registrar(ApiSemResposta(0));
+
+        // Horas de todas as verificações guardadas, com ou sem resposta da Api, como as células.
+        cheio.MarcasDoEixo.ShouldBe([new(0, "23:10"), new(20, "23:20"), new(40, "23:30"), new(59, "agora")]);
+        comTreze.MarcasDoEixo.ShouldBe([new(0, "23:10"), new(12, "agora")]);
+        comDoze.MarcasDoEixo.ShouldBe([new(11, "agora")]);
+        comUma.MarcasDoEixo.ShouldBe([new(0, "agora")]);
+        new HistoricoDaSessao().MarcasDoEixo.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void DeveFicarSemValores_QuandoNaoHouverVerificacoes()
     {
         var historico = new HistoricoDaSessao();
