@@ -36,30 +36,24 @@ public sealed class SwaggerTests(AppTeste app, Infraestrutura infraestrutura) : 
     }
 
     [Fact]
-    public async Task DeveResponder404_QuandoOAmbienteNaoForDevelopment()
-    {
-        // Só existem Development e Production; outro nome de ambiente também não serve o Swagger.
-        await using var outroAmbiente = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Staging"));
-        var token = TokenTeste.Gerar("usuario-1", ["hub.admin"]);
-
-        var respostas = new List<int>();
-        foreach (var url in new[] { "/swagger", Tela, Documento })
-            respostas.Add((await ChamarAsync(outroAmbiente, url, token)).Status);
-
-        respostas.ShouldBe([404, 404, 404]);
-    }
-
-    [Fact]
-    public async Task DeveResponder404_QuandoOAmbienteForProduction()
+    public async Task DeveServirSoOJsonComHubAdmin_QuandoOAmbienteForProduction()
     {
         await using var producao = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
         var token = TokenTeste.Gerar("usuario-1", ["hub.admin"]);
+        var tokenSemPapel = TokenTeste.Gerar("usuario-2", ["crm.leitura"]);
 
-        var respostas = new List<int>();
-        foreach (var url in new[] { "/swagger", Tela, Documento })
-            respostas.Add((await ChamarAsync(producao, url, token)).Status);
+        var documentoSemLogin = await ChamarAsync(producao, Documento, token: null);
+        var documentoSemPapel = await ChamarAsync(producao, Documento, tokenSemPapel);
+        var documentoComPapel = await ChamarAsync(producao, Documento, token);
+        var raiz = await ChamarAsync(producao, "/swagger", token);
+        var tela = await ChamarAsync(producao, Tela, token);
 
-        respostas.ShouldBe([404, 404, 404]);
+        documentoSemLogin.Status.ShouldBe(401);
+        documentoSemPapel.Status.ShouldBe(403);
+        documentoComPapel.Status.ShouldBe(200);
+        documentoComPapel.Corpo.ShouldContain("/api/v1/status");
+        raiz.Status.ShouldBe(404);
+        tela.Status.ShouldBe(404);
     }
 
     [Fact]

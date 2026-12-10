@@ -182,7 +182,7 @@ public static class DependencyInjection
         });
     }
 
-    // Tela e JSON sem login só no Development; fora dele, nada.
+    // Tela e JSON sem login só no Development; fora dele, só o JSON, com o papel hub.admin (a tela fica no Web).
     private static void MapearSwagger(WebApplication app)
     {
         if (app.Environment.IsDevelopment())
@@ -194,6 +194,10 @@ public static class DependencyInjection
                         opcoes.SwaggerEndpoint($"/swagger/{versao.GroupName}/swagger.json", versao.GroupName);
                 })
                 .AllowAnonymous();
+        }
+        else
+        {
+            app.MapSwagger().RequireAuthorization(Politicas.HubAdmin);
         }
     }
 
