@@ -1,0 +1,47 @@
+@inject IJSRuntime JS
+
+<MudThemeProvider @ref="_provedor" Theme="TemaIntegrationHub.Tema" @bind-IsDarkMode="_escuro"
+                  ObserveSystemDarkModeChange="_escolha is null" />
+<MudTooltip Text="@(_escuro ? "Usar tema claro" : "Usar tema escuro")">
+    <MudIconButton Icon="@(_escuro ? Icons.Material.Outlined.LightMode : Icons.Material.Outlined.DarkMode)"
+                   Color="Color.Inherit" Size="Size.Small" OnClick="TrocarAsync" aria-label="Trocar tema" />
+</MudTooltip>
+
+@code {
+    [CascadingParameter]
+    public PreferenciaDeTema Preferencia { get; set; } = PreferenciaDeTema.Nenhuma;
+
+    private MudThemeProvider _provedor = default!;
+    private bool? _escolha;
+    private bool _escuro;
+
+    protected override void OnInitialized()
+    {
+        _escolha = Preferencia.Escolha;
+        _escuro = Preferencia.Escuro;
+    }
+
+    // Sem escolha do usuário, segue o tema do sistema: lê ao conectar, o MudBlazor acompanha as trocas enquanto não
+    // houver escolha, e o último visto fica guardado para a próxima pré-renderização.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _escolha is not null)
+            return;
+
+        _escuro = await _provedor.GetSystemDarkModeAsync();
+        await GravarAsync(PreferenciaDeTema.CookieDoSistema, _escuro);
+        await _provedor.WatchSystemDarkModeAsync(escuro => GravarAsync(PreferenciaDeTema.CookieDoSistema, escuro));
+        StateHasChanged();
+    }
+
+    // A escolha desliga o acompanhamento do tema do sistema.
+    private async Task TrocarAsync()
+    {
+        _escuro = !_escuro;
+        _escolha = _escuro;
+        await GravarAsync(PreferenciaDeTema.CookieDaEscolha, _escuro);
+    }
+
+    private async Task GravarAsync(string cookie, bool escuro) =>
+        await JS.InvokeVoidAsync("temaDoIntegrationHub.gravar", cookie, PreferenciaDeTema.Valor(escuro));
+}

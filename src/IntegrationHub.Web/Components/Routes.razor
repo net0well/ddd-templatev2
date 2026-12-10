@@ -1,5 +1,13 @@
-<Router AppAssembly="typeof(Program).Assembly">
-    <Found Context="routeData">
-        <RouteView RouteData="routeData" />
-    </Found>
-</Router>
+<CascadingValue Value="Preferencia" IsFixed="true">
+    <Router AppAssembly="typeof(Program).Assembly">
+        <Found Context="routeData">
+            <RouteView RouteData="routeData" />
+        </Found>
+    </Router>
+</CascadingValue>
+
+@code {
+    // Tema lido dos cookies pelo App na pré-renderização; vai como parâmetro porque o App não é interativo.
+    [Parameter]
+    public PreferenciaDeTema Preferencia { get; set; } = PreferenciaDeTema.Nenhuma;
+}
