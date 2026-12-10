@@ -6,6 +6,8 @@
     <div class="painel-corpo grafico">
       <div class="area">
         <div class="eixo-y" aria-hidden="true">
+          <!-- Invisível: dá ao eixo a largura do maior valor, e as linhas começam depois dele. -->
+          <div class="medida">{{ escala().marcasY.at(-1)?.valor }}</div>
           @for (marca of escala().marcasY; track marca.valor) {
             <span [style.top.%]="marca.y">{{ marca.valor }}</span>
           }

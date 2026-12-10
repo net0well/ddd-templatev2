@@ -9,13 +9,13 @@
 }
 
 .grafico {
-  padding: 34px 36px 14px 8px;
+  padding: 34px 36px 14px 12px;
 }
 
 // Eixo y à esquerda, linhas à direita e as horas embaixo delas.
 .area {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: 185px 28px;
   column-gap: 9px;
 }
@@ -29,6 +29,10 @@
 
 .eixo-y {
   grid-area: 1 / 1;
+
+  .medida {
+    visibility: hidden;
+  }
 
   span {
     position: absolute;

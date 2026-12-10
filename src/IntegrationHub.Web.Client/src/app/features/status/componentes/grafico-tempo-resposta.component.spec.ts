@@ -94,6 +94,8 @@ describe('GraficoTempoRespostaComponent', () => {
     expect(marcasY).toEqual(['100%', '80%', '60%', '40%', '20%', '0%']);
     expect(grade).toEqual(['100', '80', '60', '40', '20', '0']);
     expect(textos('.eixo-x span')).toEqual(['23:10']);
+    // O eixo y tem a largura do maior valor: as linhas começam depois dele.
+    expect(textos('.eixo-y .medida')).toEqual(['50']);
   });
 
   it('deve mostrar sem dados quando a api ainda nao respondeu nesta aba', async () => {
