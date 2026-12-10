@@ -3,9 +3,10 @@
 Aplicação em **.NET 10** que integra com o **Salesforce**, com **DDD**, **arquitetura hexagonal**, **CQRS com mediator**,
 **filas de comando no RabbitMQ** e **jobs agendados com Hangfire**. Um único PostgreSQL.
 
-> **Status:** Fase 0 e base da Fase 1 concluídas: Api com autenticação pelo Keycloak, Swagger por ambiente, ProblemDetails,
-> health checks e `GET /api/v1/status`. O que falta construir está em [docs/ROADMAP.md](docs/ROADMAP.md) e o fluxo de
-> desenvolvimento em [docs/SDD.md](docs/SDD.md).
+> **Status:** Fase 0, base da Fase 1 e página de status concluídas: Api com autenticação pelo Keycloak, Swagger no
+> `Development`, ProblemDetails, health checks e `GET /api/v1/status`; projeto Web com login pelo Keycloak, a página
+> `/rest` e a tela do Swagger. A próxima é a gestão de usuários e permissões no Web. O que falta construir está em
+> [docs/ROADMAP.md](docs/ROADMAP.md) e o fluxo de desenvolvimento em [docs/SDD.md](docs/SDD.md).
 
 ## Visão rápida
 
@@ -23,6 +24,10 @@ Aplicação em **.NET 10** que integra com o **Salesforce**, com **DDD**, **arqu
                          └──────────────────► PostgreSQL ◄───────────────────┘
           (cópias locais · execuções · lotes · exportações · wolverine · hangfire)
 ```
+
+**IntegrationHub.Web** (`https://localhost:7110` no dev): interface administrativa em Blazor, com login pelo Keycloak e o
+papel `hub.admin`. Mostra a página `/rest` (versão, ambiente, dependências e conectores da Api, atualizada sozinha) e,
+no `Development`, a tela do Swagger com o "Try it out" chamando a Api com o token do usuário. Fala com a Api só por HTTP.
 
 **O que a aplicação faz:**
 
@@ -57,9 +62,33 @@ Aplicação em **.NET 10** que integra com o **Salesforce**, com **DDD**, **arqu
 | Exportação | Assíncrona, arquivo no PostgreSQL | [0031](docs/adr/0031-exportacao-assincrona-com-arquivo-no-postgresql.md) |
 | API | Controllers + mediator, Swagger com versões, ProblemDetails | [0012](docs/adr/0012-controllers-e-mediator.md), [0013](docs/adr/0013-swagger-e-versionamento.md), [0014](docs/adr/0014-problemdetails-excecoes-tipadas.md) |
 | Identidade | Keycloak (OIDC) | [0015](docs/adr/0015-keycloak-oidc.md) |
+| Interface administrativa | Blazor Interactive Server com MudBlazor; client confidencial, tokens só no servidor | [0035](docs/adr/0035-pagina-de-status-e-acesso-administrativo.md), [0038](docs/adr/0038-projeto-web-administrativo.md) |
 | Observabilidade | OpenTelemetry → Grafana, Loki, Tempo e Prometheus | [0028](docs/adr/0028-observabilidade-opentelemetry-grafana.md) |
 
 A lista completa está em [docs/adr/README.md](docs/adr/README.md).
+
+## Rodar
+
+Pré-requisitos e detalhes em [docs/DESENVOLVIMENTO-LOCAL.md](docs/DESENVOLVIMENTO-LOCAL.md). Com o Docker rodando:
+
+1. Na primeira vez, grave as senhas e o secret do client do Web nos User Secrets do AppHost:
+
+   ```powershell
+   dotnet user-secrets set "Parameters:postgres-senha" "<senha>" --project src/IntegrationHub.AppHost
+   dotnet user-secrets set "Parameters:keycloak-senha-usuarios-teste" "<senha>" --project src/IntegrationHub.AppHost
+   dotnet user-secrets set "Parameters:keycloak-segredo-client-web" "<valor longo e aleatório>" --project src/IntegrationHub.AppHost
+   ```
+
+2. Suba tudo pelo AppHost: `dotnet run --project src/IntegrationHub.AppHost` (PostgreSQL, RabbitMQ, Keycloak, WireMock,
+   Api, Jobs e Web).
+3. Abra `https://localhost:7110` e entre com um usuário de teste, com a senha gravada em
+   `Parameters:keycloak-senha-usuarios-teste`:
+   - `admin.teste` (tem `hub.admin`): chega à `/rest` e vê o Swagger no menu;
+   - `consulta.teste` (só `crm.leitura`): vê a página "Acesso negado".
+
+**Mudou o realm, a senha dos usuários de teste ou o secret do client do Web?** O Keycloak só importa o realm quando o
+volume dele é criado. Com o AppHost parado, apague o volume do Keycloak (`docker volume ls` mostra o nome,
+`integrationhub.apphost-<hash>-keycloak-data`; `docker volume rm <nome>`) e suba de novo.
 
 ## Documentação
 
@@ -75,10 +104,10 @@ A lista completa está em [docs/adr/README.md](docs/adr/README.md).
 | [FILAS.md](docs/FILAS.md) | RabbitMQ com Wolverine: filas, outbox, retry, DLQ, durabilidade e spike |
 | [JOBS.md](docs/JOBS.md) | Hangfire: jobs, agendamento e painel |
 | [PADROES-API.md](docs/PADROES-API.md) | Endpoints, paginação, Swagger, respostas e ProblemDetails com exemplos |
-| [SEGURANCA.md](docs/SEGURANCA.md) | Keycloak, papéis, usuário de integração do Salesforce, segredos e LGPD |
+| [SEGURANCA.md](docs/SEGURANCA.md) | Keycloak, papéis e rotas, login do projeto Web, usuário de integração do Salesforce, segredos e LGPD |
 | [OBSERVABILIDADE.md](docs/OBSERVABILIDADE.md) | OpenTelemetry, Grafana, métricas e alertas |
-| [DESENVOLVIMENTO-LOCAL.md](docs/DESENVOLVIMENTO-LOCAL.md) | Aspire, Salesforce Developer Edition, WireMock, migrations e segredos |
-| [TESTES.md](docs/TESTES.md) | Estratégia de testes e testes de arquitetura |
+| [DESENVOLVIMENTO-LOCAL.md](docs/DESENVOLVIMENTO-LOCAL.md) | Aspire, entrada no Web, Salesforce Developer Edition, WireMock, migrations e segredos |
+| [TESTES.md](docs/TESTES.md) | Estratégia de testes, testes do projeto Web e de arquitetura |
 | [ROADMAP.md](docs/ROADMAP.md) | Fases, definição de pronto e decisões em aberto |
 | [GLOSSARIO.md](docs/GLOSSARIO.md) | Termos e o sentido de cada um no projeto |
 | [REFERENCIAS.md](docs/REFERENCIAS.md) | Links oficiais por tema |

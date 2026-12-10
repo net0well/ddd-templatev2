@@ -46,15 +46,40 @@ passa pelo fluxo de [SDD.md](SDD.md) (spec → plano → tarefas).
 
 ## Página de status (projeto Web)
 
-Vem logo depois da base da Fase 1, numa funcionalidade própria
-([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)).
+Funcionalidade própria depois da base da Fase 1 ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md),
+[ADR-0038](adr/0038-projeto-web-administrativo.md)).
 
-- [ ] `IntegrationHub.Web` (Blazor) no AppHost, com login OIDC pelo Keycloak (client `integrationhub-web`) e o papel
-      `hub.admin`.
-- [ ] Página `/rest` com os dados do `GET /api/v1/status` e o link do Swagger fora de produção.
-- [ ] Tela do Swagger servida pelo Web, chamando o JSON da Api com o token do usuário.
-- [ ] Lugar do painel do Hangfire preparado para a Fase 4 (armazenamento sem servidor de jobs, usuário de banco restrito
-      ao schema `hangfire`).
+- [x] `IntegrationHub.Web` (Blazor Interactive Server com MudBlazor) no AppHost, em `https://localhost:7110`, com login
+      OIDC pelo Keycloak (client `integrationhub-web` confidencial, PKCE, tela de login em pt-BR), tokens só no servidor
+      e renovados antes de vencer, e o papel `hub.admin`.
+- [x] Página `/rest`: versão, ambiente, dependências e conectores do `GET /api/v1/status`, atualizada a cada 30 s e no
+      "Atualizar agora", com o gráfico do tempo de resposta e o histórico da sessão; páginas de acesso negado (403), erro
+      e não encontrada; tema claro e escuro.
+- [x] Menu lateral com as telas futuras desabilitadas, como "em breve": Sincronizações, Lotes, Exportações, Hangfire e
+      Usuários.
+- [x] Tela do Swagger no Web, só no `Development`, com o JSON e o "Try it out" repassados à Api com o token do usuário.
+- [x] `conectores` no `GET /api/v1/status`, sem health check (o Salesforce não gasta cota a cada verificação).
+- [x] Só `Development` e `Production`: o Swagger da Api ficou só no `Development`.
+- [x] Regras de nomes do código aplicadas na solução, com o teste de arquitetura dos nomes
+      ([ADR-0039](adr/0039-regras-de-nomes.md)).
+
+## Gestão de usuários e permissões (projeto Web)
+
+Próxima funcionalidade, com protótipo no mesmo visual do Web.
+
+- [ ] Telas de usuários no Web, só para `hub.admin`: listar, ver, criar usuário e dar papéis, pela API de administração
+      do Keycloak com uma conta de serviço restrita ao realm; habilita o item "Usuários" do menu.
+- [ ] Bootstrap seguro do primeiro `hub.admin` em produção: na subida, se nenhum usuário do realm tiver o papel, o hub
+      cria um com o e-mail da configuração e uma senha temporária do cofre de segredos, e o Keycloak obriga a troca no
+      primeiro login. Idempotente. Nunca o `admin.teste` nem o `consulta.teste`, que ficam só no realm do dev.
+- [ ] Papéis simplificados para dois: `hub.admin` (tudo: status, Swagger, Hangfire, usuários e as operações que alteram
+      dados) e `hub.analista` (só leitura: a `/rest`, os dados de integração e a exportação de relatórios). Os papéis
+      `crm.*` saem do realm, da Api, dos testes e dos docs. A decidir no início: se o `hub.admin` inclui tudo o que o
+      `hub.analista` pode, clientes de máquina e exportação de dados pessoais.
+- [ ] Papel definitivo de cada rota da Api e do Web, com a tabela de [SEGURANCA.md](SEGURANCA.md#1-keycloak) refeita.
+- [ ] Análise de código morto da solução (tipos, membros, policies, options e testes sem uso, como as policies e
+      constantes `crm.*` e helpers sem chamador), com cada remoção provada pelo build e pelos testes, e os testes
+      ajustados sem perder cobertura de comportamento.
 
 ## Fase 2: Conector Salesforce, consultas na hora e atualização imediata
 
@@ -64,6 +89,11 @@ Vem logo depois da base da Fase 1, numa funcionalidade própria
 - [ ] Ports, adapters e endpoints de leads, casos e produtos/preços (200, 404, 400 de página, 503).
 - [ ] Atualização imediata (`PATCH`) de contas, contatos e oportunidades (204, 404, 422, 503).
 - [ ] Testes de conector com WireMock (token, SOQL, escape, `PATCH`, resiliência).
+- [ ] Sem health check do Salesforce: o conector não entra no `/health` nem nas dependências do `GET /api/v1/status`
+      (gastaria cota de API a cada verificação); o status só o lista em `conectores`.
+
+Papéis planejados das rotas novas (os definitivos saem da gestão de usuários): consultas de leads, casos e produtos com
+`hub.analista` ou `hub.admin`; `PATCH` de contas, contatos e oportunidades com `hub.admin`.
 
 ## Fase 3: Filas e sincronismo
 
@@ -77,11 +107,18 @@ Vem logo depois da base da Fase 1, numa funcionalidade própria
 - [ ] Endpoints: `POST /<objeto>/sincronizacoes`, `GET /sincronizacoes`, consultas da cópia local.
 - [ ] Testes: carga inicial em páginas, alteração, exclusão, volta da lixeira, completa com registro sumido, 409,
       execução sem progresso.
+- [ ] Web: tela de consulta das execuções de sincronismo, habilitando o item "Sincronizações" do menu.
+
+Papéis planejados das rotas novas: consultas da cópia local (`GET /contas`, `/contatos`, `/oportunidades`) e
+`GET /sincronizacoes` com `hub.analista` ou `hub.admin`; `POST /<objeto>/sincronizacoes` com `hub.admin`.
 
 ## Fase 4: Lotes, exportações e jobs do Hangfire
 
-- [ ] Armazenamento do Hangfire no PostgreSQL; servidor no `Jobs`; painel no projeto Web, com o papel `hub.admin`
-      ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)).
+- [ ] Armazenamento do Hangfire no PostgreSQL e servidor no `Jobs`.
+- [ ] **Painel do Hangfire no projeto Web** (`/hangfire`, papel `hub.admin`), só com o armazenamento (sem servidor de
+      jobs) e usuário de banco restrito ao schema `hangfire`; habilita o item "Hangfire" do menu
+      ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md),
+      [ADR-0038](adr/0038-projeto-web-administrativo.md)).
 - [ ] `SincronizarCrmJob` (a cada 15 min) e `IniciarSincronizacoesAgendadas`.
 - [ ] `AtualizacaoEmLote` com a migration; formatador (JSON e CSV); adapter de sObject Collections e do Bulk API 2.0.
 - [ ] Endpoints `POST /<objeto>/atualizacoes-em-lote` (Collections), `POST /<objeto>/atualizacoes-em-massa` (Bulk) e
@@ -89,17 +126,24 @@ Vem logo depois da base da Fase 1, numa funcionalidade própria
 - [ ] Fila `enviar-atualizacao-em-lote`, `AcompanharAtualizacoesEmLoteJob`, envio interrompido e expiração.
 - [ ] `Exportacao` com a migration, `IGeradorCsv`, fila `gerar-exportacao`, endpoints e `ExpirarExportacoesJob`.
 - [ ] Testes: lote por Collections e por Bulk (concluído, com falhas, rejeitado, interrompido, expirado); exportação
-      (filtro, limite, download por outro usuário); painel sem credencial.
+      (filtro, limite, download por outro usuário); painel sem sessão (login) e sem o papel (403).
+- [ ] Web: telas de consulta dos lotes e das exportações, habilitando os itens "Lotes" e "Exportações" do menu.
+
+Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`, `GET /exportacoes` e o download) e
+`GET /atualizacoes-em-lote` com `hub.analista` ou `hub.admin`; `POST /<objeto>/atualizacoes-em-lote` e
+`/atualizacoes-em-massa` com `hub.admin`; painel do Hangfire com `hub.admin`.
 
 ## Fase 5: Endurecimento
 
 - [ ] Observabilidade: demais métricas próprias (as do Salesforce entram na Fase 2), painéis e alertas no Grafana, e amostragem
       no Collector.
-- [ ] Imagens de container da Api e do Jobs (com ICU, para os fusos horários).
+- [ ] Imagens de container da Api, do Jobs e do Web (com ICU, para os fusos horários).
 - [ ] CI: build, testes, testes de arquitetura, script idempotente de migrations e pacotes vulneráveis.
 - [ ] Produção: HTTPS, restrição de rede do `/hangfire` e do `/health` (só a rede interna), `AllowedHosts` com o domínio
       real, org e usuário de integração de produção, retenção (logs, DLQ,
       histórico do Hangfire, execuções, lotes e exportações).
+- [ ] Web em produção: chaves do Data Protection compartilhadas (várias instâncias e reinício do container), cabeçalhos
+      de segurança, HSTS e CSP, e o client `integrationhub-web` no Keycloak de produção com o secret no cofre.
 - [ ] Revisão de segurança e de dados pessoais.
 
 ## Definição de pronto (qualquer tarefa)
@@ -111,6 +155,8 @@ Vem logo depois da base da Fase 1, numa funcionalidade própria
 - Tabela nova declarada no `SchemaHelper`, com mapeamento em `Configurations/`.
 - Migration gerada quando muda o banco, e nunca aplicada fora do ambiente local.
 - Nenhuma chamada nova ao Salesforce sem pensar no custo de cota.
+- Toda rota nova ou alterada (Api ou Web) com a policy do papel que exige, o papel no realm e na tabela do
+  [SEGURANCA.md](SEGURANCA.md#1-keycloak), e teste de 401 e 403.
 - [Checklist de revisão](GUIA-DE-IMPLEMENTACAO.md#12-checklist-de-revisão) cumprido.
 - Documentação e ADR atualizados quando a decisão muda.
 
