@@ -39,6 +39,35 @@ public sealed class OrganizacaoTests
         soltos.ShouldBeEmpty();
     }
 
+    // Toda a configuração do Web fica no DependencyInjection.cs: o Program.cs só cria, configura, monta e roda.
+    [Fact]
+    public void DeveTerSoOsArquivosPermitidosNaRaiz_QuandoForOWeb()
+    {
+        var pastaDoWeb = new DirectoryInfo(Path.Combine(Solucao.PastaSrc.FullName, "IntegrationHub.Web"));
+        var soltos = pastaDoWeb.GetFiles("*", SearchOption.TopDirectoryOnly)
+            .Select(arquivo => arquivo.Name)
+            .Where(nome => nome is not ("Program.cs" or "DependencyInjection.cs" or "IntegrationHub.Web.csproj")
+                && !(nome.StartsWith("appsettings", StringComparison.Ordinal) && nome.EndsWith(".json", StringComparison.Ordinal)))
+            .ToList();
+        var instrucoesDoProgram = File.ReadAllLines(Path.Combine(pastaDoWeb.FullName, "Program.cs"))
+            .Where(linha => !linha.TrimStart().StartsWith("using ", StringComparison.Ordinal))
+            .Aggregate(string.Empty, (codigo, linha) => codigo + " " + linha)
+            .Split(';')
+            .Select(instrucao => string.Join(' ', instrucao.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))
+            .Where(instrucao => instrucao.Length > 0)
+            .ToList();
+
+        soltos.ShouldBeEmpty();
+        instrucoesDoProgram.ShouldBe(
+        [
+            "var builder = WebApplication.CreateBuilder(args)",
+            "builder.AddIntegrationHubWeb()",
+            "var app = builder.Build()",
+            "app.UseIntegrationHubWeb()",
+            "await app.RunAsync()",
+        ]);
+    }
+
     [Fact]
     public void DeveTerOsArquivosNasPastasCombinadas_QuandoForSharedKernelDomainApplicationEPersistence()
     {
