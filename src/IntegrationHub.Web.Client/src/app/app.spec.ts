@@ -1,28 +1,41 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { AppComponent } from './app';
 import { appConfig } from './app.config';
+import { WINDOW_LOCATION } from './core/browser/window-location';
 
 describe('AppComponent', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [AppComponent],
-    })
-      .compileComponents();
-  });
+  it('deve subir com a sessao e mostrar o layout na rest', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        ...appConfig.providers,
+        provideHttpClientTesting(),
+        { provide: WINDOW_LOCATION, useValue: { assign: vi.fn(), pathname: '/', search: '' } },
+      ],
+    });
+    const inicio = TestBed.inject(ApplicationInitStatus);
+    const sessao = TestBed.inject(HttpTestingController).expectOne('/bff/sessao');
+    sessao.flush({
+      login: 'admin.teste',
+      papeis: ['hub.admin'],
+      ambiente: 'Development',
+      intervaloDeAtualizacaoSegundos: 30,
+      links: [],
+    });
+    await inicio.donePromise;
 
-  it('should create the app', () => {
     const fixture = TestBed.createComponent(AppComponent);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
-  it('should render title', async () => {
-    const fixture = TestBed.createComponent(AppComponent);
+    await TestBed.inject(Router).navigateByUrl('/');
     await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, integrationhub-web-client');
+    const tela = fixture.nativeElement as HTMLElement;
+
+    expect(sessao.request.headers.get('X-CSRF')).toBe('1');
+    expect(TestBed.inject(Router).url).toBe('/rest');
+    expect(document.title).toBe('Status · IntegrationHub');
+    expect(tela.querySelector('ih-layout ih-barra-superior .usuario-nome')?.textContent).toBe('admin.teste');
+    expect(tela.querySelector('ih-layout mat-sidenav ih-menu-lateral')).not.toBeNull();
   });
 });
 

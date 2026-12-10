@@ -8,9 +8,9 @@
     (
       list-item-one-line-container-height: 32px,
       list-item-container-shape: 0,
-      list-item-leading-icon-size: 20px,
-      list-item-leading-icon-start-space: 20px,
-      list-item-leading-icon-end-space: 14px,
+      list-item-leading-icon-size: 24px,
+      list-item-leading-icon-start-space: 19px,
+      list-item-leading-icon-end-space: 12px,
       list-item-leading-icon-color: var(--ih-menu-icone),
       list-item-hover-leading-icon-color: var(--ih-menu-icone),
       list-item-label-text-color: var(--ih-menu-texto),
@@ -22,6 +22,7 @@
       list-item-disabled-label-text-opacity: 1,
       list-item-disabled-leading-icon-color: light-dark(rgb(0 0 0 / 38%), rgb(255 255 255 / 26%)),
       list-item-disabled-leading-icon-opacity: 1,
+      list-item-disabled-state-layer-opacity: 0,
       active-indicator-color: color-mix(in srgb, var(--ih-texto) 4.5%, transparent),
       active-indicator-shape: 0,
     )
@@ -49,7 +50,7 @@ mat-nav-list .mat-mdc-subheader {
 
   @include mat.list-overrides(
     (
-      list-item-leading-icon-start-space: 17px,
+      list-item-leading-icon-start-space: 16px,
       list-item-label-text-color: var(--ih-primaria),
       list-item-hover-label-text-color: var(--ih-primaria),
       list-item-focus-label-text-color: var(--ih-primaria),

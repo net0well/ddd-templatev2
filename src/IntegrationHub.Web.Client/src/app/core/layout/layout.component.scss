@@ -1,0 +1,34 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+
+  @include mat.sidenav-overrides(
+    (
+      container-width: var(--ih-largura-menu),
+      container-shape: 0,
+      container-background-color: var(--ih-menu-fundo),
+      container-text-color: var(--ih-menu-texto),
+      container-divider-color: var(--ih-borda),
+      content-background-color: var(--ih-fundo),
+      content-text-color: var(--ih-texto),
+    )
+  );
+}
+
+mat-sidenav-container {
+  flex: 1;
+}
+
+.pagina {
+  max-width: 1400px;
+  padding: 20px 24px 32px;
+}
+
+@media (max-width: 600px) {
+  .pagina {
+    padding: 14px 12px 24px;
+  }
+}
