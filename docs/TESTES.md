@@ -231,6 +231,9 @@ O `IntegrationHub.Web.Tests` roda sem Docker: o Keycloak e a Api são falsos, no
 - **Host do Web com Alba** (`WebTeste`): o Web inteiro, com a configuração obrigatória de teste (Authority, client,
   secret e `Api:UrlBase`) e um coletor OTLP falso, subido uma vez para todos os testes (`Infraestrutura`, fixture do
   assembly).
+- **Limites das options convertidos antes dos hosts** (`RangeAttributesFixture`, fixture do assembly, também no
+  `IntegrationHub.IntegrationTests`): o `RangeAttribute` com limites em texto não é seguro na primeira validação em
+  paralelo, e os hosts dos testes sobem juntos no mesmo processo.
 - **Keycloak falso** (`KeycloakFalso`): discovery, chaves de assinatura e endpoint de token do realm. O teste de
   renovação sobe o seu e decide a resposta do endpoint de token (sucesso, recusa ou erro de servidor). O id token, no
   login e na renovação, sai assinado pela chave do JWKS, com o emissor, a audiência do client do Web e os papéis em
