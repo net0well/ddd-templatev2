@@ -141,6 +141,15 @@ public static class DependencyInjection
 
                     return Task.CompletedTask;
                 };
+                // Sem a sessão do Web não há id token para o logout do Keycloak, que então exige o client_id junto com o
+                // post_logout_redirect_uri.
+                opcoes.Events.OnRedirectToIdentityProviderForSignOut = contexto =>
+                {
+                    if (string.IsNullOrEmpty(contexto.ProtocolMessage.IdTokenHint))
+                        contexto.ProtocolMessage.ClientId = contexto.Options.ClientId;
+
+                    return Task.CompletedTask;
+                };
             });
 
         // Authority, client e secret vêm das options validadas na subida.

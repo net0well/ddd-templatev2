@@ -22,17 +22,24 @@ public static class AutenticacaoEndpoints
         // formulário de outro site manda o cookie da sessão, mas não conhece o token. O Web sai do cookie e leva o
         // navegador ao logout do Keycloak, com o id_token_hint só no redirecionamento; a volta leva à /rest, que leva de
         // novo ao login.
+        // Anônimo de propósito: sem a sessão do Web (cookie vencido ou apagado), o login do Keycloak pode continuar ativo
+        // e o login único traria o usuário de volta logado. Sem o id token, o Keycloak pede a ele que confirme a saída, o
+        // que também segura um formulário de outro site.
         rotas.MapPost("/authentication/logout", async (HttpContext contexto, IAntiforgery antiforgery) =>
             {
+                var saidaDoKeycloak = Results.SignOut(
+                    new AuthenticationProperties { RedirectUri = PaginaInicial }, [OpenIdConnectDefaults.AuthenticationScheme]);
+                if (contexto.User.Identity?.IsAuthenticated != true)
+                    return saidaDoKeycloak;
+
                 if (!await antiforgery.IsRequestValidAsync(contexto))
                     return Results.BadRequest();
 
                 // Sem endereço de volta no cookie: com ele, a saída do cookie já redirecionaria para a /rest.
                 await contexto.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-                return Results.SignOut(
-                    new AuthenticationProperties { RedirectUri = PaginaInicial }, [OpenIdConnectDefaults.AuthenticationScheme]);
+                return saidaDoKeycloak;
             })
-            .RequireAuthorization();
+            .AllowAnonymous();
 
         return rotas;
     }

@@ -93,13 +93,36 @@ public sealed class LogoutTests(Infraestrutura infraestrutura, WebTeste web) : I
     }
 
     [Fact]
-    public async Task DeveDeclararARegraDeAcesso_QuandoNaoHouverSessao()
+    public async Task DeveLevarAoLogoutDoKeycloakSemIdToken_QuandoNaoHouverSessao()
     {
+        // Cookie do Web vencido ou apagado com o login do Keycloak ainda ativo. O formulário do app ainda leva o token
+        // antiforgery da sessão que acabou, que não vale sem ela.
         var saida = await web.Host.Scenario(cenario =>
         {
-            cenario.Post.FormData([]).ToUrl("/authentication/logout");
+            cenario.Post.FormData(new Dictionary<string, string> { [CampoDoToken] = "token-da-sessao-que-acabou" }).ToUrl("/authentication/logout");
             cenario.StatusCodeShouldBe(302);
         });
+        var keycloak = new Uri(saida.Context.Response.Headers.Location.ToString());
+        var parametros = QueryHelpers.ParseQuery(keycloak.Query);
+        var volta = await web.Host.Scenario(cenario =>
+        {
+            cenario.Get.Url("/signout-callback-oidc?state=" + Uri.EscapeDataString(parametros["state"].ToString()));
+            cenario.StatusCodeShouldBe(302);
+        });
+
+        // Vai ao logout do Keycloak, e não ao login: sem o id token, o client identifica o pedido e o Keycloak pede ao
+        // usuário que confirme a saída, em vez de o login único trazê-lo de volta logado.
+        keycloak.GetLeftPart(UriPartial.Path).ShouldBe(infraestrutura.Keycloak.EnderecoDeLogout);
+        parametros["client_id"].ToString().ShouldBe("integrationhub-web");
+        parametros["post_logout_redirect_uri"].ToString().ShouldEndWith("/signout-callback-oidc");
+        parametros.ShouldNotContainKey("id_token_hint");
+        (await saida.ReadAsTextAsync()).ShouldBeEmpty();
+        volta.Context.Response.Headers.Location.ToString().ShouldBe("/rest");
+    }
+
+    [Fact]
+    public async Task DeveDeclararARegraDeAcesso_QuandoNaoHouverSessao()
+    {
         var naoEncontrada = await web.Host.Scenario(cenario =>
         {
             cenario.Get.Url("/nao-encontrada");
@@ -110,13 +133,14 @@ public sealed class LogoutTests(Infraestrutura infraestrutura, WebTeste web) : I
         // A /nao-encontrada é rota do app: quem a atende é o endpoint de fallback que entrega o app.
         var daNaoEncontrada = endpoints.Where(endpoint => endpoint.Order == int.MaxValue).ToList();
 
-        // Sem sessão o logout não roda: o desafio leva ao login do Keycloak, e não ao logout dele.
-        new Uri(saida.Context.Response.Headers.Location.ToString()).GetLeftPart(UriPartial.Path).ShouldBe(infraestrutura.Keycloak.EnderecoDeAutorizacao);
         new Uri(naoEncontrada.Context.Response.Headers.Location.ToString()).GetLeftPart(UriPartial.Path).ShouldBe(infraestrutura.Keycloak.EnderecoDeAutorizacao);
-        // A regra é de cada endpoint, não só da FallbackPolicy.
+        // A regra é de cada endpoint, não só da FallbackPolicy: o logout é anônimo de propósito, para quem perdeu a sessão
+        // do Web também sair do Keycloak; a rota do app exige sessão.
         doLogout.ShouldNotBeEmpty();
         daNaoEncontrada.ShouldNotBeEmpty();
-        foreach (var endpoint in doLogout.Concat(daNaoEncontrada))
+        foreach (var endpoint in doLogout)
+            endpoint.Metadata.GetMetadata<IAllowAnonymous>().ShouldNotBeNull(endpoint.DisplayName);
+        foreach (var endpoint in daNaoEncontrada)
         {
             endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().ShouldNotBeEmpty(endpoint.DisplayName);
             endpoint.Metadata.GetMetadata<IAllowAnonymous>().ShouldBeNull(endpoint.DisplayName);
