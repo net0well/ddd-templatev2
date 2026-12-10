@@ -39,6 +39,10 @@ public static class DependencyInjection
         AdicionarOpcoes<StatusOptions>(builder, StatusOptions.Secao);
         AdicionarOpcoes<ObservabilidadeOptions>(builder, ObservabilidadeOptions.Secao);
         AdicionarOpcoes<SwaggerOptions>(builder, SwaggerOptions.Secao);
+        // O ng serve só roda no desenvolvimento; fora dele, o Web entrega o build.
+        AdicionarOpcoes<SpaOptions>(builder, SpaOptions.Secao)
+            .Validate(spa => spa.UrlDesenvolvimento is null || builder.Environment.IsDevelopment(),
+                "Spa:UrlDesenvolvimento só é aceita no Development.");
 
         builder.Services.AddSingleton(TimeProvider.System);
         AdicionarAutenticacao(builder);

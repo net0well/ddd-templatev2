@@ -100,6 +100,23 @@ public sealed class OpcoesTests(Infraestrutura infraestrutura)
         versoesConfiguradas.ShouldBe(["v1", "v2"]);
     }
 
+    [Fact]
+    public async Task DeveFalharNaSubida_QuandoAUrlDoServidorDeDesenvolvimentoForInvalidaOuForaDoDevelopment()
+    {
+        var naProducao = await FalhaNaSubidaAsync("Production", ("Autenticacao:Authority", KeycloakComHttps), ("Api:UrlBase", ApiComHttps),
+            ("Spa:UrlDesenvolvimento", "http://localhost:4200"));
+        var relativa = await FalhaNaSubidaAsync("Development", ("Spa:UrlDesenvolvimento", "/app"));
+        var ftp = await FalhaNaSubidaAsync("Development", ("Spa:UrlDesenvolvimento", "ftp://localhost:4200"));
+        await using var desenvolvimento = await IniciarAsync("Development", ("Spa:UrlDesenvolvimento", "http://localhost:4200"));
+        await using var producaoSemUrl = await IniciarAsync("Production", ("Autenticacao:Authority", KeycloakComHttps), ("Api:UrlBase", ApiComHttps));
+
+        naProducao.ShouldContain("Spa:UrlDesenvolvimento só é aceita no Development.");
+        relativa.ShouldContain("Spa:UrlDesenvolvimento deve ser uma URL absoluta http ou https.");
+        ftp.ShouldContain("Spa:UrlDesenvolvimento deve ser uma URL absoluta http ou https.");
+        Opcoes<SpaOptions>(desenvolvimento).UrlDesenvolvimento.ShouldBe("http://localhost:4200");
+        Opcoes<SpaOptions>(producaoSemUrl).UrlDesenvolvimento.ShouldBeNull();
+    }
+
     private Task<IAlbaHost> IniciarAsync(params (string Chave, string Valor)[] configuracao) =>
         WebTeste.IniciarAsync(infraestrutura, builder =>
         {

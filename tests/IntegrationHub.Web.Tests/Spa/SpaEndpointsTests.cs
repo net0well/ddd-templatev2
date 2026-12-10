@@ -1,4 +1,5 @@
 using Alba;
+using IntegrationHub.Web.Tests.Swagger;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
@@ -92,8 +93,52 @@ public sealed class SpaEndpointsTests(Infraestrutura infraestrutura, WebTeste we
         }
     }
 
-    private Task<IScenarioResult> AbrirAsync(string caminho, string? sessao, int status) =>
-        web.Host.Scenario(cenario =>
+    [Fact]
+    public async Task DeveRepassarParaOServidorDeDesenvolvimento_QuandoHouverUrlDeDesenvolvimento()
+    {
+        // O WireMock fica no lugar do ng serve e da Api.
+        using var ngServe = new ApiFalsa(200, "<html>ng serve</html>", "text/html");
+        using var api = new ApiFalsa(200, "{}");
+        await using var host = await WebTeste.IniciarAsync(infraestrutura, builder =>
+        {
+            builder.UseSetting("Spa:UrlDesenvolvimento", ngServe.Url);
+            builder.UseSetting("Api:UrlBase", api.Url);
+        });
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+
+        // Sem sessão, nada chega ao ng serve.
+        foreach (var caminho in new[] { "/rest", "/main.js" })
+            new Uri((await AbrirAsync(host, caminho, sessao: null, 302)).Context.Response.Headers.Location.ToString())
+                .GetLeftPart(UriPartial.Path).ShouldBe(infraestrutura.Keycloak.EnderecoDeAutorizacao, caminho);
+        var rota = await AbrirAsync(host, "/rest", sessao, 200);
+        var arquivo = await AbrirAsync(host, "/main.js", sessao, 200);
+        var doVite = await AbrirAsync(host, "/@vite/client", sessao, 200);
+        var sessaoDoApp = await AbrirAsync(host, "/bff/sessao", sessao, 200);
+        var saude = await AbrirAsync(host, "/alive", sessao, 200);
+        var repasse = await host.Scenario(cenario =>
+        {
+            cenario.Get.Url("/api/v1/status");
+            cenario.WithRequestHeader(HeaderNames.Cookie, sessao);
+            cenario.WithRequestHeader("X-CSRF", "1");
+            cenario.StatusCodeShouldBe(200);
+        });
+
+        // As rotas e os arquivos do app vêm do ng serve, no lugar do build do wwwroot.
+        foreach (var resultado in new[] { rota, arquivo, doVite })
+            (await resultado.ReadAsTextAsync()).ShouldBe("<html>ng serve</html>");
+        (await sessaoDoApp.ReadAsTextAsync()).ShouldContain("\"login\":\"admin.teste\"");
+        (await saude.ReadAsTextAsync()).ShouldBe("Healthy");
+        (await repasse.ReadAsTextAsync()).ShouldBe("{}");
+        ngServe.Chamadas.Select(chamada => chamada.Path).ShouldBe(["/rest", "/main.js", "/@vite/client"]);
+        api.Chamadas.Select(chamada => chamada.Path).ShouldBe(["/api/v1/status"]);
+        // O cookie da sessão não sai do Web.
+        ngServe.Chamadas.ShouldAllBe(chamada => !chamada.Headers!.ContainsKey(HeaderNames.Cookie));
+    }
+
+    private Task<IScenarioResult> AbrirAsync(string caminho, string? sessao, int status) => AbrirAsync(web.Host, caminho, sessao, status);
+
+    private static Task<IScenarioResult> AbrirAsync(IAlbaHost host, string caminho, string? sessao, int status) =>
+        host.Scenario(cenario =>
         {
             cenario.Get.Url(caminho);
             if (sessao is not null)

@@ -1,5 +1,9 @@
 using System.Text.RegularExpressions;
+using IntegrationHub.Web.Options;
 using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
+using Yarp.ReverseProxy.Transforms;
 
 namespace IntegrationHub.Web.Spa;
 
@@ -12,10 +16,17 @@ public static partial class SpaEndpoints
     public static WebApplication UseSpa(this WebApplication app)
     {
         var arquivos = new StaticFileOptions { OnPrepareResponse = DefinirCache };
+        var urlDesenvolvimento = app.Services.GetRequiredService<IOptions<SpaOptions>>().Value.UrlDesenvolvimento;
 
         app.UseStaticFiles(arquivos);
-        // Toda rota que o servidor não atende recebe o index.html; o roteador do Angular escolhe a tela.
-        app.MapFallbackToFile(Index, arquivos).RequireAuthorization();
+        // Toda rota que o servidor não atende recebe o index.html; o roteador do Angular escolhe a tela. No
+        // desenvolvimento, tudo o que o servidor não atende (rotas, arquivos e o WebSocket da recarga ao salvar) vai para
+        // o ng serve, sem o cookie da sessão.
+        IEndpointConventionBuilder doApp = urlDesenvolvimento is null
+            ? app.MapFallbackToFile(Index, arquivos)
+            : app.MapForwarder("/{**caminho}", urlDesenvolvimento, transformacao => transformacao.AddRequestHeaderRemove(HeaderNames.Cookie))
+                .WithOrder(int.MaxValue);
+        doApp.RequireAuthorization();
 
         return app;
     }
