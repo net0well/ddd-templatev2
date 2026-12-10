@@ -34,7 +34,7 @@ public sealed class ProxyTests(Infraestrutura infraestrutura)
     }
 
     private Task<IAlbaHost> IniciarAsync(string? redeConfiavel) =>
-        AppDeTeste.IniciarAsync(infraestrutura, builder =>
+        AppTeste.IniciarAsync(infraestrutura, builder =>
         {
             if (redeConfiavel is not null)
                 builder.UseSetting("Seguranca:ProxyConfiavel:Redes:0", redeConfiavel);
@@ -48,7 +48,7 @@ public sealed class ProxyTests(Infraestrutura infraestrutura)
             cenario.ConfigureHttpContext(contexto => contexto.Connection.RemoteIpAddress = IPAddress.Parse(ipDoProxy));
             cenario.WithRequestHeader("X-Forwarded-Proto", "https");
             cenario.WithRequestHeader("X-Forwarded-For", "203.0.113.7");
-            cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", []));
+            cenario.WithBearerToken(TokenTeste.Gerar("usuario-1", []));
             cenario.StatusCodeShouldBe(200);
         });
 

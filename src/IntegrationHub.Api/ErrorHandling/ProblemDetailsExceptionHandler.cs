@@ -38,23 +38,23 @@ public sealed class ProblemDetailsExceptionHandler(
     {
         ValidationException validacao => (StatusCodes.Status400BadRequest, new HttpValidationProblemDetails(ErrosEmCamelCase(validacao))
         {
-            Title = TitulosDeErro.DadosInvalidos,
-            Extensions = { ["codigo"] = CodigosDeErro.Validacao }
+            Title = TitulosErro.DadosInvalidos,
+            Extensions = { ["codigo"] = CodigosErro.Validacao }
         }),
         NotFoundException naoEncontrado => (StatusCodes.Status404NotFound,
-            Problema(TitulosDeErro.RecursoNaoEncontrado, naoEncontrado.Codigo, naoEncontrado.Message)),
+            Problema(TitulosErro.RecursoNaoEncontrado, naoEncontrado.Codigo, naoEncontrado.Message)),
         ConflictException conflito => (StatusCodes.Status409Conflict,
-            Problema(TitulosDeErro.Conflito, conflito.Codigo, conflito.Message)),
+            Problema(TitulosErro.Conflito, conflito.Codigo, conflito.Message)),
         DbUpdateConcurrencyException => (StatusCodes.Status409Conflict,
-            Problema(TitulosDeErro.Conflito, CodigosDeErro.Concorrencia, DetalheDaConcorrencia)),
+            Problema(TitulosErro.Conflito, CodigosErro.Concorrencia, DetalheDaConcorrencia)),
         BusinessRuleViolationException regra => (StatusCodes.Status422UnprocessableEntity,
-            Problema(TitulosDeErro.RegraDeNegocioViolada, regra.Code, regra.Message)),
+            Problema(TitulosErro.RegraDeNegocioViolada, regra.Code, regra.Message)),
         RejeitadoPeloCrmException rejeitado => (StatusCodes.Status422UnprocessableEntity,
-            Problema(TitulosDeErro.RecusadoPeloCrm, rejeitado.Codigo, rejeitado.Message)),
+            Problema(TitulosErro.RecusadoPeloCrm, rejeitado.Codigo, rejeitado.Message)),
         HttpRequestException or ExecutionRejectedException => (StatusCodes.Status503ServiceUnavailable,
-            Problema(TitulosDeErro.SistemaExternoIndisponivel, CodigosDeErro.SistemaExternoIndisponivel, DetalheDoSistemaExterno)),
+            Problema(TitulosErro.SistemaExternoIndisponivel, CodigosErro.SistemaExternoIndisponivel, DetalheDoSistemaExterno)),
         _ => (StatusCodes.Status500InternalServerError,
-            Problema(TitulosDeErro.ErroInterno, CodigosDeErro.ErroInterno, ambiente.IsDevelopment() ? exception.Message : null))
+            Problema(TitulosErro.ErroInterno, CodigosErro.ErroInterno, ambiente.IsDevelopment() ? exception.Message : null))
     };
 
     private static ProblemDetails Problema(string titulo, string codigo, string? detalhe) =>

@@ -1,6 +1,6 @@
 # ADR-0024: Ação em português, termo técnico em inglês
 
-- **Status:** Aceita
+- **Status:** Aceita; complementada pelo [ADR-0039](0039-regras-de-nomes.md) (regras de nomes)
 - **Data:** 2026-12-03
 
 ## Contexto

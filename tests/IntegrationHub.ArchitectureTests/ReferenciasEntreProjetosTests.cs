@@ -12,6 +12,8 @@ public sealed class ReferenciasEntreProjetosTests
     private const string Api = "IntegrationHub.Api";
     private const string Jobs = "IntegrationHub.Jobs";
     private const string AppHost = "IntegrationHub.AppHost";
+    private const string Web = "IntegrationHub.Web";
+    private const string PrefixoDaSolucao = "IntegrationHub.";
     private const string PrefixoConector = "IntegrationHub.Connectors.";
 
     private static readonly string[] PacotesDeBancoEWeb = ["Microsoft.EntityFrameworkCore", "Npgsql", "Microsoft.AspNetCore"];
@@ -79,6 +81,19 @@ public sealed class ReferenciasEntreProjetosTests
     {
         Projeto(Api).Projetos.ShouldNotContain(Jobs);
         Projeto(Jobs).Projetos.ShouldNotContain(Api);
+    }
+
+    [Fact]
+    public void DeveNaoReferenciarOutrosProjetos_QuandoForOWeb()
+    {
+        var web = Projeto(Web);
+
+        var referencias = Assembly.Load(Web).GetReferencedAssemblies()
+            .Select(referencia => referencia.Name ?? string.Empty)
+            .ToList();
+
+        web.Projetos.ShouldBeEmpty();
+        referencias.Where(nome => nome.StartsWith(PrefixoDaSolucao, StringComparison.Ordinal)).ShouldBeEmpty();
     }
 
     [Fact]

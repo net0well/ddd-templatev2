@@ -15,11 +15,11 @@ public sealed class LogsTests(Infraestrutura infraestrutura)
     [Fact]
     public async Task DeveNaoRegistrarTokenNemConnectionString_QuandoAtenderUmaRequisicao()
     {
-        var coletor = new ColetorDeLogs();
-        var token = TokenDeTeste.Gerar(EmailDoUsuario, ["hub.admin"]);
-        var tokenVencido = TokenDeTeste.Gerar(EmailDoUsuario, ["hub.admin"], validade: TimeSpan.FromMinutes(-10));
+        var coletor = new ColetorLogs();
+        var token = TokenTeste.Gerar(EmailDoUsuario, ["hub.admin"]);
+        var tokenVencido = TokenTeste.Gerar(EmailDoUsuario, ["hub.admin"], validade: TimeSpan.FromMinutes(-10));
 
-        await using (var host = await AppDeTeste.IniciarAsync(infraestrutura, builder =>
+        await using (var host = await AppTeste.IniciarAsync(infraestrutura, builder =>
         {
             // Senhas recusadas fazem os health checks falharem e registrarem a exceção: o caso em que mais se vaza.
             builder.UseSetting("ConnectionStrings:integrationhub-db",

@@ -3,7 +3,7 @@ using IntegrationHub.Application.TransferObjects.Status;
 
 namespace IntegrationHub.Application.Queries.Status.ObterStatus;
 
-public sealed class ObterStatusHandler(IInformacoesDaAplicacao aplicacao, IVerificadorDeDependencias dependencias)
+public sealed class ObterStatusHandler(IInformacoesAplicacao aplicacao, IDependenciasService dependencias)
 {
     public async Task<StatusDto> Handle(ObterStatusRequest request, CancellationToken cancellationToken) =>
         new(
@@ -11,5 +11,6 @@ public sealed class ObterStatusHandler(IInformacoesDaAplicacao aplicacao, IVerif
             aplicacao.Ambiente,
             aplicacao.Versao,
             aplicacao.DataDaVersao,
-            await dependencias.VerificarAsync(cancellationToken));
+            await dependencias.VerificarAsync(cancellationToken),
+            aplicacao.Conectores);
 }

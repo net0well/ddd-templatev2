@@ -28,13 +28,13 @@ public sealed class TelemetriaTests(Infraestrutura infraestrutura)
                 envios.Enqueue((requisicao.Path, requisicao.BodyAsBytes ?? []));
                 return new ResponseMessage { StatusCode = 200 };
             }));
-        await using var host = await AppDeTeste.IniciarAsync(infraestrutura, builder =>
+        await using var host = await AppTeste.IniciarAsync(infraestrutura, builder =>
             builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", coletor.Url));
 
         await host.Scenario(cenario =>
         {
             cenario.Get.Url("/teste/autenticado");
-            cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", []));
+            cenario.WithBearerToken(TokenTeste.Gerar("usuario-1", []));
             cenario.StatusCodeShouldBe(200);
         });
         await EnviarAteChegaremOsTresSinaisAsync(host, envios);

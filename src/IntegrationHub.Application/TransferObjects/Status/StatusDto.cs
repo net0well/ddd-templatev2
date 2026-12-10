@@ -5,4 +5,5 @@ public sealed record StatusDto(
     string Ambiente,
     string Versao,
     DateTimeOffset? DataDaVersao,
-    IReadOnlyList<DependenciaDto> Dependencias);
+    IReadOnlyList<DependenciaDto> Dependencias,
+    IReadOnlyList<string> Conectores);

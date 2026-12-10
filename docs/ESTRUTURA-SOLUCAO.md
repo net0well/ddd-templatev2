@@ -1,7 +1,7 @@
 # Estrutura da solução
 
-Uma solução (`IntegrationHub.slnx`), dois executáveis (`Api` e `Jobs`) e um projeto por sistema externo (na v1, só o
-Salesforce).
+Uma solução (`IntegrationHub.slnx`), três executáveis (`Api`, `Jobs` e `Web`) e um projeto por sistema externo (na v1,
+só o Salesforce).
 
 ## 1. Árvore
 
@@ -19,6 +19,7 @@ IntegrationHubV3/
 │  ├─ IntegrationHub.AppHost/          (Realms/ do Keycloak e WireMock/ com as respostas simuladas do Salesforce)
 │  ├─ IntegrationHub.Api/
 │  ├─ IntegrationHub.Jobs/
+│  ├─ IntegrationHub.Web/              (interface administrativa: página /rest e tela do Swagger)
 │  ├─ IntegrationHub.Application/
 │  ├─ IntegrationHub.SharedKernel/     (base do domínio, sem pacote nem referência)
 │  ├─ IntegrationHub.Domain/
@@ -32,6 +33,7 @@ IntegrationHubV3/
    ├─ IntegrationHub.Application.Tests/
    ├─ IntegrationHub.Connectors.Tests/
    ├─ IntegrationHub.IntegrationTests/
+   ├─ IntegrationHub.Web.Tests/
    └─ IntegrationHub.ArchitectureTests/
 ```
 
@@ -39,8 +41,39 @@ As pastas de dentro de cada projeto estão em [CONVENCOES-CODIGO.md](CONVENCOES-
 ficam o `DependencyInjection.cs` (todo projeto que registra algo tem um) e, nos executáveis, o `Program.cs`; o resto vai
 para pastas ([ADR-0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md)).
 
-O projeto `IntegrationHub.Web` (página `/rest`, tela do Swagger e painel do Hangfire) entra numa funcionalidade própria
-([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)).
+### Projeto Web
+
+O `IntegrationHub.Web` é a interface administrativa, em Blazor Interactive Server com MudBlazor: página `/rest`, tela do
+Swagger (em `Development` e `Production`, só para `hub.admin`) e, na Fase 4, o painel do Hangfire
+([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md), [ADR-0038](adr/0038-projeto-web-administrativo.md)).
+Não referencia nenhum projeto de `src/`: fala com a Api só por HTTP e registra os próprios serviços no
+`DependencyInjection.cs`, sem as interfaces `IInject*` do `Application`.
+
+```
+IntegrationHub.Web/
+├─ Authentication/   AutenticacaoEndpoints · Politicas · KeycloakRolesClaims · CookieRedirectEvents
+│                    OidcTokenRefresher · OidcTokens · ResultadoRenovacao · SituacaoRenovacao
+│                    CookieOidcRefresher · CircuitTokenStore
+├─ Components/
+│  ├─ App.razor · Routes.razor · _Imports.razor
+│  ├─ Layout/        MainLayout · MenuLateral · SeloAmbiente · ErroLayout · ReconnectModal
+│  ├─ Pages/         Rest (/rest) · AcessoNegado (/acesso-negado) · Erro (/erro) · NaoEncontrado
+│  ├─ Shared/        CartaoAviso · RedirectToLogin
+│  ├─ Status/        PainelResumo · TabelaDependencias · GraficoTempoResposta · HistoricoVerificacoes
+│  └─ Theme/         TemaIntegrationHub · SeletorTema · PreferenciaTema
+├─ Navigation/       RotulosAmbiente
+├─ Options/          AutenticacaoOptions · ApiOptions · StatusOptions · ObservabilidadeOptions · SwaggerOptions
+│                    LinkObservabilidade · UrlHelper
+├─ Status/           StatusClient · IStatusService · StatusService · StatusDto · DependenciaDto
+│                    ResultadoConsulta · SituacaoConsulta · PainelStatus · SituacaoGeral · LinhaDependencia
+│                    HistoricoSessao · SerieTempo · MarcaEixo · SituacaoCelula
+├─ Swagger/          ApiForwardingTransform
+├─ wwwroot/          app.css · js/tema.js · favicon.png
+├─ Properties/launchSettings.json   (https://localhost:7110)
+├─ appsettings.json · appsettings.Development.json
+├─ DependencyInjection.cs
+└─ Program.cs
+```
 
 ## 2. Projetos
 
@@ -54,6 +87,7 @@ O projeto `IntegrationHub.Web` (página `/rest`, tela do Swagger e painel do Han
 | `Connectors.Salesforce` | Adapters do Salesforce: token, SOQL, Bulk API 2.0 e CSV | `Microsoft.Extensions.Http.Resilience`, `Microsoft.Extensions.Caching.Hybrid`, `CsvHelper` |
 | `Api` | Executável HTTP | ASP.NET Core, JwtBearer, `Asp.Versioning.Mvc.ApiExplorer`, `Swashbuckle.AspNetCore`, `WolverineFx.RuntimeCompilation`, `Polly.Core` (`ExecutionRejectedException`), OpenTelemetry, health checks; `Microsoft.EntityFrameworkCore.Design` só para o `dotnet ef` (`PrivateAssets`) |
 | `Jobs` | Executável de segundo plano (sem HTTP) | `Hangfire.NetCore`, `WolverineFx.RuntimeCompilation`, OpenTelemetry |
+| `Web` | Executável HTTP da interface administrativa: login pelo Keycloak, página `/rest`, tela do Swagger e repasse para a Api | `Microsoft.AspNetCore.Authentication.OpenIdConnect`, `MudBlazor`, `Yarp.ReverseProxy`, `Swashbuckle.AspNetCore.SwaggerUI`, OpenTelemetry |
 | `AppHost` | Ambiente local | `Aspire.Hosting.*` |
 
 ## 3. Referências permitidas
@@ -68,14 +102,16 @@ O projeto `IntegrationHub.Web` (página `/rest`, tela do Swagger e painel do Han
 | `Connectors.Salesforce` (e futuros conectores) | `Application` |
 | `Api` | `Application`, `Persistence`, `Infrastructure`, `Connectors.Salesforce` |
 | `Jobs` | `Application`, `Persistence`, `Infrastructure`, `Connectors.Salesforce` |
-| `AppHost` | `Api`, `Jobs` (registrados pelo caminho com `AddDotnetProject`, sem referência de projeto; [ADR-0032](adr/0032-aspire-17-ambiente-local.md)) |
+| `Web` | Nada (fala com a Api por HTTP; [ADR-0038](adr/0038-projeto-web-administrativo.md)) |
+| `AppHost` | `Api`, `Jobs`, `Web` (registrados pelo caminho com `AddDotnetProject`, sem referência de projeto; [ADR-0032](adr/0032-aspire-17-ambiente-local.md)) |
 
 **Proibido:**
 - o `SharedKernel` depender de qualquer pacote ou projeto;
 - o `Domain` depender de qualquer pacote ou de outro projeto além do `SharedKernel`;
 - o `Application` depender de `Persistence`, `Infrastructure`, conectores, EF Core ou ASP.NET Core;
 - um conector acessar o banco ou referenciar outro conector;
-- o `Api` e o `Jobs` se referenciarem.
+- o `Api` e o `Jobs` se referenciarem;
+- o `Web` referenciar qualquer projeto de `src/`.
 
 Os testes de arquitetura garantem essas regras ([TESTES.md](TESTES.md#7-testes-de-arquitetura)).
 
@@ -127,7 +163,8 @@ sobrecarga `CreateVersion7(DateTimeOffset)` continua liberada.
 ### `Directory.Packages.props`
 
 Gerenciamento central de pacotes; nenhum `.csproj` declara versão (um `Version` no `PackageReference` dá o erro
-NU1008). Todos são gratuitos. Versões conferidas em 03/12/2026 e atualizadas na Fase 1 (09/12/2026):
+NU1008). Todos são gratuitos. Versões conferidas em 03/12/2026, atualizadas na Fase 1 (09/12/2026) e com os pacotes do
+Web acrescentados na página de status (10/12/2026):
 
 | Pacote | Versão | Licença |
 |---|---|---|
@@ -135,6 +172,10 @@ NU1008). Todos são gratuitos. Versões conferidas em 03/12/2026 e atualizadas n
 | `Hangfire.Core`, `Hangfire.AspNetCore`, `Hangfire.NetCore` | 1.8.25 | LGPL v3 |
 | `Hangfire.PostgreSql` | 1.21.1 | LGPL v3 |
 | `Swashbuckle.AspNetCore` | 11.0.1 (usa Microsoft.OpenApi 3.x) | MIT |
+| `Swashbuckle.AspNetCore.SwaggerUI` (só a tela, no Web) | 11.0.1 | MIT |
+| `MudBlazor` (componentes do Web) | 9.15.0 | MIT |
+| `Yarp.ReverseProxy` (repasse do Swagger no Web) | 2.3.0 (publica até `net8.0` e roda no .NET 10) | MIT |
+| `Microsoft.AspNetCore.Authentication.OpenIdConnect` (login do Web) | 10.0.15 | MIT |
 | `Asp.Versioning.Mvc`, `Asp.Versioning.Mvc.ApiExplorer` | 10.2.1 | MIT |
 | `Scrutor` | 7.0.0 | MIT |
 | `FluentValidation` | 12.2.0 | Apache 2.0 |
@@ -161,7 +202,8 @@ NU1008). Todos são gratuitos. Versões conferidas em 03/12/2026 e atualizadas n
 | `Testcontainers.PostgreSql`, `Testcontainers.RabbitMq` | 4.17.0 | MIT |
 | `Alba` | 9.0.0 | Apache 2.0 |
 | `WireMock.Net` | 2.36.0 | Apache 2.0 |
-| `Microsoft.AspNetCore.Mvc.Testing` (testes de integração, com o Alba) | 10.0.15 | MIT |
+| `Microsoft.AspNetCore.Mvc.Testing` (testes de integração e do Web, com o Alba) | 10.0.15 | MIT |
+| `bunit` (componentes do Web) | 2.15.2 | MIT |
 | `TngTech.ArchUnitNET` (+ `.xUnitV3`) | 0.13.5 (fora por enquanto; [ADR-0037](adr/0037-testes-de-arquitetura-proprios.md)) | Apache 2.0 |
 
 **Atualizar pacote:** só com motivo, uma biblioteca por vez, lendo as notas da versão. O WolverineFx 6 e 7 exige .NET 9
@@ -176,6 +218,7 @@ Aspire 17 ([ADR-0032](adr/0032-aspire-17-ambiente-local.md)). Toda imagem tem a 
 |---|---|---|---|
 | Api | `integrationhub-api` | — | 5000 |
 | Jobs | `integrationhub-jobs` | — | — |
+| Web | `integrationhub-web` | — | 7110, HTTPS (fixa: é o endereço que o realm aceita na volta do login) |
 | PostgreSQL | `postgres`, banco `integrationhub-db` | `postgres:18.6` | 5432 (fixa) |
 | pgAdmin | filho do `postgres` | `dpage/pgadmin4:9.19.0` | Dinâmica |
 | RabbitMQ | `rabbitmq` | `rabbitmq:4.4-management` | Dinâmica no host (5672 no container); painel de gestão no dashboard |

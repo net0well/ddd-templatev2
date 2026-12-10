@@ -1,0 +1,58 @@
+@using IntegrationHub.Web.Status
+
+<section class="painel mt-4">
+    <h2 class="painel-titulo">Histórico das verificações · @Janela desta aba</h2>
+    @if (Historico.ApiRespondeu)
+    {
+        <div class="painel-corpo historico">
+            @foreach (var dependencia in Historico.Dependencias)
+            {
+                <div class="historico-linha">
+                    <span class="historico-nome">@dependencia</span>
+                    <span class="historico-celulas">
+                        @foreach (var celula in Historico.Celulas(dependencia))
+                        {
+                            <span class="celula @Classe(celula)"></span>
+                        }
+                    </span>
+                </div>
+            }
+            <div class="historico-eixo">
+                @foreach (var marca in Historico.MarcasDoEixo)
+                {
+                    <span style="grid-column: @Coluna(marca)">@marca.Texto</span>
+                }
+            </div>
+            <div class="historico-legenda">
+                <span><span class="celula celula-ok"></span> Conectado</span>
+                <span><span class="celula celula-erro"></span> Erro</span>
+                <span><span class="celula celula-sem"></span> Api sem resposta</span>
+            </div>
+        </div>
+    }
+    else
+    {
+        <p class="vazio">Sem dados: a Api ainda não respondeu nesta aba.</p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public HistoricoSessao Historico { get; set; } = default!;
+
+    // "últimos 30 min": o tempo que as verificações guardadas cobrem.
+    [Parameter, EditorRequired]
+    public string Janela { get; set; } = default!;
+
+    // "agora" vai da primeira coluna até a da verificação mais recente: termina sob ela e, quando não cabe à esquerda,
+    // começa na borda do painel.
+    private string Coluna(MarcaEixo marca) =>
+        marca.Posicao == Historico.Quantidade - 1 ? $"1 / {marca.Posicao + 2}" : $"{marca.Posicao + 1}";
+
+    private static string Classe(SituacaoCelula celula) => celula switch
+    {
+        SituacaoCelula.Conectado => "celula-ok",
+        SituacaoCelula.Erro => "celula-erro",
+        _ => "celula-sem",
+    };
+}

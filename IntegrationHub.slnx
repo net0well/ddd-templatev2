@@ -8,6 +8,7 @@
     <Project Path="src/IntegrationHub.Jobs/IntegrationHub.Jobs.csproj" />
     <Project Path="src/IntegrationHub.Persistence/IntegrationHub.Persistence.csproj" />
     <Project Path="src/IntegrationHub.SharedKernel/IntegrationHub.SharedKernel.csproj" />
+    <Project Path="src/IntegrationHub.Web/IntegrationHub.Web.csproj" />
   </Folder>
   <Folder Name="/src/Connectors/">
     <Project Path="src/Connectors/IntegrationHub.Connectors.Salesforce/IntegrationHub.Connectors.Salesforce.csproj" />
@@ -18,5 +19,6 @@
     <Project Path="tests/IntegrationHub.Domain.Tests/IntegrationHub.Domain.Tests.csproj" />
     <Project Path="tests/IntegrationHub.IntegrationTests/IntegrationHub.IntegrationTests.csproj" />
     <Project Path="tests/IntegrationHub.SharedKernel.Tests/IntegrationHub.SharedKernel.Tests.csproj" />
+    <Project Path="tests/IntegrationHub.Web.Tests/IntegrationHub.Web.Tests.csproj" />
   </Folder>
 </Solution>

@@ -93,13 +93,18 @@ As decisões estão nos ADRs [0012](adr/0012-controllers-e-mediator.md), [0013](
     { "nome": "PostgreSQL", "situacao": "Conectado", "tempoDeRespostaEmMs": 3 },
     { "nome": "RabbitMQ", "situacao": "Erro", "tempoDeRespostaEmMs": 3001 },
     { "nome": "Keycloak", "situacao": "Conectado", "tempoDeRespostaEmMs": 11 }
-  ]
+  ],
+  "conectores": [ "Salesforce" ]
 }
 ```
 
 - **Status:** `versao` é a versão informacional do assembly da Api, com o commit; `dataDaVersao` é a data e hora UTC do
   build. Dependência com falha vira `Erro` e o endpoint continua respondendo 200, sem mensagem de exceção nem connection
-  string. A lista cresce a cada fase (o Salesforce entra com o conector).
+  string.
+- **Conectores:** `conectores` lista os conectores ligados à Api: os assemblies `IntegrationHub.Connectors.<Nome>` que
+  ela referencia, sem o prefixo e em ordem alfabética. Conector novo entra sozinho, sem cadastro. Os conectores **não têm
+  health check**: o Salesforce não entra em `dependencias` nem no `/health`, para não gastar cota de API a cada
+  verificação ([ADR-0038](adr/0038-projeto-web-administrativo.md)).
 - **Health checks:** os mesmos do status, com 3 s de limite no RabbitMQ e no Keycloak; o corpo nunca traz nome de
   dependência nem erro.
 
@@ -122,20 +127,24 @@ As decisões estão nos ADRs [0012](adr/0012-controllers-e-mediator.md), [0013](
 - **Erros documentados:** sucessos por `ProducesResponseType` em cada action; erros comuns (400, 401, 403, 404, 409, 422,
   429, 500, 503) como `ProblemDetails`, declarados uma vez no `ApiControllerBase`.
 - **Fora do Swagger:** health checks e o painel do Hangfire (que fica no projeto Web).
-- **Por ambiente** ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)):
+- **Por ambiente** ([ADR-0038](adr/0038-projeto-web-administrativo.md)): o Swagger existe **em `Development` e em
+  `Production`**; a tela anônima da Api fica só no `Development`.
 
-  | Ambiente | Tela `/swagger` | JSON `/swagger/v1/swagger.json` |
-  |---|---|---|
-  | `Development` | Sem login | Sem login |
-  | `Staging` | Não existe (vai para o projeto Web) | Só com token do papel `hub.admin` |
-  | `Production` | Não existe | Não existe |
+  | Ambiente | Api: tela `/swagger` | Api: JSON `/swagger/v1/swagger.json` | Web: tela `/swagger` |
+  |---|---|---|---|
+  | `Development` | Sem login | Sem login | Login pelo Keycloak e papel `hub.admin`; o JSON e o "Try it out" chegam à Api pelo repasse do Web, com o token do usuário |
+  | `Production` | Não existe | Token com o papel `hub.admin` (policy `HubAdmin`) | Igual ao `Development`, com o "Try it out" completo: a chamada chega à Api de produção de verdade |
 
-  Com a `FallbackPolicy`, rota que não existe responde 401 sem token e 404 com token; por isso o `/swagger` do `Staging`
-  e de `Production` dá 401 para quem não mandou token.
-- **Mapeamento:** `MapSwagger` e `MapSwaggerUI` como endpoints, com `AllowAnonymous()` no `Development` e
-  `RequireAuthorization(Politicas.HubAdmin)` no `Staging`.
+  Com a `FallbackPolicy`, rota que não existe responde 401 sem token e 404 com token; por isso a tela `/swagger` da Api
+  em `Production` dá 401 para quem não mandou token.
+- **Mapeamento na Api:** no `Development`, `MapSwagger` e `MapSwaggerUI` como endpoints, com `AllowAnonymous()`; fora
+  dele, só o `MapSwagger`, com `RequireAuthorization(Politicas.HubAdmin)`.
+- **Tela no Web** (`IntegrationHub.Web`): `MapSwaggerUI` com uma entrada por versão da chave `Swagger:Versoes` do Web (hoje `["v1"]`; versão
+  nova da Api entra também nessa chave) e um interceptor que põe o cabeçalho `X-CSRF: 1` em toda chamada. O JSON
+  (`/swagger/{versao}/swagger.json`) e as chamadas (`/api/...`) passam pelo repasse do Web, que troca o cookie pelo
+  `Bearer` do usuário; dispensa o "Authorize" ([SEGURANCA.md](SEGURANCA.md#9-projeto-web)).
 
-A configuração por versão fica em `Api/Swagger/ConfigurarSwaggerPorVersao.cs`, que lê as versões do
+A configuração por versão fica em `Api/Swagger/ConfigureSwaggerOptions.cs`, que lê as versões do
 `IApiVersionDescriptionProvider` e cria um documento para cada uma.
 
 ## 3. Paginação
@@ -374,7 +383,7 @@ Location: /api/v1/atualizacoes-em-lote/0193a5d0-1c2e-7f00-8b1a-55c0e2a9d311
 | Outro 4xx | Requisição inválida | `comum.requisicao_invalida` | Erro gerado pelo próprio ASP.NET Core sem exceção da aplicação (por exemplo 405 e 415) |
 
 - **Conversão única:** exceções pelo `ProblemDetailsExceptionHandler` (`IExceptionHandler`); 401 e 403 pelo
-  `ProblemDetailsDeAutorizacao`; 429 pelo `OnRejected` do rate limiter; os demais erros do ASP.NET Core (rota
+  `AutorizacaoProblemDetails`; 429 pelo `OnRejected` do rate limiter; os demais erros do ASP.NET Core (rota
   inexistente, corpo inválido) ganham título, `codigo` e `traceId` no `CustomizeProblemDetails`.
 - **Corpo que não pôde ser lido** (JSON inválido ou tipo errado): 400 `comum.validacao`, com a mensagem fixa "Valor ausente
   ou em formato inválido." em cada campo, nunca a mensagem do System.Text.Json (que cita tipos .NET).
@@ -402,7 +411,7 @@ Location: /api/v1/atualizacoes-em-lote/0193a5d0-1c2e-7f00-8b1a-55c0e2a9d311
 - **Idioma:** mensagens em pt-BR.
 - **Escopo:** o validator checa formato (tamanho, `idCrm`, limite de página e de lote); regra que depende de estado fica
   no domínio.
-- **Regras repetidas** (`IdCrm()`, `PaginaDentroDoLimiteDoCrm(...)`) ficam em `Application/Common/Validation/Validacoes.cs`.
+- **Regras repetidas** (`IdCrm()`, `PaginaDentroDoLimiteDoCrm(...)`) ficam em `Application/Common/Validation/RuleBuilderExtensions.cs`.
 
 ## 8. Referências
 

@@ -28,7 +28,7 @@ public sealed class CorsTests(Infraestrutura infraestrutura)
     }
 
     private Task<IAlbaHost> IniciarAsync() =>
-        AppDeTeste.IniciarAsync(infraestrutura, builder =>
+        AppTeste.IniciarAsync(infraestrutura, builder =>
         {
             builder.UseSetting("Seguranca:Cors:Origens:0", OrigemListada);
             builder.UseSetting("Seguranca:Cors:Origens:1", "https://outra-origem.integrationhub.teste");

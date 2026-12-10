@@ -79,7 +79,7 @@ Exemplo: consultar **Campanhas** (`Campaign`).
 | 2 | Application | `TransferObjects/Campanhas/CampanhaDto.cs` | Só os campos que a tela precisa |
 | 3 | Application | `Queries/Campanhas/ListarCampanhas/`, `ObterCampanha/` | Handlers `[NonTransactional]`; validators com `PaginaDentroDoLimiteDoCrm` e `IdCrm()` |
 | 4 | Connector | `ExternalModels/`, `Mappers/`, `Adapters/SalesforceCampanhaAdapter.cs` | `Campos` constante; filtros fixos com `SoqlHelper`; `ORDER BY ..., Id`; `LIMIT`/`OFFSET` |
-| 5 | Api | `Controllers/v1/CampanhasController.cs` | `GET` com `crm.leitura` e `[EnableRateLimiting(PoliticasDeLimite.Salesforce)]` |
+| 5 | Api | `Controllers/v1/CampanhasController.cs` | `GET` com `crm.leitura` e `[EnableRateLimiting(RateLimitPolicies.Salesforce)]` |
 | 6 | Salesforce | Permission Set | Leitura no objeto e nos campos |
 | 7 | AppHost | Mapeamento do WireMock | `query` com `FROM Campaign` |
 
@@ -90,7 +90,7 @@ página além do limite, 503).
 
 1. Propriedade no `Listar<Objetos>Request` (e no `Filtro<Objetos>Dto`, se a exportação também filtrar).
 2. Regra no validator (tamanho, formato).
-3. Condição no método `Filtrar` do `<Objeto>Queries`; texto com `Like.ComecaCom`.
+3. Condição no método `Filtrar` do `<Objeto>Queries`; texto com `LikeHelper.ComecaCom`.
 4. Índice no `Configuration` + migration, se o filtro for usado em listagens grandes.
 5. Documentar a query string em [PADROES-API.md](PADROES-API.md).
 6. Teste de integração com o filtro.
@@ -242,8 +242,14 @@ Cada linha foi conferida na documentação oficial (link na última coluna).
 | `[EnableRateLimiting("por-usuario")]` | Exceção: `por-usuario` é o limitador global, não uma política com nome | Só a política `salesforce` vai por atributo | [Rate limiting](https://learn.microsoft.com/aspnet/core/performance/rate-limit?view=aspnetcore-10.0) |
 | `UseOtlpExporter()` sem `OTEL_EXPORTER_OTLP_ENDPOINT` | Envia para `localhost:4317`; cada parada do host espera as novas tentativas (uns 9 s) | O Aspire preenche a variável; nos testes, apontar para um coletor simulado | [OTLP exporter](https://opentelemetry.io/docs/languages/dotnet/exporters/) |
 | `RequireHttpsMetadata` ligado com `Authority` em HTTP | Exceção ao montar as opções do JwtBearer (fora do `Development`) | Nos testes, desligar com `Configure`, que roda antes do `PostConfigure` | Testes da Fase 1 |
-| Esperar 404 em rota que não existe, sem token | A `FallbackPolicy` responde 401 antes do roteamento chegar ao 404 (inclusive `/swagger` no `Staging` e em `Production`) | Testar o 404 com token | [Policies](https://learn.microsoft.com/aspnet/core/security/authorization/policies?view=aspnetcore-10.0) |
+| Esperar 404 em rota que não existe, sem token | A `FallbackPolicy` responde 401 antes do roteamento chegar ao 404 (inclusive `/swagger` da Api em `Production`) | Testar o 404 com token | [Policies](https://learn.microsoft.com/aspnet/core/security/authorization/policies?view=aspnetcore-10.0) |
 | EF Core com `Microsoft.*` em `Information` | O SQL de cada health check vai para o log a cada `/health` e `GET /api/v1/status` | `Microsoft.*` e `System.*` em `Warning` no `appsettings.json` | [Logging](https://learn.microsoft.com/aspnet/core/fundamentals/logging/?view=aspnetcore-10.0) |
+| Ler o token do `HttpContext` (`IHttpContextAccessor`) durante o circuito do Blazor | O `HttpContext` só existe no começo do circuito; o que se lê depois não se atualiza e o token vence | Copiar os tokens uma vez, no início do circuito, e renovar em memória (`CircuitTokenStore`) | [Additional security scenarios](https://learn.microsoft.com/aspnet/core/blazor/security/additional-scenarios?view=aspnetcore-10.0) |
+| Mapper `realm roles` do Keycloak só no access token | O Web, que lê os papéis do id token, não vê o `hub.admin` e mostra "Acesso negado" | `id.token.claim: true` no mapper do escopo `roles` do realm | [Keycloak: protocol mappers](https://www.keycloak.org/docs/latest/server_admin/index.html#_protocol-mappers) |
+| YARP com logs em `Information` | O caminho de cada chamada repassada, com a query, vai para o log | Categoria `Yarp` em `Warning` no `DependencyInjection.cs` do Web | [YARP: direct forwarding](https://learn.microsoft.com/aspnet/core/fundamentals/servers/yarp/direct-forwarding?view=aspnetcore-10.0) |
+| Página do Blazor que precisa responder com outro status (como a `/acesso-negado`, 403) | O componente responde 200 | Definir o status num middleware antes da renderização | Testes do projeto Web |
+| Chamada da tela do Swagger sem sessão ou sem papel no Web | O cookie redireciona para o login ou para a `/acesso-negado`, e a tela recebe HTML no lugar do erro | Policy só com o esquema de cookie (`HubAdminApi`) e eventos do cookie que devolvem 401 e 403 em `/api/...` e no JSON do Swagger | [Cookie authentication](https://learn.microsoft.com/aspnet/core/security/authentication/cookie?view=aspnetcore-10.0) |
+| `[Range(typeof(TimeSpan), "...", "...")]` validado por vários hosts no mesmo processo (testes) | O atributo converte os limites na primeira validação sem trava, e a instância dele é a mesma no processo inteiro: hosts subindo em paralelo falham de vez em quando com `InvalidCastException` ao validar as options | Na aplicação, `ValidateOnStart` valida uma vez na subida; nos projetos de teste com vários hosts, a fixture do assembly `RangeAttributesFixture` converte os limites antes de qualquer host | [dotnet/runtime#110917](https://github.com/dotnet/runtime/issues/110917) |
 
 ## 12. Checklist de revisão
 
@@ -260,6 +266,9 @@ Antes de abrir o PR (e na revisão de quem aprova):
       do ambiente local.
 - [ ] Dados pessoais fora dos logs; nada de SOQL, CSV ou corpo de resposta no log.
 - [ ] Endpoint novo com policy, `[EndpointSummary]`, `ProducesResponseType` e rate limit (se gasta cota).
+- [ ] Toda rota nova ou alterada (Api ou página do Web) declara a policy do papel que exige (nunca só a
+      `FallbackPolicy`), o papel está no realm e na tabela de papéis e rotas do [SEGURANCA.md](SEGURANCA.md#1-keycloak),
+      e há teste de 401 e 403.
 - [ ] Testes de unidade das regras, handlers e adapters; integração quando muda endpoint, banco, fila ou job.
 - [ ] `dotnet build` sem warnings e `dotnet test` verde (incluindo `IntegrationHub.ArchitectureTests`).
 - [ ] Documentação e ADR atualizados; termo novo no glossário.

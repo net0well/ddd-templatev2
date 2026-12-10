@@ -1,8 +1,9 @@
 # Convenções de código
 
 As decisões estão nos ADRs [0022](adr/0022-organizacao-do-codigo.md), [0023](adr/0023-injecao-por-interfaces-de-ciclo-de-vida.md),
-[0024](adr/0024-nomes-em-portugues.md), [0025](adr/0025-timeprovider-e-guid-v7.md) e
-[0030](adr/0030-salesforce-fora-da-transacao.md) e [0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md). O passo a passo de cada tipo de mudança está no
+[0024](adr/0024-nomes-em-portugues.md), [0025](adr/0025-timeprovider-e-guid-v7.md),
+[0030](adr/0030-salesforce-fora-da-transacao.md), [0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md) e
+[0039](adr/0039-regras-de-nomes.md). O passo a passo de cada tipo de mudança está no
 [GUIA-DE-IMPLEMENTACAO.md](GUIA-DE-IMPLEMENTACAO.md).
 
 ## 1. Regras gerais
@@ -35,6 +36,33 @@ Demais regras:
 ## 2. Nomes
 
 **O termo técnico fica em inglês e a ação em português.** Sem acentos nem cedilha em identificadores, rotas e tabelas.
+As regras completas, com os motivos, estão no [ADR-0039](adr/0039-regras-de-nomes.md):
+
+- **R1. Papel técnico como sufixo em inglês:** negócio ou ação em português + papel em inglês no fim
+  (`ExportacoesOptions`, `IContaRepository`, `StatusService`). Nunca o papel como prefixo em português
+  (`IRepositorioConta`, `ServicoStatus`, `ClienteDaApi`).
+- **R2. Peça genérica em inglês:** peça sem significado de negócio tem o nome todo em inglês (exceções genéricas,
+  helpers, autenticação, infraestrutura do framework): `ConflictException`, `SchemaHelper`, `CookieOidcRefresher`. Peça
+  igual à de um exemplo oficial leva o nome do exemplo (`ConfigureSwaggerOptions`, `RedirectToLogin`).
+- **R3. Sufixos de framework em inglês:** `Exception`, `Attribute`, `Handler`, `Validator`, `Options`, `Middleware`,
+  `HealthCheck`, `Extensions`, `Client`, `Service`, `Endpoints`, `Layout`, `Helper`, `Dto`, `Request`, `Response`,
+  `Command`, `Repository`, `Queries`, `Port`, `Adapter`, `Job`, `Rule`.
+- **R4. Compostos sem "de/da/do":** substantivos justapostos, núcleo primeiro (`ExecucaoSincronizacao`,
+  `HistoricoSessao`, `ResultadoConsulta`). "De", "Da", "Do", "Dos" e "Das" não aparecem como palavra no nome de um tipo;
+  o `NomesTests` confere.
+- **R5. Conector só para critério:** `Por`, `Com`, `Sem`, `Em` ou `Pelo`, no máximo um por nome (`ObterPorIdAsync`,
+  `AtualizacaoEmLote`, `RejeitadoPeloCrmException`).
+- **R6. Classe estática:** `<Assunto>Helper` com um propósito só; métodos de extensão em `<TipoEstendido>Extensions`;
+  nada de `Utils`.
+- **R7. HttpClient tipado:** `<Assunto>Client`.
+- **R8. Classe e interface** diferem só pelo `I` (`IStatusService` e `StatusService`).
+- **R9. Blazor:** componente e página com substantivo em português (`MenuLateral`, `AcessoNegado`); layout termina em
+  `Layout`; peça igual à de um exemplo oficial leva o nome do exemplo.
+- **R10. Records e enums:** record de transporte `<Assunto>Dto`; record de tela ou resultado com substantivo em
+  português (R4); enum no singular, sem `Enum`.
+- **R11. Pastas:** técnicas em inglês (`Authentication/`, `Options/`, `Navigation/`); de assunto em português
+  (`Status/`, `Crm/`).
+- **R12. Testes:** classe `<Alvo>Tests`; método `Deve<Resultado>_Quando<Condicao>`.
 
 | Elemento | Padrão | Exemplo |
 |---|---|---|
@@ -50,6 +78,13 @@ Demais regras:
 | Port do Salesforce e adapter | `ICrm<Assunto>Port`, `Salesforce<Assunto>Adapter` | `ICrmLeadPort`, `SalesforceLeadAdapter` |
 | DTO | `<Nome>Dto` | `ContaDto`, `AtualizacaoContaDto` |
 | Controller | `<Recurso>Controller` | `ContasController` |
+| HttpClient tipado | `<Assunto>Client` | `StatusClient` |
+| Serviço com interface | `I<Assunto>Service`, `<Assunto>Service` | `IStatusService`, `StatusService` |
+| Classe estática de apoio | `<Assunto>Helper` | `SchemaHelper`, `LikeHelper` |
+| Métodos de extensão | `<TipoEstendido>Extensions` | `RuleBuilderExtensions`, `InjectableServicesExtensions` |
+| Layout do Blazor | `<Nome>Layout` | `MainLayout`, `ErroLayout` |
+| Peça genérica, sem negócio | Nome todo em inglês | `ConflictException`, `CookieOidcRefresher`, `RateLimitPolicies` |
+| Substantivo composto | Justaposição, núcleo primeiro, sem "de/da/do" | `ExecucaoSincronizacao`, `HistoricoSessao` |
 | Métodos | Verbo em português | `Criar`, `AplicarDoCrm`, `ObterPorIdsCrmAsync` |
 | Identificador do Salesforce | `IdCrm`, `<Objeto>IdCrm` | `IdCrm`, `ContaIdCrm`, `JobIdCrm` |
 | Genéricos, parâmetros e tipos-base técnicos | Inglês | `TCommand command`, `IBusinessRule.Code` |
@@ -222,7 +257,7 @@ IntegrationHub.Application/
 ├─ Common/
 │  ├─ Exceptions/  NotFoundException.cs · ConflictException.cs · RejeitadoPeloCrmException.cs
 │  ├─ Pagination/  PagedResponse.cs
-│  ├─ Validation/  Validacoes.cs
+│  ├─ Validation/  RuleBuilderExtensions.cs
 │  ├─ Options/     SincronismoOptions.cs · AtualizacoesEmLoteOptions.cs · ExportacoesOptions.cs
 │  ├─ Lifetimes/   IInjectScoped.cs · IInjectTransient.cs · IInjectSingleton.cs · InjectableServicesExtensions.cs
 │  ├─ Status/      SituacaoDependencia.cs
@@ -236,7 +271,7 @@ IntegrationHub.Application/
 ├─ Abstractions/
 │  ├─ IContaQueries.cs · IContatoQueries.cs · IOportunidadeQueries.cs
 │  │  IExecucaoSincronizacaoQueries.cs · IAtualizacaoEmLoteQueries.cs · IExportacaoQueries.cs
-│  └─ IInformacoesDaAplicacao.cs · IVerificadorDeDependencias.cs   (do status; implementados na Api)
+│  └─ IInformacoesAplicacao.cs · IDependenciasService.cs   (do status; implementados na Api)
 ├─ Commands/
 │  ├─ Sincronizacoes/
 │  │  ├─ SincronizacaoCommands.cs                     (escolhe o Command de fila de cada objeto)
@@ -491,7 +526,7 @@ public sealed class AtualizarContasEmLoteValidator : AbstractValidator<Atualizar
 }
 ```
 
-`Common/Validation/Validacoes.cs` guarda as regras repetidas:
+`Common/Validation/RuleBuilderExtensions.cs` guarda as regras repetidas:
 - `IdCrm()`: 18 caracteres alfanuméricos;
 - `TextoAlteravel(tamanho)`: se informado, não vazio, sem `#N/A` e dentro do tamanho;
 - `PaginaDentroDoLimiteDoCrm(...)`: no máximo 2.000 registros pulados.
@@ -608,7 +643,7 @@ IntegrationHub.Persistence/
 │  └─ IntegrationHubDbContextFactory.cs     (só para o dotnet ef)
 ├─ Helpers/
 │  ├─ SchemaHelper.cs
-│  └─ Like.cs                               (escapa % e _ nas buscas por texto)
+│  └─ LikeHelper.cs                         (escapa % e _ nas buscas por texto)
 ├─ Configurations/
 │  ├─ ContaConfiguration.cs · ContatoConfiguration.cs · OportunidadeConfiguration.cs
 │  └─ ExecucaoSincronizacaoConfiguration.cs · AtualizacaoEmLoteConfiguration.cs · ExportacaoConfiguration.cs
@@ -727,7 +762,7 @@ public sealed class ContaQueries(IntegrationHubDbContext contexto) : IContaQueri
         if (!incluirExcluidos)
             consulta = consulta.Where(c => !c.ExcluidoNoCrm);
         if (!string.IsNullOrWhiteSpace(nome))
-            consulta = consulta.Where(c => EF.Functions.ILike(c.Nome, Like.ComecaCom(nome), Like.Escape));
+            consulta = consulta.Where(c => EF.Functions.ILike(c.Nome, LikeHelper.ComecaCom(nome), LikeHelper.Escape));
         if (!string.IsNullOrWhiteSpace(setor))
             consulta = consulta.Where(c => c.Setor == setor);
 
@@ -747,7 +782,7 @@ public sealed class ContaQueries(IntegrationHubDbContext contexto) : IContaQueri
   `atualizacoes_em_lote_falhas`.
 - **Índices das cópias locais:** `IdCrm` único, `ModificadoNoCrmEm` (marca d'água), `SincronizadoEm` (sincronização
   completa), `ContaIdCrm` (contatos e oportunidades) e os campos usados como filtro.
-- **Busca por texto:** sempre com `Like.ComecaCom`, que escapa `%` e `_` digitados pelo usuário.
+- **Busca por texto:** sempre com `LikeHelper.ComecaCom`, que escapa `%` e `_` digitados pelo usuário.
 - **Alteração em massa** (`ExecuteUpdateAsync`): só em operações de limpeza ou reconciliação documentadas, nunca junto
   com alterações rastreadas da mesma entidade na mesma transação.
 - **Exportação:** a consulta de situação projeta só os metadados; o `Arquivo` (`bytea`) só é lido no download.
@@ -798,11 +833,11 @@ IntegrationHub.Api/
 │          ContasController · ContatosController · OportunidadesController
 │          LeadsController · CasosController · ProdutosController
 │          SincronizacoesController · AtualizacoesEmLoteController · ExportacoesController
-├─ Authorization/  Politicas · PoliticasDeLimite · KeycloakRolesClaimsTransformation
-├─ ErrorHandling/  ProblemDetailsExceptionHandler · ProblemDetailsDeAutorizacao · CodigosDeErro · TitulosDeErro
+├─ Authorization/  Politicas · RateLimitPolicies · KeycloakRolesClaimsTransformation
+├─ ErrorHandling/  ProblemDetailsExceptionHandler · AutorizacaoProblemDetails · CodigosErro · TitulosErro
 ├─ HealthChecks/   RabbitMqHealthCheck · KeycloakHealthCheck · Dependencias (nomes e tag)
-├─ Status/         InformacoesDaAplicacao · VerificadorDeDependencias
-├─ Swagger/        ConfigurarSwaggerPorVersao
+├─ Status/         InformacoesAplicacao · DependenciasService
+├─ Swagger/        ConfigureSwaggerOptions
 ├─ Properties/launchSettings.json   (porta 5000)
 ├─ appsettings.json · appsettings.Development.json
 ├─ DependencyInjection.cs
@@ -832,7 +867,7 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
 
     [HttpPatch("{idCrm}")]
     [Authorize(Policy = Politicas.CrmAtualizacao)]
-    [EnableRateLimiting(PoliticasDeLimite.Salesforce)]
+    [EnableRateLimiting(RateLimitPolicies.Salesforce)]
     [EndpointSummary("Atualiza uma conta direto no Salesforce")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Atualizar(string idCrm, [FromBody] CamposContaDto campos, CancellationToken cancellationToken)
@@ -843,7 +878,7 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
 
     [HttpPost("sincronizacoes")]
     [Authorize(Policy = Politicas.CrmSincronizacao)]
-    [EnableRateLimiting(PoliticasDeLimite.Salesforce)]
+    [EnableRateLimiting(RateLimitPolicies.Salesforce)]
     [EndpointSummary("Inicia a sincronização das contas com o Salesforce")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> Sincronizar([FromQuery] bool completa, CancellationToken cancellationToken)
@@ -854,7 +889,7 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
 
     [HttpPost("atualizacoes-em-lote")]
     [Authorize(Policy = Politicas.CrmAtualizacao)]
-    [EnableRateLimiting(PoliticasDeLimite.Salesforce)]
+    [EnableRateLimiting(RateLimitPolicies.Salesforce)]
     [EndpointSummary("Atualiza até 2.000 contas no Salesforce pelo sObject Collections")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public Task<IActionResult> AtualizarEmLote(
@@ -863,7 +898,7 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
 
     [HttpPost("atualizacoes-em-massa")]
     [Authorize(Policy = Politicas.CrmAtualizacao)]
-    [EnableRateLimiting(PoliticasDeLimite.Salesforce)]
+    [EnableRateLimiting(RateLimitPolicies.Salesforce)]
     [EndpointSummary("Atualiza até 10.000 contas no Salesforce pelo Bulk API 2.0")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public Task<IActionResult> AtualizarEmMassa(
@@ -899,7 +934,7 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
 - **Versão:** `[ApiVersion(1.0)]` e pasta `v1`.
 - **Toda action** tem `[Authorize(Policy = ...)]`, `[EndpointSummary]` e `ProducesResponseType`.
 - **Rotas que gastam cota do Salesforce** (consulta na hora, atualização, sincronismo) levam
-  `[EnableRateLimiting(PoliticasDeLimite.Salesforce)]`.
+  `[EnableRateLimiting(RateLimitPolicies.Salesforce)]`.
 - **Corpo da action:** só monta o Request e chama o mediator. Sem `try/catch` e sem `ModelState`.
 
 ## 12. Jobs
@@ -935,12 +970,14 @@ O job é fino como um controller: só chama o mediator, e a regra fica no `Appli
 ```
 Api/Program.cs  ─► Api/DependencyInjection.cs  ─┬─► Application · Persistence · Infrastructure · Connectors.Salesforce
 Jobs/Program.cs ─► Jobs/DependencyInjection.cs ─┘
+Web/Program.cs  ─► Web/DependencyInjection.cs       (sem referência a outro projeto)
 ```
 
 | Projeto | O que registra |
 |---|---|
 | `Api` | Telemetria, health checks, autenticação, policies, rate limit, CORS, proxy confiável, controllers, ProblemDetails, versionamento, Swagger, Wolverine (sem consumir filas) e as camadas de baixo. O painel do Hangfire fica no projeto Web ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) |
 | `Jobs` | Telemetria, servidor do Hangfire e jobs recorrentes, Wolverine (consumindo as filas) e as camadas de baixo |
+| `Web` | Telemetria, options validadas na subida, login (OIDC e cookie) com a renovação do token, policies, Razor Components interativos, MudBlazor, `HttpClient` do status, `/alive`, a tela do Swagger e o repasse do YARP. Registra os serviços um a um, sem as interfaces `IInject*`, porque não referencia o `Application` ([ADR-0038](adr/0038-projeto-web-administrativo.md)) |
 | `Application` | Options (`SincronismoOptions`, `AtualizacoesEmLoteOptions`, `ExportacoesOptions`), idioma pt-BR do FluentValidation e `AddInjectableServices` do próprio assembly |
 | `Persistence` | `IntegrationHubDbContext` (integrado ao Wolverine) e `AddInjectableServices` |
 | `Infrastructure` | `ConfigurarWolverineComum` (validação, descoberta dos handlers e, a partir da Fase 3, persistência, RabbitMQ, filas e políticas de erro), armazenamento do Hangfire e `AddInjectableServices` (gerador de CSV) |

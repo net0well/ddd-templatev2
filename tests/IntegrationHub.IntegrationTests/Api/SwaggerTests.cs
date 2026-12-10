@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 
 namespace IntegrationHub.IntegrationTests.Api;
 
-public sealed class SwaggerTests(AppDeTeste app, Infraestrutura infraestrutura) : IClassFixture<AppDeTeste>
+public sealed class SwaggerTests(AppTeste app, Infraestrutura infraestrutura) : IClassFixture<AppTeste>
 {
     private const string Documento = "/swagger/v1/swagger.json";
     private const string Tela = "/swagger/index.html";
@@ -36,37 +36,24 @@ public sealed class SwaggerTests(AppDeTeste app, Infraestrutura infraestrutura) 
     }
 
     [Fact]
-    public async Task DeveExigirLoginNoJsonESemTela_QuandoOAmbienteForStaging()
+    public async Task DeveServirSoOJsonComHubAdmin_QuandoOAmbienteForProduction()
     {
-        await using var homologacao = await AppDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Staging"));
-        var token = TokenDeTeste.Gerar("usuario-1", ["hub.admin"]);
-        var tokenSemPapel = TokenDeTeste.Gerar("usuario-2", ["crm.leitura"]);
+        await using var producao = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
+        var token = TokenTeste.Gerar("usuario-1", ["hub.admin"]);
+        var tokenSemPapel = TokenTeste.Gerar("usuario-2", ["crm.leitura"]);
 
-        var documentoSemLogin = await ChamarAsync(homologacao, Documento, token: null);
-        var documentoSemPapel = await ChamarAsync(homologacao, Documento, tokenSemPapel);
-        var documentoComLogin = await ChamarAsync(homologacao, Documento, token);
-        var raiz = await ChamarAsync(homologacao, "/swagger", token);
-        var tela = await ChamarAsync(homologacao, Tela, token);
+        var documentoSemLogin = await ChamarAsync(producao, Documento, token: null);
+        var documentoSemPapel = await ChamarAsync(producao, Documento, tokenSemPapel);
+        var documentoComPapel = await ChamarAsync(producao, Documento, token);
+        var raiz = await ChamarAsync(producao, "/swagger", token);
+        var tela = await ChamarAsync(producao, Tela, token);
 
         documentoSemLogin.Status.ShouldBe(401);
         documentoSemPapel.Status.ShouldBe(403);
-        documentoComLogin.Status.ShouldBe(200);
-        documentoComLogin.Corpo.ShouldContain("/api/v1/status");
+        documentoComPapel.Status.ShouldBe(200);
+        documentoComPapel.Corpo.ShouldContain("/api/v1/status");
         raiz.Status.ShouldBe(404);
         tela.Status.ShouldBe(404);
-    }
-
-    [Fact]
-    public async Task DeveResponder404_QuandoOAmbienteForProduction()
-    {
-        await using var producao = await AppDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
-        var token = TokenDeTeste.Gerar("usuario-1", ["hub.admin"]);
-
-        var respostas = new List<int>();
-        foreach (var url in new[] { "/swagger", Tela, Documento })
-            respostas.Add((await ChamarAsync(producao, url, token)).Status);
-
-        respostas.ShouldBe([404, 404, 404]);
     }
 
     [Fact]

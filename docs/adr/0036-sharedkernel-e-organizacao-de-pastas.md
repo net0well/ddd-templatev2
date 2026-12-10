@@ -28,7 +28,7 @@ organização por tipo e por assunto, mas nenhum dos dois diz onde fica o que é
   pastas: `Exceptions/`, `Pagination/`, `Validation/`, `Options/`, `Lifetimes/` e `Status/`.
 - **Nada solto na raiz:** na raiz de cada projeto de `src/` só ficam o `DependencyInjection.cs` e, nos executáveis, o
   `Program.cs` (inclusive no AppHost). Todo o resto vai para uma pasta do assunto, por exemplo `Persistence/Context/`
-  (`DbContext`, factory e opções) e `Persistence/Helpers/` (`SchemaHelper` e `Like`).
+  (`DbContext`, factory e opções) e `Persistence/Helpers/` (`SchemaHelper` e `LikeHelper`).
 - **Pastas técnicas em inglês e namespace igual à pasta.**
 - **Verificação automática:** o teste de arquitetura `OrganizacaoTests` barra arquivo solto na raiz, e o build barra
   namespace diferente da pasta (IDE0130).

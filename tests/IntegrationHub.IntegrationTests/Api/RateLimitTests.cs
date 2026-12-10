@@ -27,8 +27,8 @@ public sealed class RateLimitTests(Infraestrutura infraestrutura)
     {
         await using var host = await IniciarAsync(limitePorUsuario: 2, limiteSalesforce: 30);
         // Mesmo nome e sub diferente: a partição tem de ser pelo sub, não pelo nome.
-        var primeiro = TokenDeTeste.Gerar("usuario-1", [], nome: "mesmo.nome");
-        var segundo = TokenDeTeste.Gerar("usuario-2", [], nome: "mesmo.nome");
+        var primeiro = TokenTeste.Gerar("usuario-1", [], nome: "mesmo.nome");
+        var segundo = TokenTeste.Gerar("usuario-2", [], nome: "mesmo.nome");
 
         var doPrimeiro = new List<int>();
         for (var chamada = 0; chamada < 3; chamada++)
@@ -73,7 +73,7 @@ public sealed class RateLimitTests(Infraestrutura infraestrutura)
 
     // Por padrão, sem reposição durante o teste: o limite só volta depois de uma hora.
     private Task<IAlbaHost> IniciarAsync(int limitePorUsuario, int limiteSalesforce, string periodo = "01:00:00") =>
-        AppDeTeste.IniciarAsync(infraestrutura, builder =>
+        AppTeste.IniciarAsync(infraestrutura, builder =>
         {
             builder.UseSetting("Seguranca:RateLimit:PorUsuario:Limite", limitePorUsuario.ToString());
             builder.UseSetting("Seguranca:RateLimit:PorUsuario:Reposicao", "1");
@@ -102,7 +102,7 @@ public sealed class RateLimitTests(Infraestrutura infraestrutura)
             var resultado = await host.Scenario(cenario =>
             {
                 cenario.Get.Url(url);
-                cenario.WithBearerToken(TokenDeTeste.Gerar(usuario, []));
+                cenario.WithBearerToken(TokenTeste.Gerar(usuario, []));
                 cenario.IgnoreStatusCode();
             });
             status.Add(resultado.Context.Response.StatusCode);
@@ -115,7 +115,7 @@ public sealed class RateLimitTests(Infraestrutura infraestrutura)
         host.Scenario(cenario =>
         {
             cenario.Get.Url(url);
-            cenario.WithBearerToken(TokenDeTeste.Gerar(usuario, []));
+            cenario.WithBearerToken(TokenTeste.Gerar(usuario, []));
             cenario.StatusCodeShouldBe(status);
         });
 }

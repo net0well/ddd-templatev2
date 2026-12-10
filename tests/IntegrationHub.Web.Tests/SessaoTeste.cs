@@ -1,0 +1,47 @@
+using System.Globalization;
+using System.Security.Claims;
+using Alba;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
+namespace IntegrationHub.Web.Tests;
+
+// Cookie de sessão igual ao que o Web grava depois do login, cifrado pelo próprio host: a requisição com ele passa
+// pelo handler de cookie de verdade. O vencimento do access token conta a partir do relógio do host.
+public static class SessaoTeste
+{
+    public const string AccessToken = "access-token-de-teste";
+    public const string RefreshToken = "refresh-token-de-teste";
+    public const string IdToken = "id-token-de-teste";
+
+    public static readonly string[] SoHubAdmin = ["hub.admin"];
+    public static readonly string[] SemHubAdmin = ["crm.leitura"];
+
+    public static string Cookie(IAlbaHost host, string usuario, IReadOnlyList<string> papeis) =>
+        Cookie(host, usuario, papeis, TimeSpan.FromMinutes(5), RefreshToken);
+
+    public static string Cookie(IAlbaHost host, string usuario, IReadOnlyList<string> papeis, TimeSpan accessTokenVenceEm, string refreshToken)
+    {
+        var opcoes = host.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(CookieAuthenticationDefaults.AuthenticationScheme);
+        var agora = host.Services.GetRequiredService<TimeProvider>().GetUtcNow();
+
+        var identidade = new ClaimsIdentity(
+            [new Claim("sub", "id-" + usuario), new Claim("preferred_username", usuario), .. papeis.Select(papel => new Claim("role", papel))],
+            "OpenIdConnect", "preferred_username", "role");
+        var propriedades = new AuthenticationProperties { IssuedUtc = agora, ExpiresUtc = agora.AddHours(1) };
+        propriedades.StoreTokens(
+        [
+            new AuthenticationToken { Name = "access_token", Value = AccessToken },
+            new AuthenticationToken { Name = "refresh_token", Value = refreshToken },
+            new AuthenticationToken { Name = "id_token", Value = IdToken },
+            new AuthenticationToken { Name = "token_type", Value = "Bearer" },
+            new AuthenticationToken { Name = "expires_at", Value = agora.Add(accessTokenVenceEm).ToString("o", CultureInfo.InvariantCulture) },
+        ]);
+        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identidade), propriedades, CookieAuthenticationDefaults.AuthenticationScheme);
+
+        return $"{opcoes.Cookie.Name}={opcoes.TicketDataFormat.Protect(ticket)}";
+    }
+}
