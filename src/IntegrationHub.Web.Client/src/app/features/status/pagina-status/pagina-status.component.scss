@@ -39,9 +39,9 @@
 .aviso {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   margin-bottom: 16px;
-  padding: 9px 16px;
+  padding: 7px 12px 8px;
   border: 1px solid currentColor;
   color: var(--ih-atencao);
 
@@ -51,6 +51,9 @@
 
   mat-icon {
     flex: none;
+    width: 22px;
+    height: 22px;
+    font-size: 22px;
   }
 }
 
