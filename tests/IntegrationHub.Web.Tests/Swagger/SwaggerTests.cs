@@ -17,7 +17,7 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
     public async Task DeveMostrarATelaComAsVersoesConfiguradas_QuandoOAdminAbrirOSwagger()
     {
         using var api = new ApiFalsa(200, """{"openapi":"3.0.4","info":{"title":"IntegrationHub","version":"v2"}}""");
-        await using var host = await IniciarAsync("Staging", api.Url, builder =>
+        await using var host = await IniciarAsync("Development", api.Url, builder =>
         {
             builder.UseSetting("Swagger:Versoes:0", "v1");
             builder.UseSetting("Swagger:Versoes:1", "v2");

@@ -12,7 +12,6 @@ html, body { background: var(--mud-palette-background); }
   border-radius: 2px; margin-left: 6px; border: 1px solid transparent;
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ambiente-dev { background: #0B6BCB; color: #fff; }
-.ambiente-hml { background: #F2C94C; color: #3A2C00; }
 .ambiente-prd { background: #C62828; color: #fff; }
 .barra-divisor { width: 1px; height: 22px; background: color-mix(in srgb, var(--mud-palette-appbar-text) 25%, transparent); }
 .usuario { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px; cursor: pointer; font-size: .85rem; }

@@ -34,7 +34,7 @@ public sealed class PaineisTests : BunitContext
         Campos(resumo.Find(".resumo")).ShouldBe(
         [
             "Aplicação: IntegrationHub",
-            "Ambiente: Homologação (Staging)",
+            "Ambiente: Produção (Production)",
             "Versão: 1.0.0+0de3ba1",
             "Data da versão: 09/12/2026 21:14:03 UTC",
             "Conectores: Salesforce",
@@ -207,7 +207,7 @@ public sealed class PaineisTests : BunitContext
 
     private static ResultadoDaConsulta Respondida(int indice, params DependenciaDaApi[] dependencias) =>
         new(SituacaoDaConsulta.Ok,
-            new StatusDaApi("IntegrationHub", "Staging", "1.0.0+0de3ba1", new DateTimeOffset(2026, 12, 9, 21, 14, 3, TimeSpan.Zero),
+            new StatusDaApi("IntegrationHub", "Production", "1.0.0+0de3ba1", new DateTimeOffset(2026, 12, 9, 21, 14, 3, TimeSpan.Zero),
                 dependencias, ["Salesforce"]),
             Inicio.AddSeconds(30 * indice));
 

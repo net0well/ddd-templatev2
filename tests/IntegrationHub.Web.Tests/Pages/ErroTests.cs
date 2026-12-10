@@ -48,7 +48,7 @@ public sealed class ErroTests(Infraestrutura infraestrutura)
     [Fact]
     public async Task DeveNaoMostrarPilha_QuandoOcorrerErroForaDoDevelopment()
     {
-        await using var host = await IniciarComOKeycloakForaAsync("Staging");
+        await using var host = await IniciarComOKeycloakForaAsync("Production");
 
         var login = await host.Scenario(cenario =>
         {

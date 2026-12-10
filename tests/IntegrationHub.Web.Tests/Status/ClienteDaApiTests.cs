@@ -17,7 +17,7 @@ public sealed class ClienteDaApiTests(Infraestrutura infraestrutura)
     private const string StatusComData = """
         {
           "aplicacao": "IntegrationHub",
-          "ambiente": "Staging",
+          "ambiente": "Production",
           "versao": "1.0.0+0de3ba1",
           "dataDaVersao": "2026-12-09T21:14:03+00:00",
           "dependencias": [
@@ -59,7 +59,7 @@ public sealed class ClienteDaApiTests(Infraestrutura infraestrutura)
 
         comData.ShouldNotBeNull();
         comData.Aplicacao.ShouldBe("IntegrationHub");
-        comData.Ambiente.ShouldBe("Staging");
+        comData.Ambiente.ShouldBe("Production");
         comData.Versao.ShouldBe("1.0.0+0de3ba1");
         comData.DataDaVersao.ShouldBe(new DateTimeOffset(2026, 12, 9, 21, 14, 3, TimeSpan.Zero));
         comData.Dependencias.ShouldBe([new DependenciaDaApi("PostgreSQL", "Conectado", 12), new DependenciaDaApi("RabbitMQ", "Erro", 3002)]);

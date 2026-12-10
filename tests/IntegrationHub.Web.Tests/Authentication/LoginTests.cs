@@ -100,7 +100,6 @@ public sealed class LoginTests(Infraestrutura infraestrutura, WebDeTeste web) : 
     [Fact]
     public async Task DeveExigirHttpsNosMetadados_QuandoNaoForDevelopment()
     {
-        await using var homologacaoComHttp = await WebDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Staging"));
         await using var producaoComHttp = await WebDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
         await using var producaoComHttps = await WebDeTeste.IniciarAsync(infraestrutura, builder =>
         {
@@ -109,10 +108,8 @@ public sealed class LoginTests(Infraestrutura infraestrutura, WebDeTeste web) : 
         });
         await using var desenvolvimento = await WebDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Development"));
 
-        var falhaNaHomologacao = Should.Throw<InvalidOperationException>(() => OpcoesDoOidc(homologacaoComHttp));
         var falhaNaProducao = Should.Throw<InvalidOperationException>(() => OpcoesDoOidc(producaoComHttp));
 
-        falhaNaHomologacao.Message.ShouldContain("HTTPS");
         falhaNaProducao.Message.ShouldContain("HTTPS");
         OpcoesDoOidc(producaoComHttps).RequireHttpsMetadata.ShouldBeTrue();
         OpcoesDoOidc(desenvolvimento).RequireHttpsMetadata.ShouldBeFalse();

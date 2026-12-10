@@ -103,9 +103,8 @@ public sealed class PainelDeStatusTests
 
         comUmErro.DependenciasConectadas.ShouldBe("2 de 3 conectadas");
         todasConectadas.DependenciasConectadas.ShouldBe("3 de 3 conectadas");
-        comUmErro.Ambiente.ShouldBe("Homologação (Staging)");
+        comUmErro.Ambiente.ShouldBe("Produção (Production)");
         Painel(Status() with { Ambiente = "Development" }).Ambiente.ShouldBe("Desenvolvimento (Development)");
-        Painel(Status() with { Ambiente = "Production" }).Ambiente.ShouldBe("Produção (Production)");
         Painel(Status() with { Ambiente = "QA" }).Ambiente.ShouldBe("QA");
     }
 
@@ -152,7 +151,7 @@ public sealed class PainelDeStatusTests
             intervalo ?? Intervalo);
 
     private static StatusDaApi Status(params DependenciaDaApi[] dependencias) =>
-        new("IntegrationHub", "Staging", "1.0.0+0de3ba1", new DateTimeOffset(2026, 12, 9, 21, 14, 3, TimeSpan.Zero), dependencias, ["Salesforce"]);
+        new("IntegrationHub", "Production", "1.0.0+0de3ba1", new DateTimeOffset(2026, 12, 9, 21, 14, 3, TimeSpan.Zero), dependencias, ["Salesforce"]);
 
     private static DependenciaDaApi Conectada(string nome, long tempoEmMs) => new(nome, "Conectado", tempoEmMs);
 

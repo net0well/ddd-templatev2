@@ -20,7 +20,7 @@ public sealed class ConsultaDeStatusTests(Infraestrutura infraestrutura)
     private const string RespostaDaApi = """
         {
           "aplicacao": "IntegrationHub",
-          "ambiente": "Staging",
+          "ambiente": "Production",
           "versao": "1.0.0+0de3ba1",
           "dataDaVersao": "2026-12-09T21:14:03+00:00",
           "dependencias": [ { "nome": "PostgreSQL", "situacao": "Conectado", "tempoDeRespostaEmMs": 12 } ],
@@ -47,7 +47,7 @@ public sealed class ConsultaDeStatusTests(Infraestrutura infraestrutura)
         primeira.VerificadoEm.ShouldBe(Agora);
         var status = primeira.Status.ShouldNotBeNull();
         status.Aplicacao.ShouldBe("IntegrationHub");
-        status.Ambiente.ShouldBe("Staging");
+        status.Ambiente.ShouldBe("Production");
         status.Dependencias.ShouldBe([new DependenciaDaApi("PostgreSQL", "Conectado", 12)]);
         segunda.Situacao.ShouldBe(SituacaoDaConsulta.Ok);
         segunda.VerificadoEm.ShouldBe(Agora.AddSeconds(30));

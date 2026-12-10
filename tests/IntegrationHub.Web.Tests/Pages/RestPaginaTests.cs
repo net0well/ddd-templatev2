@@ -29,7 +29,7 @@ public sealed class RestPaginaTests : BunitContext
     private const string RespostaDaApi = """
         {
           "aplicacao": "IntegrationHub",
-          "ambiente": "Staging",
+          "ambiente": "Production",
           "versao": "1.0.0+0de3ba1",
           "dataDaVersao": "2026-12-09T21:14:03+00:00",
           "dependencias": [
@@ -50,7 +50,7 @@ public sealed class RestPaginaTests : BunitContext
         _infraestrutura = infraestrutura;
         // Antes do MudBlazor, que registra o relógio do sistema quando não há outro.
         Services.AddSingleton<TimeProvider>(_relogio);
-        Tela.Preparar(this, "Staging", ("Painel do Aspire", "https://localhost:17044"));
+        Tela.Preparar(this, "Development", ("Painel do Aspire", "https://localhost:17044"));
         Services.AddSingleton<IConsultaDeStatus>(_consulta);
         Services.AddSingleton(Microsoft.Extensions.Options.Options.Create(new StatusOptions { IntervaloDeAtualizacao = TimeSpan.FromSeconds(30) }));
         AddAuthorization().SetAuthorized("admin.teste");
@@ -280,7 +280,7 @@ public sealed class RestPaginaTests : BunitContext
             : dependencias.Select(dependencia => new DependenciaDaApi(dependencia.Nome, dependencia.Situacao, dependencia.Tempo)).ToList();
 
         return new ResultadoDaConsulta(SituacaoDaConsulta.Ok,
-            new StatusDaApi("IntegrationHub", "Staging", "1.0.0+0de3ba1", new DateTimeOffset(2026, 12, 9, 21, 14, 3, TimeSpan.Zero),
+            new StatusDaApi("IntegrationHub", "Production", "1.0.0+0de3ba1", new DateTimeOffset(2026, 12, 9, 21, 14, 3, TimeSpan.Zero),
                 lista, ["Salesforce"]),
             verificadoEm);
     }

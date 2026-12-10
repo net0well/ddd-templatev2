@@ -9,7 +9,7 @@ public sealed class NaoEncontradoTests : BunitContext
     [Fact]
     public void DeveAvisarQueAPaginaNaoExiste_QuandoORouterNaoAcharOEndereco()
     {
-        Tela.Preparar(this, "Staging");
+        Tela.Preparar(this, "Development");
 
         var pagina = Render<NaoEncontrado>();
 

@@ -10,7 +10,7 @@ public sealed class MainLayoutTests : BunitContext
 {
     public MainLayoutTests()
     {
-        Tela.Preparar(this, "Staging", ("Painel do Aspire", "https://localhost:17044"));
+        Tela.Preparar(this, "Production", ("Grafana", "https://grafana.exemplo.com/d/hub"));
         AddAuthorization().SetAuthorized("admin.teste");
     }
 
@@ -72,8 +72,8 @@ public sealed class MainLayoutTests : BunitContext
 
         var selo = layout.Find(".barra .ambiente");
 
-        selo.TextContent.ShouldBe("Homologação");
-        selo.ClassList.ShouldContain("ambiente-hml");
+        selo.TextContent.ShouldBe("Produção");
+        selo.ClassList.ShouldContain("ambiente-prd");
         layout.Find(".barra .marca").TextContent.ShouldBe("IntegrationHub");
         layout.Find(".barra .marca-sub").TextContent.ShouldBe("Administração");
     }

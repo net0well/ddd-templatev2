@@ -86,7 +86,7 @@ public sealed class PainelDeStatus(ResultadoDaConsulta resultado, TimeSpan inter
         return intervalo.Seconds == 0 ? $"{minutos} min" : $"{minutos} min {intervalo.Seconds} s";
     }
 
-    // "Homologação (Staging)"; sem rótulo em português, só o nome.
+    // "Produção (Production)"; sem rótulo em português, só o nome.
     private static string ComRotulo(string ambiente)
     {
         var rotulo = RotulosDeAmbiente.Rotulo(ambiente);

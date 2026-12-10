@@ -49,7 +49,7 @@ public sealed class MenuLateralTests : BunitContext
     [Fact]
     public void DeveMostrarOSwagger_QuandoOAmbienteNaoForProduction()
     {
-        string[] ambientes = ["Development", "Staging", "QA"];
+        string[] ambientes = ["Development", "QA"];
 
         foreach (var ambiente in ambientes)
         {
@@ -77,7 +77,7 @@ public sealed class MenuLateralTests : BunitContext
     [Fact]
     public void DeveMostrarOsLinksDeObservabilidadeEmNovaAba_QuandoHouverLinks()
     {
-        Tela.Preparar(this, "Staging", ("Grafana", "https://grafana.exemplo.com/d/hub"), ("Painel do Aspire", "https://localhost:17044"));
+        Tela.Preparar(this, "Development", ("Grafana", "https://grafana.exemplo.com/d/hub"), ("Painel do Aspire", "https://localhost:17044"));
 
         var menu = Render<MenuLateral>();
 
@@ -93,7 +93,7 @@ public sealed class MenuLateralTests : BunitContext
     [Fact]
     public void DeveOmitirOsLinksDeObservabilidade_QuandoNaoHouverLinks()
     {
-        Tela.Preparar(this, "Staging");
+        Tela.Preparar(this, "Development");
         using var producao = new BunitContext();
         Tela.Preparar(producao, "Production");
 

@@ -189,7 +189,7 @@ public sealed class HistoricoDaSessaoTests
 
     private static ResultadoDaConsulta Respondida(int indice, params DependenciaDaApi[] dependencias) =>
         new(SituacaoDaConsulta.Ok,
-            new StatusDaApi("IntegrationHub", "Staging", "1.0.0+0de3ba1", null, dependencias, ["Salesforce"]),
+            new StatusDaApi("IntegrationHub", "Production", "1.0.0+0de3ba1", null, dependencias, ["Salesforce"]),
             Inicio.AddSeconds(30 * indice));
 
     private static ResultadoDaConsulta ApiSemResposta(int indice) =>
