@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace IntegrationHub.Web.Tests.Options;
 
-public sealed class OpcoesTests
+public sealed class OpcoesTests(Infraestrutura infraestrutura)
 {
     [Fact]
     public async Task DeveFalharNaSubida_QuandoUmLinkDeObservabilidadeForInvalido()
@@ -42,8 +42,8 @@ public sealed class OpcoesTests
     [Fact]
     public async Task DeveTerOPainelDoAspire_QuandoForDevelopment()
     {
-        await using var desenvolvimento = await WebDeTeste.IniciarAsync(builder => builder.UseEnvironment("Development"));
-        await using var producao = await WebDeTeste.IniciarAsync(builder => builder.UseEnvironment("Production"));
+        await using var desenvolvimento = await WebDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Development"));
+        await using var producao = await WebDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
 
         var linksDoDesenvolvimento = Opcoes<ObservabilidadeOptions>(desenvolvimento).Links;
         var linksDaProducao = Opcoes<ObservabilidadeOptions>(producao).Links;
@@ -79,14 +79,14 @@ public sealed class OpcoesTests
         versoesConfiguradas.ShouldBe(["v1", "v2"]);
     }
 
-    private static Task<IAlbaHost> IniciarAsync(params (string Chave, string Valor)[] configuracao) =>
-        WebDeTeste.IniciarAsync(builder =>
+    private Task<IAlbaHost> IniciarAsync(params (string Chave, string Valor)[] configuracao) =>
+        WebDeTeste.IniciarAsync(infraestrutura, builder =>
         {
             foreach (var (chave, valor) in configuracao)
                 builder.UseSetting(chave, valor);
         });
 
-    private static async Task<string> FalhaNaSubidaAsync(params (string Chave, string Valor)[] configuracao)
+    private async Task<string> FalhaNaSubidaAsync(params (string Chave, string Valor)[] configuracao)
     {
         var falha = await Should.ThrowAsync<OptionsValidationException>(() => IniciarAsync(configuracao));
 
