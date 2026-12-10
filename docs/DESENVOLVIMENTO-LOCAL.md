@@ -410,6 +410,7 @@ curl -o contas.csv http://localhost:5000/api/v1/exportacoes/<id>/arquivo -H "Aut
 | Fuso `America/Sao_Paulo` não encontrado | Imagem sem ICU ou com `InvariantGlobalization` ligado |
 | Campo novo vazio nos registros antigos | Falta rodar a sincronização completa (`?completa=true`) |
 | Recurso `integrationhub-web` com erro no painel do Aspire, e o Bff esperando por ele | Node.js 24 ou npm fora do `PATH`, ou o `npm install` falhou; o log do recurso no painel mostra o erro |
+| `npm warn allow-scripts` no `npm ci` ou na primeira subida do AppHost (esbuild, lmdb, msgpackr-extract) | É o npm 11 avisando que bloqueou os scripts de instalação desses pacotes até serem aprovados. O app não depende deles: build, testes e lint funcionam assim. Não precisa aprovar |
 | Pastas que não deviam existir depois de atualizar a branch da renomeação (o Web em C# virou o Bff, e o app Angular virou o `IntegrationHub.Web`) | O Git não apaga arquivos ignorados (`node_modules`, `dist`, `bin`, `obj`). Com o AppHost parado, apague `src/IntegrationHub.Web.Client`, as pastas `bin` e `obj` que sobraram em `src/IntegrationHub.Web` e a pasta `tests/IntegrationHub.Web.Tests` |
 | `dotnet build` falha com arquivo em uso | O AppHost rodando trava as DLLs: pare o AppHost antes do build |
 
