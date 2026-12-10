@@ -1,0 +1,91 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+:host > .painel {
+  height: 100%;
+  margin-bottom: 0;
+}
+
+.grafico {
+  padding: 34px 36px 17px 8px;
+}
+
+// Eixo y à esquerda, linhas à direita e as horas embaixo delas.
+.area {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  grid-template-rows: 185px 28px;
+  column-gap: 9px;
+}
+
+.eixo-y,
+.eixo-x {
+  position: relative;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.eixo-y {
+  grid-area: 1 / 1;
+
+  span {
+    position: absolute;
+    right: 0;
+    transform: translateY(-50%);
+  }
+}
+
+.eixo-x {
+  grid-area: 2 / 2;
+
+  span {
+    position: absolute;
+    top: 20px;
+    transform: translate(-50%, -50%);
+    white-space: nowrap;
+  }
+}
+
+svg {
+  grid-area: 1 / 2;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+// A área estica com o painel; as linhas mantêm a espessura.
+.grade {
+  stroke: var(--ih-linhas-tabela);
+  vector-effect: non-scaling-stroke;
+}
+
+polyline {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.legenda {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  margin: 27px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+}
+
+.marca {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
