@@ -15,14 +15,14 @@ public sealed class MainLayoutTests : BunitContext
     }
 
     [Fact]
-    public void DeveMostrarOUsuarioEOSair_QuandoRenderizarOLayout()
+    public async Task DeveMostrarOUsuarioEOSair_QuandoRenderizarOLayout()
     {
         var layout = Renderizar(larguraDaJanela: 1440);
 
         var usuario = layout.Find(".barra .usuario-nome").TextContent;
         var sairComOMenuFechado = layout.FindAll("form.sair").Count;
         // O clique no menu do usuário é tratado pelo script do MudBlazor; o teclado (Enter) abre pelo componente.
-        layout.Find(".barra .mud-menu-activator").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+        await layout.Find(".barra .mud-menu-activator").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
 
         usuario.ShouldBe("admin.teste");
         sairComOMenuFechado.ShouldBe(0);
@@ -36,14 +36,15 @@ public sealed class MainLayoutTests : BunitContext
     }
 
     [Fact]
-    public void DeveAbrirEFecharOMenu_QuandoUsarOBotaoDeMenu()
+    public async Task DeveAbrirEFecharOMenu_QuandoUsarOBotaoDeMenu()
     {
         var layout = Renderizar(larguraDaJanela: 1440);
+        layout.WaitForAssertion(() => MenuAberto(layout).ShouldBeTrue());
 
         var noInicio = MenuAberto(layout);
-        layout.Find("button[aria-label='Menu']").Click();
+        await layout.Find("button[aria-label='Menu']").ClickAsync(new MouseEventArgs());
         var depoisDoPrimeiroClique = MenuAberto(layout);
-        layout.Find("button[aria-label='Menu']").Click();
+        await layout.Find("button[aria-label='Menu']").ClickAsync(new MouseEventArgs());
         var depoisDoSegundoClique = MenuAberto(layout);
 
         noInicio.ShouldBeTrue();
@@ -52,12 +53,13 @@ public sealed class MainLayoutTests : BunitContext
     }
 
     [Fact]
-    public void DeveComecarComOMenuFechado_QuandoALarguraForDeCelular()
+    public async Task DeveComecarComOMenuFechado_QuandoALarguraForDeCelular()
     {
         var layout = Renderizar(larguraDaJanela: 390);
+        layout.WaitForAssertion(() => MenuAberto(layout).ShouldBeFalse());
 
         var noInicio = MenuAberto(layout);
-        layout.Find("button[aria-label='Menu']").Click();
+        await layout.Find("button[aria-label='Menu']").ClickAsync(new MouseEventArgs());
         var depoisDoClique = MenuAberto(layout);
 
         noInicio.ShouldBeFalse();
