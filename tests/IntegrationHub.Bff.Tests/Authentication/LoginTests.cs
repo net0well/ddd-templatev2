@@ -93,6 +93,29 @@ public sealed class LoginTests(Infraestrutura infraestrutura, BffTeste bff) : IC
     }
 
     [Fact]
+    public async Task DeveVoltarParaARest_QuandoODestinoNaoForLocal()
+    {
+        using var keycloak = new KeycloakFalso();
+        await using var host = await IniciarAsync(keycloak);
+
+        // Sem sessão, o caminho pedido vira o destino depois do login: "//site" o navegador lê como outro site. O link de
+        // login com um endereço de fora também volta para a /rest.
+        var semEsquema = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.SoHubAdmin, "//site-externo/x");
+        var barraInvertida = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.SoHubAdmin, "/\\site-externo/x");
+        var comEsquema = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.SoHubAdmin,
+            "/authentication/login?returnUrl=" + Uri.EscapeDataString("https://site-externo/x"));
+        var local = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.SoHubAdmin, "/rest?aba=dependencias");
+
+        semEsquema.Context.Response.Headers.Location.ToString().ShouldBe("/rest");
+        // A barra invertida do caminho é guardada escapada (%5C): continua um caminho do próprio BFF.
+        barraInvertida.Context.Response.Headers.Location.ToString().ShouldBe("/%5Csite-externo/x");
+        comEsquema.Context.Response.Headers.Location.ToString().ShouldBe("/rest");
+        local.Context.Response.Headers.Location.ToString().ShouldBe("/rest?aba=dependencias");
+        foreach (var login in new[] { semEsquema, barraInvertida, comEsquema })
+            CookiesDaSessao(host, login).ShouldNotBeEmpty();
+    }
+
+    [Fact]
     public void DeveEsperarOKeycloakNoMaximo10Segundos_QuandoConfigurarOOidc()
     {
         // Renovação travada não pode segurar a consulta da /rest além do limite da própria Api (10 s).
@@ -172,11 +195,12 @@ public sealed class LoginTests(Infraestrutura infraestrutura, BffTeste bff) : IC
         BffTeste.IniciarAsync(infraestrutura, builder => builder.UseSetting("Autenticacao:Authority", keycloak.Authority));
 
     // Faz o caminho do navegador: abre a página, vai ao Keycloak e volta ao /signin-oidc com o code e os cookies do desafio.
-    private static async Task<IScenarioResult> EntrarAsync(IAlbaHost host, KeycloakFalso keycloak, string usuario, string[] papeis)
+    private static async Task<IScenarioResult> EntrarAsync(IAlbaHost host, KeycloakFalso keycloak, string usuario, string[] papeis,
+        string pagina = "/rest")
     {
         var desafio = await host.Scenario(cenario =>
         {
-            cenario.Get.Url("/rest");
+            cenario.Get.Url(pagina);
             cenario.StatusCodeShouldBe(302);
         });
         var autorizacao = QueryHelpers.ParseQuery(new Uri(desafio.Context.Response.Headers.Location.ToString()).Query);

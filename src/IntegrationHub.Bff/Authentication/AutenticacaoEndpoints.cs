@@ -7,7 +7,7 @@ namespace IntegrationHub.Bff.Authentication;
 
 public static class AutenticacaoEndpoints
 {
-    private const string PaginaInicial = "/rest";
+    public const string PaginaInicial = "/rest";
 
     public static IEndpointRouteBuilder MapAutenticacao(this IEndpointRouteBuilder rotas)
     {

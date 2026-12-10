@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
@@ -137,6 +138,15 @@ public static class DependencyInjection
                 {
                     if (contexto.Principal?.Identity is ClaimsIdentity identidade)
                         KeycloakRolesClaims.Adicionar(identidade);
+
+                    return Task.CompletedTask;
+                };
+                // O destino depois do login é o caminho pedido sem sessão; um caminho como //site-externo o navegador lê
+                // como outro site. Só endereço do próprio BFF; o resto volta para a /rest.
+                opcoes.Events.OnRedirectToIdentityProvider = contexto =>
+                {
+                    if (!RedirectHttpResult.IsLocalUrl(contexto.Properties.RedirectUri))
+                        contexto.Properties.RedirectUri = AutenticacaoEndpoints.PaginaInicial;
 
                     return Task.CompletedTask;
                 };
