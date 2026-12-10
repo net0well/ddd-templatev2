@@ -4,6 +4,7 @@ var builder = DistributedApplication.CreateBuilder(args);
 
 var senhaPostgres = builder.AddParameter("postgres-senha", secret: true);
 var senhaUsuariosTeste = builder.AddParameter("keycloak-senha-usuarios-teste", secret: true);
+var segredoClientWeb = builder.AddParameter("keycloak-segredo-client-web", secret: true);
 
 var postgres = builder.AddPostgres("postgres", password: senhaPostgres)
     .WithImageTag("18.6")
@@ -17,12 +18,14 @@ var rabbitMq = builder.AddRabbitMQ("rabbitmq")
     .WithImageTag("4.4-management")
     .WithDataVolume();
 
-// O realm usa ${SENHA_USUARIOS_TESTE} como senha dos usuários de teste.
+// O realm usa ${SENHA_USUARIOS_TESTE} como senha dos usuários de teste e ${SEGREDO_CLIENT_WEB} como secret do client
+// integrationhub-web.
 var keycloak = builder.AddKeycloak("keycloak", 8080)
     .WithImageTag("26.8")
     .WithDataVolume()
     .WithRealmImport("./Realms")
-    .WithEnvironment("SENHA_USUARIOS_TESTE", senhaUsuariosTeste);
+    .WithEnvironment("SENHA_USUARIOS_TESTE", senhaUsuariosTeste)
+    .WithEnvironment("SEGREDO_CLIENT_WEB", segredoClientWeb);
 
 var api = builder.AddDotnetProject("integrationhub-api", "../IntegrationHub.Api/IntegrationHub.Api.csproj")
     .WithReference(banco).WaitFor(banco)
@@ -31,6 +34,16 @@ var api = builder.AddDotnetProject("integrationhub-api", "../IntegrationHub.Api/
     // O endpoint principal do Keycloak se chama http, mas sobe em HTTPS com o certificado de desenvolvimento.
     .WithEnvironment("Autenticacao__Authority", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/integrationhub"))
     .WithEnvironment("Autenticacao__Audience", "integrationhub-api")
+    .WithExternalHttpEndpoints();
+
+// A porta https fixa (7110) vem do launchSettings do Web: é a que o realm aceita na volta do login e da saída.
+builder.AddDotnetProject("integrationhub-web", "../IntegrationHub.Web/IntegrationHub.Web.csproj")
+    .WaitFor(keycloak)
+    .WaitFor(api)
+    .WithEnvironment("Autenticacao__Authority", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/integrationhub"))
+    .WithEnvironment("Autenticacao__ClientId", "integrationhub-web")
+    .WithEnvironment("Autenticacao__ClientSecret", segredoClientWeb)
+    .WithEnvironment("Api__UrlBase", api.GetEndpoint("http"))
     .WithExternalHttpEndpoints();
 
 var jobs = builder.AddDotnetProject("integrationhub-jobs", "../IntegrationHub.Jobs/IntegrationHub.Jobs.csproj")
