@@ -1,8 +1,9 @@
 # Convenções de código
 
 As decisões estão nos ADRs [0022](adr/0022-organizacao-do-codigo.md), [0023](adr/0023-injecao-por-interfaces-de-ciclo-de-vida.md),
-[0024](adr/0024-nomes-em-portugues.md), [0025](adr/0025-timeprovider-e-guid-v7.md) e
-[0030](adr/0030-salesforce-fora-da-transacao.md) e [0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md). O passo a passo de cada tipo de mudança está no
+[0024](adr/0024-nomes-em-portugues.md), [0025](adr/0025-timeprovider-e-guid-v7.md),
+[0030](adr/0030-salesforce-fora-da-transacao.md), [0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md) e
+[0039](adr/0039-regras-de-nomes.md). O passo a passo de cada tipo de mudança está no
 [GUIA-DE-IMPLEMENTACAO.md](GUIA-DE-IMPLEMENTACAO.md).
 
 ## 1. Regras gerais
@@ -35,6 +36,33 @@ Demais regras:
 ## 2. Nomes
 
 **O termo técnico fica em inglês e a ação em português.** Sem acentos nem cedilha em identificadores, rotas e tabelas.
+As regras completas, com os motivos, estão no [ADR-0039](adr/0039-regras-de-nomes.md):
+
+- **R1. Papel técnico como sufixo em inglês:** negócio ou ação em português + papel em inglês no fim
+  (`ExportacoesOptions`, `IContaRepository`, `StatusService`). Nunca o papel como prefixo em português
+  (`IRepositorioConta`, `ServicoStatus`, `ClienteDaApi`).
+- **R2. Peça genérica em inglês:** peça sem significado de negócio tem o nome todo em inglês (exceções genéricas,
+  helpers, autenticação, infraestrutura do framework): `ConflictException`, `SchemaHelper`, `CookieOidcRefresher`. Peça
+  igual à de um exemplo oficial leva o nome do exemplo (`ConfigureSwaggerOptions`, `RedirectToLogin`).
+- **R3. Sufixos de framework em inglês:** `Exception`, `Attribute`, `Handler`, `Validator`, `Options`, `Middleware`,
+  `HealthCheck`, `Extensions`, `Client`, `Service`, `Endpoints`, `Layout`, `Helper`, `Dto`, `Request`, `Response`,
+  `Command`, `Repository`, `Queries`, `Port`, `Adapter`, `Job`, `Rule`.
+- **R4. Compostos sem "de/da/do":** substantivos justapostos, núcleo primeiro (`ExecucaoSincronizacao`,
+  `HistoricoSessao`, `ResultadoConsulta`). "De", "Da", "Do", "Dos" e "Das" não aparecem como palavra no nome de um tipo;
+  o `NomesTests` confere.
+- **R5. Conector só para critério:** `Por`, `Com`, `Sem`, `Em` ou `Pelo`, no máximo um por nome (`ObterPorIdAsync`,
+  `AtualizacaoEmLote`, `RejeitadoPeloCrmException`).
+- **R6. Classe estática:** `<Assunto>Helper` com um propósito só; métodos de extensão em `<TipoEstendido>Extensions`;
+  nada de `Utils`.
+- **R7. HttpClient tipado:** `<Assunto>Client`.
+- **R8. Classe e interface** diferem só pelo `I` (`IStatusService` e `StatusService`).
+- **R9. Blazor:** componente e página com substantivo em português (`MenuLateral`, `AcessoNegado`); layout termina em
+  `Layout`; peça igual à de um exemplo oficial leva o nome do exemplo.
+- **R10. Records e enums:** record de transporte `<Assunto>Dto`; record de tela ou resultado com substantivo em
+  português (R4); enum no singular, sem `Enum`.
+- **R11. Pastas:** técnicas em inglês (`Authentication/`, `Options/`, `Navigation/`); de assunto em português
+  (`Status/`, `Crm/`).
+- **R12. Testes:** classe `<Alvo>Tests`; método `Deve<Resultado>_Quando<Condicao>`.
 
 | Elemento | Padrão | Exemplo |
 |---|---|---|
@@ -50,6 +78,13 @@ Demais regras:
 | Port do Salesforce e adapter | `ICrm<Assunto>Port`, `Salesforce<Assunto>Adapter` | `ICrmLeadPort`, `SalesforceLeadAdapter` |
 | DTO | `<Nome>Dto` | `ContaDto`, `AtualizacaoContaDto` |
 | Controller | `<Recurso>Controller` | `ContasController` |
+| HttpClient tipado | `<Assunto>Client` | `StatusClient` |
+| Serviço com interface | `I<Assunto>Service`, `<Assunto>Service` | `IStatusService`, `StatusService` |
+| Classe estática de apoio | `<Assunto>Helper` | `SchemaHelper`, `LikeHelper` |
+| Métodos de extensão | `<TipoEstendido>Extensions` | `RuleBuilderExtensions`, `InjectableServicesExtensions` |
+| Layout do Blazor | `<Nome>Layout` | `MainLayout`, `ErroLayout` |
+| Peça genérica, sem negócio | Nome todo em inglês | `ConflictException`, `CookieOidcRefresher`, `RateLimitPolicies` |
+| Substantivo composto | Justaposição, núcleo primeiro, sem "de/da/do" | `ExecucaoSincronizacao`, `HistoricoSessao` |
 | Métodos | Verbo em português | `Criar`, `AplicarDoCrm`, `ObterPorIdsCrmAsync` |
 | Identificador do Salesforce | `IdCrm`, `<Objeto>IdCrm` | `IdCrm`, `ContaIdCrm`, `JobIdCrm` |
 | Genéricos, parâmetros e tipos-base técnicos | Inglês | `TCommand command`, `IBusinessRule.Code` |
