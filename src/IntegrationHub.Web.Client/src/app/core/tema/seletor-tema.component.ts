@@ -7,6 +7,14 @@ import { TemaService } from './tema.service';
 @Component({
   imports: [MatIconButton, MatIcon, MatTooltip],
   selector: 'ih-seletor-tema',
+  // Mesmo tamanho dos outros ícones da barra superior.
+  styles: `
+    mat-icon {
+      width: 20px;
+      height: 20px;
+      font-size: 20px;
+    }
+  `,
   template: `
     <button
       matIconButton

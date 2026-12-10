@@ -61,8 +61,8 @@ describe('BarraSuperiorComponent', () => {
     }
 
     expect(selos).toEqual([
-      ['Desenvolvimento', ['ambiente', 'ambiente-dev']],
-      ['Produção', ['ambiente', 'ambiente-prd']],
+      ['DEV', ['ambiente', 'ambiente-dev']],
+      ['PRD', ['ambiente', 'ambiente-prd']],
       ['Staging', ['ambiente', 'ambiente-prd']],
     ]);
     expect(texto('.marca')).toBe('IntegrationHub');

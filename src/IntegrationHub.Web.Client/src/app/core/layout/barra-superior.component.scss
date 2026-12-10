@@ -65,7 +65,7 @@ mat-icon {
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.6px;
-  line-height: normal;
+  line-height: 18px;
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
@@ -103,6 +103,10 @@ mat-icon {
 }
 
 @media (max-width: 600px) {
+  .barra {
+    padding: 0 6px 0 8px;
+  }
+
   .usuario-nome,
   .usuario-seta,
   .marca-sub,
@@ -111,10 +115,7 @@ mat-icon {
     display: none;
   }
 
-  .ambiente {
-    margin-left: 0;
-    padding: 2px 5px;
-    font-size: 0.6rem;
-    letter-spacing: 0.4px;
+  .usuario {
+    margin-left: 8px;
   }
 }

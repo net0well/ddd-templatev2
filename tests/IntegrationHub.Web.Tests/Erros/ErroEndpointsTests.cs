@@ -69,7 +69,7 @@ public sealed class ErroEndpointsTests(Infraestrutura infraestrutura)
             Texto(pagina.QuerySelector(".barra .marca")!).ShouldBe("IntegrationHub", caminho);
             Texto(pagina.QuerySelector(".barra .marca-sub")!).ShouldBe("Administração", caminho);
             var selo = pagina.QuerySelector(".barra .ambiente").ShouldNotBeNull(caminho);
-            Texto(selo).ShouldBe("Produção", caminho);
+            Texto(selo).ShouldBe("PRD", caminho);
             selo.ClassList.ShouldContain("ambiente-prd", caminho);
             pagina.QuerySelector(".menu").ShouldBeNull(caminho);
             pagina.QuerySelector(".usuario").ShouldBeNull(caminho);
@@ -94,7 +94,7 @@ public sealed class ErroEndpointsTests(Infraestrutura infraestrutura)
 
         pagina.QuerySelector("h1").ShouldNotBeNull().TextContent.ShouldBe("Não foi possível concluir a operação");
         var selo = pagina.QuerySelector(".barra .ambiente").ShouldNotBeNull();
-        Texto(selo).ShouldBe("Desenvolvimento");
+        Texto(selo).ShouldBe("DEV");
         selo.ClassList.ShouldContain("ambiente-dev");
         // Os arquivos do Web exigem sessão: o CSS e os ícones vêm dentro do HTML.
         pagina.QuerySelectorAll("style").ShouldNotBeEmpty();

@@ -81,7 +81,6 @@ public static class ErroEndpoints
               @media (max-width: 600px) {
                 .barra { padding: 0 16px; }
                 .marca-sub, .marca-separador { display: none; }
-                .ambiente { font-size: .6rem; letter-spacing: .4px; padding: 2px 5px; margin-left: 0; }
                 .pagina { padding: 14px 12px 24px; }
               }
             </style>
@@ -91,7 +90,7 @@ public static class ErroEndpoints
               <span class="marca">IntegrationHub</span>
               <span class="marca-separador"></span>
               <span class="marca-sub">Administração</span>
-              <span class="ambiente ambiente-{{RotulosAmbiente.Cor(ambiente)}}">{{html.Encode(RotulosAmbiente.Rotulo(ambiente))}}</span>
+              <span class="ambiente ambiente-{{RotulosAmbiente.Cor(ambiente)}}">{{html.Encode(RotulosAmbiente.Sigla(ambiente))}}</span>
             </header>
             <main class="pagina">
               <div class="cabecalho">

@@ -5,7 +5,7 @@ namespace IntegrationHub.Web.Tests.Navigation;
 public sealed class RotulosAmbienteTests
 {
     [Fact]
-    public void DeveTraduzirOAmbiente_QuandoMontarOSelo()
+    public void DeveTraduzirOAmbiente_QuandoMontarOResumo()
     {
         RotulosAmbiente.Rotulo("Development").ShouldBe("Desenvolvimento");
         RotulosAmbiente.Rotulo("Production").ShouldBe("Produção");
@@ -14,6 +14,17 @@ public sealed class RotulosAmbienteTests
         // Sem rótulo em português, o ambiente aparece com o próprio nome (o Staging não é um ambiente do hub).
         RotulosAmbiente.Rotulo("Staging").ShouldBe("Staging");
         RotulosAmbiente.Rotulo("QA").ShouldBe("QA");
+    }
+
+    [Fact]
+    public void DeveDarASigla_QuandoMontarOSelo()
+    {
+        RotulosAmbiente.Sigla("Development").ShouldBe("DEV");
+        RotulosAmbiente.Sigla("Production").ShouldBe("PRD");
+        RotulosAmbiente.Sigla("production").ShouldBe("PRD");
+        // Sem sigla, o ambiente aparece com o próprio nome.
+        RotulosAmbiente.Sigla("Staging").ShouldBe("Staging");
+        RotulosAmbiente.Sigla("QA").ShouldBe("QA");
     }
 
     [Fact]

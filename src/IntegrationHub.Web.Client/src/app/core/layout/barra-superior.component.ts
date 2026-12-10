@@ -3,7 +3,7 @@ import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatToolbar } from '@angular/material/toolbar';
-import { corAmbiente, rotuloAmbiente } from '../sessao/regras/rotulos-ambiente';
+import { corAmbiente, seloAmbiente } from '../sessao/regras/rotulos-ambiente';
 import { SessaoService } from '../sessao/sessao.service';
 import { SeletorTemaComponent } from '../tema/seletor-tema.component';
 
@@ -18,7 +18,7 @@ export class BarraSuperiorComponent {
   protected readonly login = computed(() => this.sessaoService.sessao().login);
   protected readonly tokenAntiforgery = computed(() => this.sessaoService.sessao().tokenAntiforgery);
   protected readonly ambiente = computed(() => this.sessaoService.sessao().ambiente);
-  protected readonly rotuloAmbiente = computed(() => rotuloAmbiente(this.ambiente()));
+  protected readonly seloAmbiente = computed(() => seloAmbiente(this.ambiente()));
   protected readonly corAmbiente = computed(() => corAmbiente(this.ambiente()));
 
   readonly alternarMenu = output();
