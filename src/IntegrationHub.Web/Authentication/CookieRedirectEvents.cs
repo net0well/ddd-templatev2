@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace IntegrationHub.Web.Authentication;
 
-// As chamadas repassadas para a Api (feitas pela tela do Swagger) recebem 401 e 403 como status; redirecionar para
-// o login ou para a página de acesso negado só serve ao navegador abrindo uma página.
+// As chamadas repassadas para a Api e as chamadas do app ao Web recebem 401 e 403 como status; redirecionar para o
+// login ou para a página de acesso negado só serve ao navegador abrindo uma página.
 public static class CookieRedirectEvents
 {
     public static Task SemSessao(RedirectContext<CookieAuthenticationOptions> contexto) =>
@@ -27,5 +27,5 @@ public static class CookieRedirectEvents
     // Decide pela policy do endpoint que a rota achou, não pelo caminho escrito (barra no fim, maiúsculas).
     private static bool EhChamadaDaApi(HttpContext contexto) =>
         contexto.GetEndpoint()?.Metadata.GetOrderedMetadata<IAuthorizeData>()
-            .Any(autorizacao => autorizacao.Policy == Politicas.HubAdminApi) == true;
+            .Any(autorizacao => autorizacao.Policy is Politicas.HubAdminApi or Politicas.SessaoApi) == true;
 }

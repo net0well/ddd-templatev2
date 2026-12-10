@@ -2,6 +2,7 @@ using System.Security.Claims;
 using IntegrationHub.Web.Authentication;
 using IntegrationHub.Web.Components;
 using IntegrationHub.Web.Options;
+using IntegrationHub.Web.Sessao;
 using IntegrationHub.Web.Status;
 using IntegrationHub.Web.Swagger;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -69,6 +70,7 @@ public static class DependencyInjection
         MapearHealthCheck(app);
         app.MapStaticAssets().AllowAnonymous();
         app.MapAutenticacao();
+        app.MapSessao();
         MapearRepasseParaAApi(app);
         MapearTelaDoSwagger(app);
         app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
@@ -160,7 +162,10 @@ public static class DependencyInjection
             .AddPolicy(Politicas.HubAdmin, politica => politica.RequireRole(Politicas.PapelHubAdmin))
             .AddPolicy(Politicas.HubAdminApi, politica => politica
                 .AddAuthenticationSchemes(CookieAuthenticationDefaults.AuthenticationScheme)
-                .RequireRole(Politicas.PapelHubAdmin));
+                .RequireRole(Politicas.PapelHubAdmin))
+            .AddPolicy(Politicas.SessaoApi, politica => politica
+                .AddAuthenticationSchemes(CookieAuthenticationDefaults.AuthenticationScheme)
+                .RequireAuthenticatedUser());
     }
 
     // A Api que não responde em 10 s conta como indisponível naquela consulta.
