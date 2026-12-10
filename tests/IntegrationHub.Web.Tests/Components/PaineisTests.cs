@@ -48,6 +48,22 @@ public sealed class PaineisTests : BunitContext
     }
 
     [Fact]
+    public void DeveMostrarAVersaoCurtaComACompletaNoTitle_QuandoRenderizarOResumo()
+    {
+        const string VersaoCompleta = "1.0.0+5a613dc786a3f0e1b2c3d4e5f60718293a4b5c6d";
+        var verificacao = Respondida(0, Conectada("PostgreSQL", 12));
+        var (painel, historico) = Sessao(verificacao with { Status = verificacao.Status! with { Versao = VersaoCompleta } });
+
+        var resumo = Render<PainelResumo>(parametros => parametros
+            .Add(componente => componente.Painel, painel)
+            .Add(componente => componente.Historico, historico));
+
+        var versao = resumo.FindAll(".campos > div").Single(campo => Texto(campo.QuerySelector("dt")!) == "Versão").QuerySelector("dd")!;
+        Texto(versao).ShouldBe("1.0.0+5a613dc");
+        versao.GetAttribute("title").ShouldBe(VersaoCompleta);
+    }
+
+    [Fact]
     public void DeveMostrarTracoNosCamposDaApi_QuandoAApiNaoResponderNaVerificacaoAtual()
     {
         var (painel, historico) = Sessao(
