@@ -1,22 +1,14 @@
 namespace IntegrationHub.Web.Navigation;
 
-// Nomes dos ambientes do ASP.NET Core (que não diferencia maiúsculas): o rótulo em português vai no Resumo e a sigla no
-// selo da barra. Outro ambiente aparece com o próprio nome nos dois.
+// Nomes dos ambientes do ASP.NET Core (que não diferencia maiúsculas): a sigla vai no selo da barra da página de erro.
+// Outro ambiente aparece com o próprio nome.
 public static class RotulosAmbiente
 {
-    private static readonly Dictionary<string, string> Rotulos = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Development"] = "Desenvolvimento",
-        ["Production"] = "Produção",
-    };
-
     private static readonly Dictionary<string, string> Siglas = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Development"] = "DEV",
         ["Production"] = "PRD",
     };
-
-    public static string Rotulo(string ambiente) => Rotulos.GetValueOrDefault(ambiente, ambiente);
 
     public static string Sigla(string ambiente) => Siglas.GetValueOrDefault(ambiente, ambiente);
 

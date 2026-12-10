@@ -5,18 +5,6 @@ namespace IntegrationHub.Web.Tests.Navigation;
 public sealed class RotulosAmbienteTests
 {
     [Fact]
-    public void DeveTraduzirOAmbiente_QuandoMontarOResumo()
-    {
-        RotulosAmbiente.Rotulo("Development").ShouldBe("Desenvolvimento");
-        RotulosAmbiente.Rotulo("Production").ShouldBe("Produção");
-        // O ASP.NET Core não diferencia maiúsculas no nome do ambiente.
-        RotulosAmbiente.Rotulo("production").ShouldBe("Produção");
-        // Sem rótulo em português, o ambiente aparece com o próprio nome (o Staging não é um ambiente do hub).
-        RotulosAmbiente.Rotulo("Staging").ShouldBe("Staging");
-        RotulosAmbiente.Rotulo("QA").ShouldBe("QA");
-    }
-
-    [Fact]
     public void DeveDarASigla_QuandoMontarOSelo()
     {
         RotulosAmbiente.Sigla("Development").ShouldBe("DEV");

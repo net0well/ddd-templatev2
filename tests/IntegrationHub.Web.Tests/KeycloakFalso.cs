@@ -18,7 +18,7 @@ public sealed class KeycloakFalso : IDisposable
     private const string ClientDoWeb = "integrationhub-web";
     private static readonly Guid MapeamentoDoToken = Guid.Parse("3f6d2c1a-7b8e-4d5f-9a0b-1c2d3e4f5a6b");
 
-    private WireMockServer _servidor = WireMockServer.Start();
+    private readonly WireMockServer _servidor = WireMockServer.Start();
     private readonly RSA _rsa = RSA.Create(2048);
     private readonly RsaSecurityKey _chave;
 
@@ -34,20 +34,8 @@ public sealed class KeycloakFalso : IDisposable
 
     public string EnderecoDeLogout => Authority + "/protocol/openid-connect/logout";
 
-    // Fecha a porta, como o Keycloak fora do ar.
-    public void Desligar() => _servidor.Stop();
-
-    // Volta na mesma porta, que o Web já guardou, recusando o token como no começo e sem as chamadas de antes.
-    public void Religar()
-    {
-        var porta = _servidor.Port;
-        _servidor.Dispose();
-        _servidor = WireMockServer.Start(porta);
-        Mapear();
-    }
-
     // Sem id token (nulo), a resposta vem sem o campo id_token.
-    public void ResponderAoToken(string accessToken, string refreshToken, string? idToken, int expiraEmSegundos, TimeSpan? atraso = null)
+    public void ResponderAoToken(string accessToken, string refreshToken, string? idToken, int expiraEmSegundos)
     {
         var corpo = new Dictionary<string, object>
         {
@@ -59,13 +47,9 @@ public sealed class KeycloakFalso : IDisposable
         if (idToken is not null)
             corpo["id_token"] = idToken;
 
-        var resposta = Json(200, corpo);
-        if (atraso is not null)
-            resposta = resposta.WithDelay(atraso.Value);
-
         _servidor.Given(Request.Create().WithPath(CaminhoDoToken).UsingPost())
             .WithGuid(MapeamentoDoToken)
-            .RespondWith(resposta);
+            .RespondWith(Json(200, corpo));
     }
 
     public void RecusarOToken() =>
