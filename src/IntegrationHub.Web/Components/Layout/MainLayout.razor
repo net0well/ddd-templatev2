@@ -15,8 +15,9 @@
         <span class="barra-divisor"></span>
         <AuthorizeView Context="sessao">
             <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Dense="true">
+                @* Com ActivatorContent, o clique que abre o menu é ligado pelo próprio conteúdo. *@
                 <ActivatorContent>
-                    <span class="usuario">
+                    <span class="usuario" @onclick="context.ToggleAsync">
                         <MudIcon Icon="@Icons.Material.Outlined.AccountCircle" Size="Size.Small" />
                         <span class="usuario-nome">@sessao.User.Identity?.Name</span>
                         <MudIcon Icon="@Icons.Material.Outlined.ArrowDropDown" Size="Size.Small" />

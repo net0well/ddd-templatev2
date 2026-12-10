@@ -21,8 +21,7 @@ public sealed class MainLayoutTests : BunitContext
 
         var usuario = layout.Find(".barra .usuario-nome").TextContent;
         var sairComOMenuFechado = layout.FindAll("form.sair").Count;
-        // O clique no menu do usuário é tratado pelo script do MudBlazor; o teclado (Enter) abre pelo componente.
-        await layout.Find(".barra .mud-menu-activator").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+        await layout.Find(".barra .usuario").ClickAsync(new MouseEventArgs());
 
         usuario.ShouldBe("admin.teste");
         sairComOMenuFechado.ShouldBe(0);
