@@ -134,6 +134,7 @@ public static class DependencyInjection
                 opcoes.BackchannelTimeout = TimeSpan.FromSeconds(10);
                 opcoes.TokenValidationParameters.NameClaimType = "preferred_username";
                 opcoes.TokenValidationParameters.RoleClaimType = KeycloakRolesClaims.ClaimDoPapel;
+                opcoes.Events.OnRedirectToIdentityProviderForSignOut = OidcSignOutEvents.DevolverEnderecoAoApp;
                 opcoes.Events.OnTokenValidated = contexto =>
                 {
                     if (contexto.Principal?.Identity is ClaimsIdentity identidade)

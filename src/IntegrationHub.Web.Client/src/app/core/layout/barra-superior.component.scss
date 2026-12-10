@@ -1,0 +1,120 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: block;
+
+  @include mat.toolbar-overrides(
+    (
+      container-background-color: var(--ih-barra-fundo),
+      container-text-color: var(--ih-barra-texto),
+      standard-height: var(--ih-altura-barra),
+      mobile-height: var(--ih-altura-barra),
+    )
+  );
+  @include mat.icon-button-overrides(
+    (
+      state-layer-size: 32px,
+      icon-size: 20px,
+      icon-color: var(--ih-barra-texto),
+    )
+  );
+}
+
+.barra {
+  gap: 10px;
+  padding: 0 24px 0 16px;
+}
+
+mat-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+
+.marca {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.marca-separador,
+.barra-divisor {
+  width: 1px;
+  height: 18px;
+  background: color-mix(in srgb, var(--ih-barra-texto) 35%, transparent);
+}
+
+.barra-divisor {
+  height: 22px;
+  background: color-mix(in srgb, var(--ih-barra-texto) 25%, transparent);
+}
+
+.marca-sub {
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+// O selo é o único item da barra que encolhe: sem espaço, perde letras (reticências) em vez de empurrar o usuário para
+// fora da tela.
+.ambiente {
+  min-width: 0;
+  margin-left: 6px;
+  padding: 2px 6px;
+  overflow: hidden;
+  border-radius: var(--ih-raio);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  line-height: normal;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #fff;
+}
+
+.ambiente-dev {
+  background: #0b6bcb;
+}
+
+.ambiente-prd {
+  background: #c62828;
+}
+
+.espaco {
+  flex: 1;
+}
+
+.usuario {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: color-mix(in srgb, var(--ih-barra-texto) 10%, transparent);
+  }
+}
+
+@media (max-width: 600px) {
+  .usuario-nome,
+  .usuario-seta,
+  .marca-sub,
+  .marca-separador,
+  .barra-divisor {
+    display: none;
+  }
+
+  .ambiente {
+    margin-left: 0;
+    padding: 2px 5px;
+    font-size: 0.6rem;
+    letter-spacing: 0.4px;
+  }
+}

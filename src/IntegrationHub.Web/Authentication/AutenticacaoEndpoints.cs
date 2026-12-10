@@ -18,14 +18,19 @@ public static class AutenticacaoEndpoints
                 [OpenIdConnectDefaults.AuthenticationScheme]))
             .AllowAnonymous();
 
-        // Sai do cookie e do Keycloak, que recebe o id_token_hint e devolve o navegador para a /rest; sem sessão, a
-        // /rest leva de novo ao login. Só o app manda o X-CSRF: um formulário de outro site não consegue mandá-lo.
-        rotas.MapPost("/authentication/logout", (HttpContext contexto) =>
-                contexto.Request.Headers[ApiForwardingTransform.CabecalhoCsrf] == "1"
-                    ? Results.SignOut(
-                        new AuthenticationProperties { RedirectUri = PaginaInicial },
-                        [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme])
-                    : Results.StatusCode(StatusCodes.Status403Forbidden))
+        // Sai do cookie e devolve ao app o endereço do logout do Keycloak, que recebe o id_token_hint e traz o navegador
+        // de volta para a /rest; sem sessão, a /rest leva de novo ao login. Só o app manda o X-CSRF: um formulário de
+        // outro site não consegue mandá-lo.
+        rotas.MapPost("/authentication/logout", async (HttpContext contexto) =>
+            {
+                if (contexto.Request.Headers[ApiForwardingTransform.CabecalhoCsrf] != "1")
+                    return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+                // Sem endereço de volta no cookie: com ele, a saída do cookie já redirecionaria para a /rest.
+                await contexto.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                return Results.SignOut(
+                    new AuthenticationProperties { RedirectUri = PaginaInicial }, [OpenIdConnectDefaults.AuthenticationScheme]);
+            })
             .RequireAuthorization();
 
         return rotas;

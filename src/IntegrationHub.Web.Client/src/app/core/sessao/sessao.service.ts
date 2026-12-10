@@ -28,6 +28,14 @@ export class SessaoService {
     });
   }
 
+  // Sai do Web e leva o navegador ao logout do Keycloak, que o traz de volta ao login.
+  sair(): void {
+    this.http.post<{ url: string }>('/authentication/logout', null).subscribe({
+      next: (logout) => this.location.assign(logout.url),
+      error: () => this.location.assign('/erro'),
+    });
+  }
+
   temPapel(papel: string): boolean {
     return this.sessao().papeis.includes(papel);
   }

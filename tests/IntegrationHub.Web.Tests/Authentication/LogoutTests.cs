@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.WebUtilities;
@@ -13,15 +14,17 @@ public sealed class LogoutTests(Infraestrutura infraestrutura, WebTeste web) : I
     {
         var sessao = SessaoTeste.Cookie(web.Host, "admin.teste", SessaoTeste.SoHubAdmin);
 
-        // Como o app chama: POST sem corpo, com o cookie da sessão e o X-CSRF.
+        // Como o app chama: POST sem corpo, com o cookie da sessão e o X-CSRF. O fetch do app não segue redirecionamento
+        // para o Keycloak, então a URL do logout dele vem no corpo, e o app leva o navegador até ela.
         var saida = await web.Host.Scenario(cenario =>
         {
             cenario.Post.Url("/authentication/logout");
             cenario.WithRequestHeader(HeaderNames.Cookie, sessao);
             cenario.WithRequestHeader("X-CSRF", "1");
-            cenario.StatusCodeShouldBe(302);
+            cenario.StatusCodeShouldBe(200);
         });
-        var keycloak = new Uri(saida.Context.Response.Headers.Location.ToString());
+        using var json = JsonDocument.Parse(await saida.ReadAsTextAsync());
+        var keycloak = new Uri(json.RootElement.GetProperty("url").GetString().ShouldNotBeNull());
         var parametros = QueryHelpers.ParseQuery(keycloak.Query);
         var volta = await web.Host.Scenario(cenario =>
         {
@@ -29,6 +32,9 @@ public sealed class LogoutTests(Infraestrutura infraestrutura, WebTeste web) : I
             cenario.StatusCodeShouldBe(302);
         });
 
+        saida.Context.Response.ContentType.ShouldNotBeNull().ShouldStartWith("application/json");
+        saida.Context.Response.Headers.Location.ToString().ShouldBeEmpty();
+        json.RootElement.EnumerateObject().Select(campo => campo.Name).ShouldBe(["url"]);
         keycloak.GetLeftPart(UriPartial.Path).ShouldBe(infraestrutura.Keycloak.EnderecoDeLogout);
         parametros["id_token_hint"].ToString().ShouldBe(SessaoTeste.IdToken);
         parametros["post_logout_redirect_uri"].ToString().ShouldEndWith("/signout-callback-oidc");
