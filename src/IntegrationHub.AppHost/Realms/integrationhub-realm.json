@@ -1,6 +1,10 @@
 {
   "realm": "integrationhub",
   "enabled": true,
+  "displayName": "IntegrationHub",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["pt-BR"],
+  "defaultLocale": "pt-BR",
   "roles": {
     "realm": [
       { "name": "crm.leitura", "description": "Consultar contas, contatos, oportunidades, leads, casos e produtos" },
@@ -51,6 +55,7 @@
             "claim.name": "realm_access.roles",
             "jsonType.label": "String",
             "multivalued": "true",
+            "id.token.claim": "true",
             "access.token.claim": "true",
             "introspection.token.claim": "true"
           }
@@ -112,13 +117,18 @@
       "clientId": "integrationhub-web",
       "name": "IntegrationHub Web",
       "enabled": true,
-      "publicClient": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${SEGREDO_CLIENT_WEB}",
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
-      "redirectUris": [],
+      "redirectUris": ["https://localhost:7110/signin-oidc"],
       "webOrigins": [],
-      "attributes": { "pkce.code.challenge.method": "S256" },
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "https://localhost:7110/signout-callback-oidc"
+      },
       "defaultClientScopes": ["basic", "roles", "profile", "integrationhub-api-audience"]
     },
     {
