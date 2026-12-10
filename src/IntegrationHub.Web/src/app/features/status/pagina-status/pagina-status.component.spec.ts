@@ -120,6 +120,28 @@ describe('PaginaStatusComponent', () => {
     return carregador.getHarness(MatButtonHarness.with({ text: /Atualiz/ }));
   }
 
+  it('deve mostrar a aplicacao o ambiente a versao e a data vindos do status', async () => {
+    await abrir(30);
+    const pedido = consulta();
+    const chamada = [pedido.request.method, pedido.request.headers.get('X-CSRF')];
+    // A sessão é do Development; o ambiente do Resumo é o da Api, que veio no status.
+    await responder(pedido, {
+      ...tudoConectado,
+      aplicacao: 'IntegrationHub.Api',
+      ambiente: 'Production',
+      versao: '2.3.1+5a613dc786a3b2f1',
+      dataDaVersao: '2026-12-10T02:30:05-03:00',
+    });
+
+    expect(chamada).toEqual(['GET', '1']);
+    expect([campo('Aplicação'), campo('Ambiente'), campo('Versão'), campo('Data da versão')]).toEqual([
+      'IntegrationHub.Api',
+      'Produção (Production)',
+      '2.3.1+5a613dc',
+      '10/12/2026 05:30:05 UTC',
+    ]);
+  });
+
   it('deve consultar na hora e desabilitar o botao quando usar atualizar agora', async () => {
     await abrir(30);
     await responder(consulta(), tudoConectado);

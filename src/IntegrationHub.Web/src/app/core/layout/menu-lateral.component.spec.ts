@@ -92,14 +92,23 @@ describe('MenuLateralComponent', () => {
     expect(await (await item(menu, 'Status')).getHref()).toBe('/rest');
   });
 
-  it('deve habilitar as ferramentas para hub admin', async () => {
+  it('deve habilitar as ferramentas com endereco quando for hub admin', async () => {
     const menu = await abrirCom(['hub.admin'], [{ nome: 'Painel do Aspire', url: 'https://localhost:17044/login?t=token' }]);
 
-    for (const nome of ['Swagger', 'Painel do Aspire']) {
-      const ferramenta = await item(menu, nome);
-      expect(await ferramenta.isDisabled()).toBe(false);
-      expect(await (await ferramenta.host()).getAttribute('title')).toBeNull();
-    }
+    const ferramentas = (await menu.getItemsGroupedBySubheader()).at(-1);
+    const vistas = await Promise.all(
+      ferramentas?.items.map(async (ferramenta) => [
+        await ferramenta.getFullText(),
+        await ferramenta.isDisabled(),
+        await ferramenta.getHref(),
+        await (await ferramenta.host()).getAttribute('title'),
+      ]) ?? [],
+    );
+
+    expect(vistas).toEqual([
+      ['Swagger', false, '/swagger', null],
+      ['Painel do Aspire', false, 'https://localhost:17044/login?t=token', null],
+    ]);
   });
 
   it('deve abrir o swagger com recarga completa', async () => {
