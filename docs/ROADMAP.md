@@ -129,6 +129,13 @@ Papéis planejados das rotas novas (os definitivos saem da gestão de usuários)
 - [ ] Testes: carga inicial em páginas, alteração, exclusão, volta da lixeira, completa com registro sumido, 409,
       execução sem progresso.
 - [ ] App Angular: tela de consulta das execuções de sincronismo, habilitando o item "Sincronizações" do menu.
+- [ ] **Visão única das integrações** (decidida para esta fase): uma tela no app que junta numa lista só tudo o que as
+      integrações fizeram, para achar rápido o que deu certo e o que deu errado. Nesta fase mostra as execuções de
+      sincronismo; a Fase 4 acrescenta os lotes e as exportações. Cada linha traz tipo, objeto, gatilho (agendado ou
+      quem pediu), início, fim, duração, situação (sucesso, com falhas, falhou, em andamento), totais e o erro resumido,
+      com filtros por período, tipo, objeto e situação. Da linha se vai ao detalhe na tela do próprio tipo e, pelo
+      `traceId` guardado em cada execução, aos logs e ao rastreio no Grafana (link para quem é `hub.admin`, como o
+      acesso ao Grafana da Fase 5). Papel planejado: `hub.analista` ou `hub.admin`, como o `GET /sincronizacoes`.
 
 Papéis planejados das rotas novas: consultas da cópia local (`GET /contas`, `/contatos`, `/oportunidades`) e
 `GET /sincronizacoes` com `hub.analista` ou `hub.admin`; `POST /<objeto>/sincronizacoes` com `hub.admin`.
