@@ -1,0 +1,23 @@
+@inherits LayoutComponentBase
+
+@* A página de erro é estática: só componentes que viram HTML e CSS, sem menu, tema nem usuário. *@
+<MudThemeProvider Theme="TemaIntegrationHub.Tema" IsDarkMode="Preferencia.Escuro" ObserveSystemDarkModeChange="false" />
+
+<MudLayout>
+    <MudAppBar Elevation="0" Dense="true" Class="barra">
+        <span class="marca">IntegrationHub</span>
+        <span class="marca-separador"></span>
+        <span class="marca-sub">Administração</span>
+        <SeloDoAmbiente />
+    </MudAppBar>
+    <MudMainContent Class="conteudo">
+        <div class="pagina">
+            @Body
+        </div>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    [CascadingParameter]
+    public PreferenciaDeTema Preferencia { get; set; } = PreferenciaDeTema.Nenhuma;
+}

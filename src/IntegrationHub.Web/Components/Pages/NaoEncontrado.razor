@@ -1,0 +1,21 @@
+@page "/nao-encontrada"
+@layout MainLayout
+@using IntegrationHub.Web.Components.Layout
+@using IntegrationHub.Web.Components.Shared
+
+<PageTitle>Página não encontrada · IntegrationHub</PageTitle>
+
+<header class="cabecalho">
+    <div>
+        <h1 class="titulo">Página não encontrada</h1>
+    </div>
+</header>
+
+<CartaoDeAviso Tipo="atencao">
+    <p>
+        <MudIcon Icon="@Icons.Material.Outlined.SearchOff" Size="Size.Small" Class="icone-linha" />
+        O endereço aberto não existe no IntegrationHub Web.
+    </p>
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Outlined.ArrowBack"
+               Class="mt-2" Href="/rest">Voltar para o status</MudButton>
+</CartaoDeAviso>

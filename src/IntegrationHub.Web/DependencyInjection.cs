@@ -45,6 +45,11 @@ public static class DependencyInjection
 
     public static WebApplication UseIntegrationHubWeb(this WebApplication app)
     {
+        // Fora do Development, erro não tratado vira a página de erro, sem pilha. Sem páginas de status: 401 e 403 das
+        // chamadas repassadas continuam sem corpo.
+        if (!app.Environment.IsDevelopment())
+            app.UseExceptionHandler("/erro", createScopeForErrors: true);
+
         app.UseAuthentication();
         app.UseAuthorization();
         ResponderAcessoNegadoCom403(app);

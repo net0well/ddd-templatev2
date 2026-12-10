@@ -3,7 +3,7 @@
 @using IntegrationHub.Web.Components.Shared
 
 <CascadingValue Value="Preferencia" IsFixed="true">
-    <Router AppAssembly="typeof(Program).Assembly">
+    <Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(NaoEncontrado)">
         <Found Context="routeData">
             @* No circuito a navegação não passa pelo servidor: a policy da página é conferida aqui. *@
             <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)">

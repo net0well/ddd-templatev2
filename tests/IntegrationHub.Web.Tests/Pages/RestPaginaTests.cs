@@ -221,6 +221,7 @@ public sealed class RestPaginaTests : BunitContext
         html.ShouldContain("Status da aplicação");
         html.ShouldContain("1.0.0+0de3ba1");
         html.ShouldContain("PostgreSQL");
+        html.ShouldContain("\"type\":\"server\"");
         html.ShouldNotContain(SessaoDeTeste.AccessToken);
         html.ShouldNotContain(SessaoDeTeste.RefreshToken);
         html.ShouldNotContain(SessaoDeTeste.IdToken);
