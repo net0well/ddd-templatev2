@@ -20,7 +20,7 @@
             <div class="historico-eixo">
                 @foreach (var marca in Historico.MarcasDoEixo)
                 {
-                    <span style="grid-column: @(marca.Posicao + 1)">@marca.Texto</span>
+                    <span style="grid-column: @Coluna(marca)">@marca.Texto</span>
                 }
             </div>
             <div class="historico-legenda">
@@ -43,6 +43,11 @@
     // "últimos 30 min": o tempo que as verificações guardadas cobrem.
     [Parameter, EditorRequired]
     public string Janela { get; set; } = default!;
+
+    // "agora" vai da primeira coluna até a da verificação mais recente: termina sob ela e, quando não cabe à esquerda,
+    // começa na borda do painel.
+    private string Coluna(MarcaEixo marca) =>
+        marca.Posicao == Historico.Quantidade - 1 ? $"1 / {marca.Posicao + 2}" : $"{marca.Posicao + 1}";
 
     private static string Classe(SituacaoCelula celula) => celula switch
     {

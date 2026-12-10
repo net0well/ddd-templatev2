@@ -213,6 +213,24 @@ public sealed class PaineisTests : BunitContext
     }
 
     [Fact]
+    public void DeveEstenderOAgoraDaPrimeiraColunaAteAMaisRecente_QuandoMontarOEixo()
+    {
+        var (status, comUma) = Sessao(Respondida(0, Conectada("PostgreSQL", 12)));
+        var (_, comTreze) = Sessao(Enumerable.Range(0, 13).Select(indice => Respondida(indice, Conectada("PostgreSQL", 12))).ToArray());
+
+        var marcasComUma = MarcasDoEixo(Render<HistoricoVerificacoes>(parametros => parametros
+            .Add(componente => componente.Historico, comUma)
+            .Add(componente => componente.Janela, status.JanelaDoHistorico)));
+        var marcasComTreze = MarcasDoEixo(Render<HistoricoVerificacoes>(parametros => parametros
+            .Add(componente => componente.Historico, comTreze)
+            .Add(componente => componente.Janela, status.JanelaDoHistorico)));
+
+        // "agora" termina na célula mais recente e, sem espaço à esquerda, começa na borda do painel, nunca antes dela.
+        marcasComUma.ShouldBe([("agora", "grid-column: 1 / 2")]);
+        marcasComTreze.ShouldBe([("23:10", "grid-column: 1"), ("agora", "grid-column: 1 / 14")]);
+    }
+
+    [Fact]
     public void DeveMostrarUmaCelulaPorVerificacaoComALegenda_QuandoMontarOHistorico()
     {
         var verificacoes = Enumerable.Range(0, 60)
@@ -237,11 +255,14 @@ public sealed class PaineisTests : BunitContext
         keycloak.Take(23).ShouldAllBe(classe => classe == "celula-ok");
         keycloak.Skip(56).ShouldAllBe(classe => classe == "celula-sem");
         painel.FindAll(".historico-eixo span").Select(marca => (Texto(marca), marca.GetAttribute("style")))
-            .ShouldBe([("23:10", "grid-column: 1"), ("23:20", "grid-column: 21"), ("23:30", "grid-column: 41"), ("agora", "grid-column: 60")]);
+            .ShouldBe([("23:10", "grid-column: 1"), ("23:20", "grid-column: 21"), ("23:30", "grid-column: 41"), ("agora", "grid-column: 1 / 61")]);
         painel.FindAll(".historico-legenda > span").Select(Texto).ShouldBe(["Conectado", "Erro", "Api sem resposta"]);
         painel.FindAll(".historico-legenda > span > .celula").Select(celula => celula.ClassList.Last())
             .ShouldBe(["celula-ok", "celula-erro", "celula-sem"]);
     }
+
+    private static List<(string Texto, string? Estilo)> MarcasDoEixo(IRenderedComponent<HistoricoVerificacoes> painel) =>
+        painel.FindAll(".historico-eixo span").Select(marca => (Texto(marca), marca.GetAttribute("style"))).ToList();
 
     private static List<string> Campos(IElement resumo) =>
         resumo.QuerySelectorAll(".campos > div")
