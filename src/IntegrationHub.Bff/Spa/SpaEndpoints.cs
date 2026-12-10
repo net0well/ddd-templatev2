@@ -41,7 +41,9 @@ public static partial class SpaEndpoints
             contexto.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
     }
 
-    // Nome que o build do Angular gera: main-AJCACF4A.js, styles-EV4FERET.css.
-    [GeneratedRegex("-[A-Z0-9]{8}\\.[a-z0-9]+$")]
+    // Nome que o build do Angular gera: main-AJCACF4A.js, styles-EV4FERET.css e, nos chunks, letras misturadas
+    // (chunk-CaprhUjt.js). Oito letras ou dígitos com ao menos uma maiúscula ou um dígito: um nome comum todo em
+    // minúsculas (x-outlined.woff2) não é hash.
+    [GeneratedRegex("-(?![a-z]{8}\\.)[A-Za-z0-9]{8}\\.[a-z0-9]+$")]
     private static partial Regex ArquivoComHash();
 }

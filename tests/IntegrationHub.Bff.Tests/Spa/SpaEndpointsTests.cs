@@ -64,18 +64,28 @@ public sealed class SpaEndpointsTests(Infraestrutura infraestrutura, BffTeste bf
 
         var rota = await AbrirAsync("/rest", sessao, 200);
         var index = await AbrirAsync("/index.html", sessao, 200);
-        var comHash = await AbrirAsync("/" + Infraestrutura.ArquivoComHash, sessao, 200);
-        var semHash = await AbrirAsync("/" + Infraestrutura.ArquivoSemHash, sessao, 200);
 
         rota.Context.Response.Headers.CacheControl.ToString().ShouldBe("no-cache");
         index.Context.Response.Headers.CacheControl.ToString().ShouldBe("no-cache");
         (await index.ReadAsTextAsync()).ShouldBe(Infraestrutura.IndexDoApp);
-        comHash.Context.Response.Headers.CacheControl.ToString().ShouldBe("public, max-age=31536000, immutable");
-        comHash.Context.Response.ContentType.ShouldNotBeNull().ShouldContain("javascript");
-        (await comHash.ReadAsTextAsync()).ShouldBe(Infraestrutura.ConteudoComHash);
-        // Sem hash no nome, o arquivo pode mudar no build seguinte: nada de cache longo.
-        semHash.Context.Response.Headers.CacheControl.ToString().ShouldNotContain("immutable");
-        semHash.Context.Response.Headers.CacheControl.ToString().ShouldNotContain("max-age=31536000");
+        // O main e os estilos levam o hash em maiúsculas; os chunks lazy, com letras misturadas.
+        foreach (var arquivo in new[] { Infraestrutura.ArquivoComHash, Infraestrutura.ChunkComHash })
+        {
+            var comHash = await AbrirAsync("/" + arquivo, sessao, 200);
+
+            comHash.Context.Response.Headers.CacheControl.ToString().ShouldBe("public, max-age=31536000, immutable", arquivo);
+            comHash.Context.Response.ContentType.ShouldNotBeNull().ShouldContain("javascript", customMessage: arquivo);
+            (await comHash.ReadAsTextAsync()).ShouldBe(Infraestrutura.ConteudoComHash, arquivo);
+        }
+        // Sem hash no nome, o arquivo pode mudar no build seguinte: nada de cache longo, nem quando o nome termina em
+        // oito letras minúsculas depois do hífen.
+        foreach (var arquivo in new[] { Infraestrutura.ArquivoSemHash, Infraestrutura.FonteSemHash })
+        {
+            var semHash = await AbrirAsync("/" + arquivo, sessao, 200);
+
+            semHash.Context.Response.Headers.CacheControl.ToString().ShouldNotContain("immutable", customMessage: arquivo);
+            semHash.Context.Response.Headers.CacheControl.ToString().ShouldNotContain("max-age=31536000", customMessage: arquivo);
+        }
     }
 
     [Fact]
