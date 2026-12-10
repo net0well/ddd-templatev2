@@ -1,11 +1,7 @@
-using Microsoft.AspNetCore.Antiforgery;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 
 namespace IntegrationHub.Web.Tests.Authentication;
@@ -13,15 +9,16 @@ namespace IntegrationHub.Web.Tests.Authentication;
 public sealed class LogoutTests(Infraestrutura infraestrutura, WebTeste web) : IClassFixture<WebTeste>
 {
     [Fact]
-    public async Task DeveEncerrarOCookieEOKeycloak_QuandoUsarSair()
+    public async Task DeveEncerrarASessao_QuandoOLogoutVierComXCsrf()
     {
         var sessao = SessaoTeste.Cookie(web.Host, "admin.teste", SessaoTeste.SoHubAdmin);
-        var antiforgery = await AntiforgeryDaSessaoAsync(sessao);
 
+        // Como o app chama: POST sem corpo, com o cookie da sessão e o X-CSRF.
         var saida = await web.Host.Scenario(cenario =>
         {
-            cenario.Post.FormData(new Dictionary<string, string> { [antiforgery.Campo] = antiforgery.Token }).ToUrl("/authentication/logout");
-            cenario.WithRequestHeader(HeaderNames.Cookie, $"{sessao}; {antiforgery.Cookie}");
+            cenario.Post.Url("/authentication/logout");
+            cenario.WithRequestHeader(HeaderNames.Cookie, sessao);
+            cenario.WithRequestHeader("X-CSRF", "1");
             cenario.StatusCodeShouldBe(302);
         });
         var keycloak = new Uri(saida.Context.Response.Headers.Location.ToString());
@@ -42,19 +39,38 @@ public sealed class LogoutTests(Infraestrutura infraestrutura, WebTeste web) : I
     }
 
     [Fact]
-    public async Task DeveRecusarOSair_QuandoFaltarOTokenDeAntiforgery()
+    public async Task DeveResponder403SemSair_QuandoOLogoutVierSemXCsrf()
     {
         var sessao = SessaoTeste.Cookie(web.Host, "admin.teste", SessaoTeste.SoHubAdmin);
 
-        var saida = await web.Host.Scenario(cenario =>
+        // Um formulário de outro site manda o cookie, mas não consegue mandar o cabeçalho.
+        var semCabecalho = await web.Host.Scenario(cenario =>
         {
             cenario.Post.FormData([]).ToUrl("/authentication/logout");
             cenario.WithRequestHeader(HeaderNames.Cookie, sessao);
-            cenario.StatusCodeShouldBe(400);
+            cenario.StatusCodeShouldBe(403);
+        });
+        var comOutroValor = await web.Host.Scenario(cenario =>
+        {
+            cenario.Post.Url("/authentication/logout");
+            cenario.WithRequestHeader(HeaderNames.Cookie, sessao);
+            cenario.WithRequestHeader("X-CSRF", "0");
+            cenario.StatusCodeShouldBe(403);
+        });
+        // A sessão continua valendo depois da recusa.
+        var depois = await web.Host.Scenario(cenario =>
+        {
+            cenario.Get.Url("/bff/sessao");
+            cenario.WithRequestHeader(HeaderNames.Cookie, sessao);
+            cenario.StatusCodeShouldBe(200);
         });
 
-        saida.Context.Response.Headers.Location.ToString().ShouldBeEmpty();
-        CookiesDaSessao(saida, sessao).ShouldBeEmpty();
+        foreach (var recusa in new[] { semCabecalho, comOutroValor })
+        {
+            recusa.Context.Response.Headers.Location.ToString().ShouldBeEmpty();
+            CookiesDaSessao(recusa, sessao).ShouldBeEmpty();
+        }
+        depois.Context.User.Identity?.Name.ShouldBe("admin.teste");
     }
 
     [Fact]
@@ -85,19 +101,6 @@ public sealed class LogoutTests(Infraestrutura infraestrutura, WebTeste web) : I
             endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().ShouldNotBeEmpty(endpoint.DisplayName);
             endpoint.Metadata.GetMetadata<IAllowAnonymous>().ShouldBeNull(endpoint.DisplayName);
         }
-    }
-
-    // Par cookie e token que uma página do Web emitiria para o mesmo usuário da sessão.
-    private async Task<(string Cookie, string Campo, string Token)> AntiforgeryDaSessaoAsync(string sessao)
-    {
-        await using var escopo = web.Host.Services.CreateAsyncScope();
-        var contexto = new DefaultHttpContext { RequestServices = escopo.ServiceProvider };
-        contexto.Request.Headers.Cookie = sessao;
-        contexto.User = (await contexto.AuthenticateAsync()).Principal ?? throw new InvalidOperationException("A sessão de teste não autenticou.");
-        var tokens = escopo.ServiceProvider.GetRequiredService<IAntiforgery>().GetTokens(contexto);
-        var nomeDoCookie = escopo.ServiceProvider.GetRequiredService<IOptions<AntiforgeryOptions>>().Value.Cookie.Name;
-
-        return ($"{nomeDoCookie}={tokens.CookieToken}", tokens.FormFieldName, tokens.RequestToken ?? string.Empty);
     }
 
     private static List<SetCookieHeaderValue> CookiesDaSessao(Alba.IScenarioResult resultado, string sessao) =>

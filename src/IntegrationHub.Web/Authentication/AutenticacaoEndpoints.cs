@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Antiforgery;
+using IntegrationHub.Web.Swagger;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -19,13 +19,13 @@ public static class AutenticacaoEndpoints
             .AllowAnonymous();
 
         // Sai do cookie e do Keycloak, que recebe o id_token_hint e devolve o navegador para a /rest; sem sessão, a
-        // /rest leva de novo ao login.
-        rotas.MapPost("/authentication/logout", async (HttpContext contexto, IAntiforgery antiforgery) =>
-            await antiforgery.IsRequestValidAsync(contexto)
-                ? Results.SignOut(
-                    new AuthenticationProperties { RedirectUri = PaginaInicial },
-                    [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme])
-                : Results.BadRequest())
+        // /rest leva de novo ao login. Só o app manda o X-CSRF: um formulário de outro site não consegue mandá-lo.
+        rotas.MapPost("/authentication/logout", (HttpContext contexto) =>
+                contexto.Request.Headers[ApiForwardingTransform.CabecalhoCsrf] == "1"
+                    ? Results.SignOut(
+                        new AuthenticationProperties { RedirectUri = PaginaInicial },
+                        [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme])
+                    : Results.StatusCode(StatusCodes.Status403Forbidden))
             .RequireAuthorization();
 
         return rotas;
