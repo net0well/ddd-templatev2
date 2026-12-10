@@ -38,7 +38,7 @@
 // Aviso da verificação atual: amarelo com dependência em erro, vermelho com a Api sem resposta.
 .aviso {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 14px;
   margin-bottom: 16px;
   padding: 7px 12px 8px;
@@ -54,6 +54,12 @@
     width: 22px;
     height: 22px;
     font-size: 22px;
+  }
+
+  // Com o texto em duas linhas (celular), o ícone fica na altura da primeira.
+  span {
+    padding-top: 2px;
+    line-height: 1.25;
   }
 }
 
