@@ -36,8 +36,8 @@ var api = builder.AddDotnetProject("integrationhub-api", "../IntegrationHub.Api/
     .WithEnvironment("Autenticacao__Audience", "integrationhub-api")
     .WithExternalHttpEndpoints();
 
-// A porta https fixa (7110) vem do launchSettings do Web: é a que o realm aceita na volta do login e da saída.
-var web = builder.AddDotnetProject("integrationhub-web", "../IntegrationHub.Web/IntegrationHub.Web.csproj")
+// A porta https fixa (7110) vem do launchSettings do BFF: é a que o realm aceita na volta do login e da saída.
+var bff = builder.AddDotnetProject("integrationhub-bff", "../IntegrationHub.Bff/IntegrationHub.Bff.csproj")
     .WaitFor(keycloak)
     .WaitFor(api)
     .WithEnvironment("Autenticacao__Authority", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/integrationhub"))
@@ -46,24 +46,24 @@ var web = builder.AddDotnetProject("integrationhub-web", "../IntegrationHub.Web/
     .WithEnvironment("Api__UrlBase", api.GetEndpoint("http"))
     .WithExternalHttpEndpoints();
 
-// O link "Painel do Aspire" do Web já entra no painel: é a URL de login com o token que o Aspire gerou nesta subida. Ele
-// só aparece dentro do Web, depois do login; fora dele, o painel continua pedindo o token.
+// O link "Painel do Aspire" do app já entra no painel: é a URL de login com o token que o Aspire gerou nesta subida. Ele
+// só chega ao app pelo BFF, depois do login; fora dele, o painel continua pedindo o token.
 var urlPainel = builder.Configuration["ASPNETCORE_URLS"]?.Split(';')
     .FirstOrDefault(url => url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
 if (urlPainel is not null && builder.Configuration["AppHost:BrowserToken"] is { Length: > 0 } tokenPainel)
-    web.WithEnvironment("Observabilidade__Links__0__Nome", "Painel do Aspire")
+    bff.WithEnvironment("Observabilidade__Links__0__Nome", "Painel do Aspire")
         .WithEnvironment("Observabilidade__Links__0__Url", $"{urlPainel.TrimEnd('/')}/login?t={Uri.EscapeDataString(tokenPainel)}");
 
 // O app Angular em modo de desenvolvimento (ng serve, que usa o Vite por dentro, com recarga ao salvar). O Aspire escolhe
-// a porta e o Web repassa para ele o que não atende; o navegador continua no endereço do Web. Na publicação o build do
-// Angular vai dentro do Web, então o recurso só existe ao rodar localmente.
+// a porta e o BFF repassa para ele o que não atende; o navegador continua no endereço do BFF. Na publicação o build do
+// Angular vai dentro do BFF, então o recurso só existe ao rodar localmente.
 if (builder.ExecutionContext.IsRunMode)
 {
-    var webClient = builder.AddViteApp("integrationhub-web-client", "../IntegrationHub.Web.Client", "start")
+    var web = builder.AddViteApp("integrationhub-web", "../IntegrationHub.Web", "start")
         .WithHttpHealthCheck("/");
 
-    web.WaitFor(webClient)
-        .WithEnvironment("Spa__UrlDesenvolvimento", webClient.GetEndpoint("http"));
+    bff.WaitFor(web)
+        .WithEnvironment("Spa__UrlDesenvolvimento", web.GetEndpoint("http"));
 }
 
 var jobs = builder.AddDotnetProject("integrationhub-jobs", "../IntegrationHub.Jobs/IntegrationHub.Jobs.csproj")

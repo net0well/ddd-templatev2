@@ -26,7 +26,7 @@ public sealed class RealmTests
 
         var web = Client(realm, "integrationhub-web");
         var atributos = web.GetProperty("attributes");
-        var configuracoesDoWeb = await LerAsConfiguracoesDoWebAsync();
+        var configuracoesDoBff = await LerAsConfiguracoesDoBffAsync();
 
         web.GetProperty("publicClient").GetBoolean().ShouldBeFalse();
         web.GetProperty("clientAuthenticatorType").GetString().ShouldBe("client-secret");
@@ -37,8 +37,8 @@ public sealed class RealmTests
         Textos(web.GetProperty("redirectUris")).ShouldBe(["https://localhost:7110/signin-oidc"]);
         atributos.GetProperty("pkce.code.challenge.method").GetString().ShouldBe("S256");
         atributos.GetProperty("post.logout.redirect.uris").GetString().ShouldBe("https://localhost:7110/signout-callback-oidc");
-        configuracoesDoWeb.ShouldNotBeEmpty();
-        configuracoesDoWeb.ShouldAllBe(configuracao => !configuracao.Contains("ClientSecret"));
+        configuracoesDoBff.ShouldNotBeEmpty();
+        configuracoesDoBff.ShouldAllBe(configuracao => !configuracao.Contains("ClientSecret"));
     }
 
     [Fact]
@@ -88,9 +88,9 @@ public sealed class RealmTests
         return JsonDocument.Parse(await File.ReadAllTextAsync(caminho, TestContext.Current.CancellationToken));
     }
 
-    private static async Task<List<string>> LerAsConfiguracoesDoWebAsync()
+    private static async Task<List<string>> LerAsConfiguracoesDoBffAsync()
     {
-        var arquivos = Directory.GetFiles(Path.Combine(PastaDaSolucao(), "src", "IntegrationHub.Web"), "appsettings*.json");
+        var arquivos = Directory.GetFiles(Path.Combine(PastaDaSolucao(), "src", "IntegrationHub.Bff"), "appsettings*.json");
         var configuracoes = new List<string>();
         foreach (var arquivo in arquivos)
             configuracoes.Add(await File.ReadAllTextAsync(arquivo, TestContext.Current.CancellationToken));

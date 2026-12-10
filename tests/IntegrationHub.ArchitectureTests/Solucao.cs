@@ -37,8 +37,8 @@ public static class Solucao
 
     public static string CaminhoRelativo(FileInfo arquivo) => Path.GetRelativePath(Raiz.FullName, arquivo.FullName);
 
-    public static bool EstaEmPastaDeBuild(FileInfo arquivo) =>
-        arquivo.FullName.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(parte => parte is "bin" or "obj");
+    public static bool EstaEmPastaDeBuild(FileSystemInfo item) =>
+        item.FullName.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(parte => parte is "bin" or "obj");
 
     private static DirectoryInfo EncontrarRaiz()
     {

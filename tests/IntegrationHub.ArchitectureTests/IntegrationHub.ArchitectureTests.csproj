@@ -29,7 +29,7 @@
     <ProjectReference Include="..\..\src\Connectors\IntegrationHub.Connectors.Salesforce\IntegrationHub.Connectors.Salesforce.csproj" />
     <ProjectReference Include="..\..\src\IntegrationHub.Api\IntegrationHub.Api.csproj" />
     <ProjectReference Include="..\..\src\IntegrationHub.Jobs\IntegrationHub.Jobs.csproj" />
-    <ProjectReference Include="..\..\src\IntegrationHub.Web\IntegrationHub.Web.csproj" />
+    <ProjectReference Include="..\..\src\IntegrationHub.Bff\IntegrationHub.Bff.csproj" />
   </ItemGroup>
 
 </Project>

@@ -3,10 +3,10 @@ using System.Text.RegularExpressions;
 
 namespace IntegrationHub.ArchitectureTests;
 
-// Estrutura e regras do app Angular, lidas dos arquivos de src/app; o front-end é só ele.
+// Estrutura e regras do app Angular, lidas dos arquivos de src/app; o front-end é só ele, e o host C# é só o BFF.
 public sealed partial class FrontEndTests
 {
-    private const string HostDoWeb = "IntegrationHub.Web";
+    private const string Bff = "IntegrationHub.Bff";
 
     private static readonly string[] ArquivosPermitidosNaRaiz =
         ["app.ts", "app.html", "app.scss", "app.spec.ts", "app.config.ts", "app.routes.ts"];
@@ -20,12 +20,46 @@ public sealed partial class FrontEndTests
     private static readonly string[] TrechosDoBlazor =
         ["Microsoft.AspNetCore.Components", "AddRazorComponents", "MapRazorComponents", "_blazor", "CircuitTokenStore"];
 
-    private static DirectoryInfo PastaApp =>
-        new(Path.Combine(Solucao.PastaSrc.FullName, "IntegrationHub.Web.Client", "src", "app"));
+    // Pastas de tela do ASP.NET Core (Razor Components, Razor Pages e MVC).
+    private static readonly string[] PastasDeTela = ["Components", "Pages", "Views"];
 
-    private static DirectoryInfo PastaHost => new(Path.Combine(Solucao.PastaSrc.FullName, HostDoWeb));
+    // Dependências e saídas do build do app, fora do código dele.
+    private static readonly string[] PastasForaDoApp = ["node_modules", "dist", ".angular"];
 
-    private static DirectoryInfo PastaTestesHost => new(Path.Combine(Solucao.PastaTests.FullName, $"{HostDoWeb}.Tests"));
+    private static DirectoryInfo PastaWeb => new(Path.Combine(Solucao.PastaSrc.FullName, "IntegrationHub.Web"));
+
+    private static DirectoryInfo PastaApp => new(Path.Combine(PastaWeb.FullName, "src", "app"));
+
+    private static DirectoryInfo PastaHost => new(Path.Combine(Solucao.PastaSrc.FullName, Bff));
+
+    private static DirectoryInfo PastaTestesHost => new(Path.Combine(Solucao.PastaTests.FullName, $"{Bff}.Tests"));
+
+    // O app Angular é o IntegrationHub.Web; o host C# é o IntegrationHub.Bff, sem nenhuma tela.
+    [Fact]
+    public void DeveTerOAppEmWebEOHostEmBff_QuandoForAEstrutura()
+    {
+        var projetosNoWeb = ArquivosDoApp(PastaWeb)
+            .Where(arquivo => arquivo.Extension == ".csproj")
+            .Select(Solucao.CaminhoRelativo)
+            .ToList();
+        var telasNoBff = PastaHost.GetFiles("*", SearchOption.AllDirectories)
+            .Where(arquivo => !Solucao.EstaEmPastaDeBuild(arquivo))
+            .Where(arquivo => arquivo.Name.EndsWith(".razor", StringComparison.OrdinalIgnoreCase)
+                || arquivo.Name.Contains(".razor.", StringComparison.OrdinalIgnoreCase)
+                || arquivo.Name.Contains(".cshtml", StringComparison.OrdinalIgnoreCase))
+            .Select(Solucao.CaminhoRelativo)
+            .ToList();
+        var pastasDeTelaNoBff = PastaHost.GetDirectories("*", SearchOption.AllDirectories)
+            .Where(pasta => PastasDeTela.Contains(pasta.Name) && !Solucao.EstaEmPastaDeBuild(pasta))
+            .Select(pasta => Path.GetRelativePath(Solucao.Raiz.FullName, pasta.FullName))
+            .ToList();
+
+        File.Exists(Path.Combine(PastaWeb.FullName, "angular.json")).ShouldBeTrue();
+        projetosNoWeb.ShouldBeEmpty();
+        File.Exists(Path.Combine(PastaHost.FullName, $"{Bff}.csproj")).ShouldBeTrue();
+        telasNoBff.ShouldBeEmpty();
+        pastasDeTelaNoBff.ShouldBeEmpty();
+    }
 
     // Sem circuito, SignalR nem componentes: nada de Blazor ou MudBlazor no host, nos testes dele e nos pacotes.
     [Fact]
@@ -55,7 +89,7 @@ public sealed partial class FrontEndTests
                     .Select(trecho => $"{Solucao.CaminhoRelativo(arquivo)}: {trecho}");
             })
             .ToList();
-        var referencias = Assembly.Load(HostDoWeb).GetReferencedAssemblies()
+        var referencias = Assembly.Load(Bff).GetReferencedAssemblies()
             .Select(referencia => referencia.Name ?? string.Empty)
             .Where(nome => PacoteDoBlazor().IsMatch($"Include=\"{nome}\""))
             .ToList();
@@ -174,6 +208,11 @@ public sealed partial class FrontEndTests
     }
 
     private static IEnumerable<FileInfo> ArquivosTs() => PastaApp.GetFiles("*.ts", SearchOption.AllDirectories);
+
+    private static IEnumerable<FileInfo> ArquivosDoApp(DirectoryInfo pasta) =>
+        pasta.GetFiles().Concat(pasta.GetDirectories()
+            .Where(subpasta => !PastasForaDoApp.Contains(subpasta.Name))
+            .SelectMany(ArquivosDoApp));
 
     private static bool EhTeste(FileInfo arquivo) => arquivo.Name.EndsWith(".spec.ts", StringComparison.Ordinal);
 
