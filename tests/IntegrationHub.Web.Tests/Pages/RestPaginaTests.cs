@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Sockets;
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
@@ -10,44 +8,21 @@ using IntegrationHub.Web.Status;
 using IntegrationHub.Web.Tests.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using Microsoft.Net.Http.Headers;
-using WireMock.RequestBuilders;
-using WireMock.ResponseBuilders;
-using WireMock.Server;
 
 namespace IntegrationHub.Web.Tests.Pages;
 
-// A página no circuito (bUnit, com a consulta falsa e o relógio do teste, atualização a cada 30 s) e no host do Web (a
-// pré-renderização, com a sessão de teste e a Api falsa).
+// A página no circuito (bUnit, com a consulta falsa e o relógio do teste, atualização a cada 30 s).
 public sealed class RestPaginaTests : BunitContext
 {
     private static readonly DateTimeOffset Agora = new(2026, 12, 9, 23, 40, 12, TimeSpan.Zero);
 
-    private const string RespostaDaApi = """
-        {
-          "aplicacao": "IntegrationHub",
-          "ambiente": "Production",
-          "versao": "1.0.0+0de3ba1",
-          "dataDaVersao": "2026-12-09T21:14:03+00:00",
-          "dependencias": [
-            { "nome": "PostgreSQL", "situacao": "Conectado", "tempoDeRespostaEmMs": 12 },
-            { "nome": "RabbitMQ", "situacao": "Conectado", "tempoDeRespostaEmMs": 8 },
-            { "nome": "Keycloak", "situacao": "Conectado", "tempoDeRespostaEmMs": 41 }
-          ],
-          "conectores": [ "Salesforce" ]
-        }
-        """;
-
-    private readonly Infraestrutura _infraestrutura;
     private readonly FakeTimeProvider _relogio = new(Agora);
     private readonly ConsultaFalsa _consulta = new();
 
-    public RestPaginaTests(Infraestrutura infraestrutura)
+    public RestPaginaTests()
     {
-        _infraestrutura = infraestrutura;
         // Antes do MudBlazor, que registra o relógio do sistema quando não há outro.
         Services.AddSingleton<TimeProvider>(_relogio);
         Tela.Preparar(this, "Development", ("Painel do Aspire", "https://localhost:17044"));
@@ -211,49 +186,6 @@ public sealed class RestPaginaTests : BunitContext
         emAndamento.IsCancellationRequested.ShouldBeTrue();
     }
 
-    [Fact]
-    public async Task DeveNaoMostrarTokens_QuandoRenderizarARest()
-    {
-        using var api = ApiFalsa(200, RespostaDaApi);
-
-        var html = await RestNoHostAsync(api.Url!);
-
-        html.ShouldContain("Status da aplicação");
-        html.ShouldContain("1.0.0+0de3ba1");
-        html.ShouldContain("PostgreSQL");
-        html.ShouldContain("\"type\":\"server\"");
-        html.ShouldNotContain(SessaoTeste.AccessToken);
-        html.ShouldNotContain(SessaoTeste.RefreshToken);
-        html.ShouldNotContain(SessaoTeste.IdToken);
-        // O token foi usado, mas só entre o Web e a Api.
-        api.LogEntries.ShouldHaveSingleItem().RequestMessage.ShouldNotBeNull().Headers!["Authorization"]
-            .ShouldBe(["Bearer " + SessaoTeste.AccessToken]);
-    }
-
-    [Fact]
-    public async Task DeveNaoMostrarDetalheInterno_QuandoAApiFalhar()
-    {
-        const string DetalheInterno =
-            "Npgsql.NpgsqlException (0x80004005): password authentication failed for user \"integrationhub\" (Host=postgres;Port=5432)";
-        using var apiComErro = ApiFalsa(500, DetalheInterno);
-        var portaFechada = PortaFechada();
-
-        var comErro = await RestNoHostAsync(apiComErro.Url!);
-        var recusada = await RestNoHostAsync($"http://127.0.0.1:{portaFechada}");
-
-        foreach (var html in new[] { comErro, recusada })
-        {
-            html.ShouldContain("Não foi possível consultar a Api. Nova tentativa em 30 s.");
-            html.ShouldContain("Atualizar agora");
-            html.ShouldNotContain("Npgsql");
-            html.ShouldNotContain("password");
-            html.ShouldNotContain("Port=5432");
-            html.ShouldNotContain("HttpRequestException");
-            html.ShouldNotContain("127.0.0.1");
-            html.ShouldNotContain(":" + portaFechada);
-        }
-    }
-
     private IRenderedComponent<MainLayout> Renderizar() =>
         Render<MainLayout>(parametros => parametros.Add(layout => layout.Body, (RenderFragment)(conteudo =>
         {
@@ -283,42 +215,5 @@ public sealed class RestPaginaTests : BunitContext
             new StatusDto("IntegrationHub", "Production", "1.0.0+0de3ba1", new DateTimeOffset(2026, 12, 9, 21, 14, 3, TimeSpan.Zero),
                 lista, ["Salesforce"]),
             verificadoEm);
-    }
-
-    // GET /rest como o navegador, com o cookie da sessão de teste; a página responde 200 mesmo com a Api fora.
-    private async Task<string> RestNoHostAsync(string urlDaApi)
-    {
-        await using var host = await WebTeste.IniciarAsync(_infraestrutura, builder => builder.UseSetting("Api:UrlBase", urlDaApi));
-        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
-
-        var resultado = await host.Scenario(cenario =>
-        {
-            cenario.Get.Url("/rest");
-            cenario.WithRequestHeader(HeaderNames.Cookie, sessao);
-            cenario.StatusCodeShouldBe(200);
-        });
-
-        // A pré-renderização codifica acentos e sinais ("&#xE3;"); o teste lê o texto como o navegador mostra.
-        return WebUtility.HtmlDecode(await resultado.ReadAsTextAsync());
-    }
-
-    private static WireMockServer ApiFalsa(int status, string corpo)
-    {
-        var api = WireMockServer.Start();
-        api.Given(Request.Create().WithPath("/api/v1/status").UsingGet())
-            .RespondWith(Response.Create().WithStatusCode(status).WithHeader("Content-Type", "application/json").WithBody(corpo));
-
-        return api;
-    }
-
-    // Porta livre que ninguém escuta: a conexão é recusada.
-    private static int PortaFechada()
-    {
-        using var ouvinte = new TcpListener(IPAddress.Loopback, 0);
-        ouvinte.Start();
-        var porta = ((IPEndPoint)ouvinte.LocalEndpoint).Port;
-        ouvinte.Stop();
-
-        return porta;
     }
 }

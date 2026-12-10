@@ -1,8 +1,8 @@
 using System.Security.Claims;
 using IntegrationHub.Web.Authentication;
-using IntegrationHub.Web.Components;
 using IntegrationHub.Web.Options;
 using IntegrationHub.Web.Sessao;
+using IntegrationHub.Web.Spa;
 using IntegrationHub.Web.Status;
 using IntegrationHub.Web.Swagger;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -12,7 +12,6 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
-using MudBlazor.Services;
 using OpenTelemetry;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
@@ -23,6 +22,7 @@ namespace IntegrationHub.Web;
 
 public static class DependencyInjection
 {
+    // Rota do app, que mostra o aviso a quem não tem o papel.
     private const string PaginaDeAcessoNegado = "/acesso-negado";
 
     public static WebApplicationBuilder AddIntegrationHubWeb(this WebApplicationBuilder builder)
@@ -43,9 +43,6 @@ public static class DependencyInjection
         builder.Services.AddSingleton(TimeProvider.System);
         AdicionarAutenticacao(builder);
         AdicionarStatus(builder);
-        builder.Services.AddRazorComponents().AddInteractiveServerComponents();
-        builder.Services.AddMudServices();
-        builder.Services.AddCascadingAuthenticationState();
         builder.Services.AddHealthChecks();
         builder.Services.AddHttpForwarder();
         builder.Services.Configure<ForwardedHeadersOptions>(opcoes => ConfigurarProxyConfiavel(opcoes, builder.Configuration));
@@ -65,15 +62,12 @@ public static class DependencyInjection
 
         app.UseAuthentication();
         app.UseAuthorization();
-        ResponderAcessoNegadoCom403(app);
-        app.UseAntiforgery();
+        app.UseSpa();
         MapearHealthCheck(app);
-        app.MapStaticAssets().AllowAnonymous();
         app.MapAutenticacao();
         app.MapSessao();
         MapearRepasseParaAApi(app);
         MapearTelaDoSwagger(app);
-        app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
         return app;
     }
@@ -185,17 +179,6 @@ public static class DependencyInjection
             .Bind(builder.Configuration.GetSection(secao))
             .ValidateDataAnnotations()
             .ValidateOnStart();
-
-    // A página é um componente do Blazor, que responderia 200; o status vai antes da renderização, já com o usuário
-    // autorizado (sem sessão, a autorização manda para o login antes).
-    private static void ResponderAcessoNegadoCom403(WebApplication app) =>
-        app.Use((contexto, proximo) =>
-        {
-            if (contexto.Request.Path.Equals(PaginaDeAcessoNegado, StringComparison.OrdinalIgnoreCase))
-                contexto.Response.StatusCode = StatusCodes.Status403Forbidden;
-
-            return proximo(contexto);
-        });
 
     // O JSON e o "Try it out" da tela do Swagger chegam à Api por aqui, com o token do usuário. Sem sessão ou sem o papel,
     // 401 e 403 sem redirecionar e sem chamar a Api; a Api que falha não é chamada de novo.

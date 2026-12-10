@@ -5,7 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace IntegrationHub.Web.Tests;
 
-// Web completo pelo Alba, sem Docker, com a configuração obrigatória; cada teste pode trocá-la antes da subida.
+// Web completo pelo Alba, sem Docker, com a configuração obrigatória e o build de teste do app no wwwroot; cada teste
+// pode trocá-la antes da subida.
 public sealed class WebTeste(Infraestrutura infraestrutura) : IAsyncLifetime
 {
     private IAlbaHost? _host;
@@ -29,6 +30,7 @@ public sealed class WebTeste(Infraestrutura infraestrutura) : IAsyncLifetime
             builder.UseSetting("Api:UrlBase", "http://api.teste");
             builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", infraestrutura.EnderecoDoColetorDeTelemetria);
             builder.UseSetting("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf");
+            builder.UseWebRoot(infraestrutura.PastaBuild);
             configurar?.Invoke(builder);
         });
 

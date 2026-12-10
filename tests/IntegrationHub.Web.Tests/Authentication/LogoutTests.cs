@@ -88,7 +88,8 @@ public sealed class LogoutTests(Infraestrutura infraestrutura, WebTeste web) : I
         });
         var endpoints = web.Host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToList();
         var doLogout = endpoints.Where(endpoint => endpoint.RoutePattern.RawText?.Trim('/') == "authentication/logout").ToList();
-        var daNaoEncontrada = endpoints.Where(endpoint => endpoint.RoutePattern.RawText?.Trim('/') == "nao-encontrada").ToList();
+        // A /nao-encontrada é rota do app: quem a atende é o endpoint de fallback que entrega o app.
+        var daNaoEncontrada = endpoints.Where(endpoint => endpoint.Order == int.MaxValue).ToList();
 
         // Sem sessão o logout não roda: o desafio leva ao login do Keycloak, e não ao logout dele.
         new Uri(saida.Context.Response.Headers.Location.ToString()).GetLeftPart(UriPartial.Path).ShouldBe(infraestrutura.Keycloak.EnderecoDeAutorizacao);

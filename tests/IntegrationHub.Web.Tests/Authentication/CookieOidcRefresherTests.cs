@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Alba;
 using IntegrationHub.Web.Tests.Swagger;
 using Microsoft.AspNetCore.Authentication;
@@ -118,23 +119,25 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
 
         keycloak.ResponderAoToken("access-token-com-o-papel", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
         var repasseComOPapel = await RepassarAsync(host, sessao, 200);
-        var paginaComOPapel = await AbrirARestAsync(host, sessao, 200);
+        var sessaoComOPapel = await PedirASessaoAsync(host, sessao);
         keycloak.ResponderAoToken("access-token-sem-o-papel", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SemHubAdmin), 300);
         var repasseSemOPapel = await RepassarAsync(host, sessao, 403);
-        var paginaSemOPapel = await AbrirARestAsync(host, sessao, 302);
+        var sessaoSemOPapel = await PedirASessaoAsync(host, sessao);
 
         SessaoGravada(host, repasseComOPapel).ShouldNotBeNull().Principal.IsInRole("hub.admin").ShouldBeTrue();
-        SessaoGravada(host, paginaComOPapel).ShouldNotBeNull().Principal.IsInRole("hub.admin").ShouldBeTrue();
+        SessaoGravada(host, sessaoComOPapel).ShouldNotBeNull().Principal.IsInRole("hub.admin").ShouldBeTrue();
         // O cookie regravado sai com os papéis do id token renovado.
         var semOPapel = SessaoGravada(host, repasseSemOPapel).ShouldNotBeNull();
         semOPapel.Principal.Identity?.Name.ShouldBe("admin.teste");
         semOPapel.Principal.IsInRole("hub.admin").ShouldBeFalse();
         semOPapel.Principal.IsInRole("crm.leitura").ShouldBeTrue();
         repasseSemOPapel.Context.Response.Headers.Location.ToString().ShouldBeEmpty();
-        new Uri(paginaSemOPapel.Context.Response.Headers.Location.ToString()).AbsolutePath.ShouldBe("/acesso-negado");
-        // Só o repasse e a consulta da /rest com o papel chegaram à Api; sem o papel, nenhuma chamada passou.
+        // O app recebe os papéis renovados: sem o hub.admin, ele mostra o acesso negado.
+        (await PapeisAsync(sessaoComOPapel)).ShouldBe(["hub.admin"]);
+        (await PapeisAsync(sessaoSemOPapel)).ShouldBe(["crm.leitura"]);
+        // Só o repasse com o papel chegou à Api; sem o papel, nenhuma chamada passou.
         api.Chamadas.Select(chamada => chamada.Headers!["Authorization"].ShouldHaveSingleItem())
-            .ShouldBe(["Bearer access-token-com-o-papel", "Bearer access-token-com-o-papel"]);
+            .ShouldBe(["Bearer access-token-com-o-papel"]);
     }
 
     [Theory]
@@ -191,6 +194,22 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
             cenario.WithRequestHeader("X-CSRF", "1");
             cenario.StatusCodeShouldBe(status);
         });
+
+    // Como o app pede os dados da sessão.
+    private static Task<IScenarioResult> PedirASessaoAsync(IAlbaHost host, string sessao) =>
+        host.Scenario(cenario =>
+        {
+            cenario.Get.Url("/bff/sessao");
+            cenario.WithRequestHeader(HeaderNames.Cookie, sessao);
+            cenario.StatusCodeShouldBe(200);
+        });
+
+    private static async Task<List<string?>> PapeisAsync(IScenarioResult resultado)
+    {
+        using var json = JsonDocument.Parse(await resultado.ReadAsTextAsync());
+
+        return json.RootElement.GetProperty("papeis").EnumerateArray().Select(papel => papel.GetString()).ToList();
+    }
 
     private static Task<IScenarioResult> AbrirARestAsync(IAlbaHost host, string sessao, int status) =>
         host.Scenario(cenario =>
