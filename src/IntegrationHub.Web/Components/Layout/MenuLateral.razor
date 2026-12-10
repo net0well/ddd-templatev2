@@ -1,6 +1,5 @@
 @using IntegrationHub.Web.Options
 @using Microsoft.Extensions.Options
-@inject IHostEnvironment Ambiente
 @inject IOptions<ObservabilidadeOptions> Observabilidade
 
 <nav class="menu-conteudo" aria-label="Navegação">
@@ -22,27 +21,14 @@
     <MudNavMenu Dense="true">
         <MudNavLink Disabled="true" Icon="@Icons.Material.Outlined.ManageAccounts">Usuários <span class="em-breve">em breve</span></MudNavLink>
     </MudNavMenu>
-    @if (_swagger || Observabilidade.Value.Links.Count > 0)
-    {
-        <div class="menu-secao">Ferramentas</div>
-        <MudNavMenu Dense="true">
-            @if (_swagger)
-            {
-                <MudNavLink Href="/swagger" Icon="@Icons.Material.Outlined.Api">Swagger</MudNavLink>
-            }
-            @foreach (var link in Observabilidade.Value.Links)
-            {
-                <MudNavLink Href="@link.Url" Target="_blank" Rel="noopener noreferrer" Icon="@Icons.Material.Outlined.Insights">
-                    @link.Nome <MudIcon Icon="@Icons.Material.Outlined.OpenInNew" Class="externo" />
-                </MudNavLink>
-            }
-        </MudNavMenu>
-    }
+    <div class="menu-secao">Ferramentas</div>
+    <MudNavMenu Dense="true">
+        <MudNavLink Href="/swagger" Icon="@Icons.Material.Outlined.Api">Swagger</MudNavLink>
+        @foreach (var link in Observabilidade.Value.Links)
+        {
+            <MudNavLink Href="@link.Url" Target="_blank" Rel="noopener noreferrer" Icon="@Icons.Material.Outlined.Insights">
+                @link.Nome <MudIcon Icon="@Icons.Material.Outlined.OpenInNew" Class="externo" />
+            </MudNavLink>
+        }
+    </MudNavMenu>
 </nav>
-
-@code {
-    // A tela do Swagger só existe no Development.
-    private bool _swagger;
-
-    protected override void OnInitialized() => _swagger = Ambiente.IsDevelopment();
-}

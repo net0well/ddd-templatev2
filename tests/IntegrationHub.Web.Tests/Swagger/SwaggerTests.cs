@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Alba;
@@ -64,26 +65,35 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
         semPapel.Headers.Location!.AbsolutePath.ShouldBe("/acesso-negado");
     }
 
-    [Theory]
-    [InlineData("Production")]
-    [InlineData("QA")]
-    public async Task DeveResponder404_QuandoOAmbienteNaoForDevelopment(string ambiente)
+    [Fact]
+    public async Task DeveServirATelaEORepasseCompleto_QuandoOAmbienteForProduction()
     {
-        using var api = new ApiFalsa(200, "{}");
-        await using var host = await IniciarAsync(ambiente, api.Url);
+        const string Enviado = """{"contas":[{"id":"001000000000001AAA","nome":"Conta Teste"}]}""";
+        using var api = new ApiFalsa(200, """{"openapi":"3.0.4","info":{"title":"IntegrationHub","version":"v1"}}""");
+        await using var host = await IniciarAsync("Production", api.Url);
         using var cliente = host.Server.CreateClient();
         var admin = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
-        string[] caminhos = ["/swagger", "/swagger/index.html", "/swagger/index.js", "/swagger/v1/swagger.json", "/api/v1/status", "/api/v1/contas?pagina=1"];
 
-        var respostas = new List<(string Caminho, HttpStatusCode Status)>();
-        foreach (var caminho in caminhos)
-        {
-            using var resposta = await EnviarAsync(cliente, caminho, admin, csrf: "1");
-            respostas.Add((caminho, resposta.StatusCode));
-        }
+        using var tela = await EnviarAsync(cliente, "/swagger/index.html", admin);
+        using var documento = await EnviarAsync(cliente, "/swagger/v1/swagger.json", admin, csrf: "1");
+        using var repasse = await EnviarAsync(cliente, "/api/v1/contas/atualizacoes-em-lote", admin, csrf: "1", HttpMethod.Post, Enviado);
 
-        respostas.ShouldAllBe(resposta => resposta.Status == HttpStatusCode.NotFound);
-        api.Chamadas.ShouldBeEmpty();
+        tela.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await tela.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("<div id=\"swagger-ui\">");
+        documento.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await documento.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("\"title\":\"IntegrationHub\"");
+        repasse.StatusCode.ShouldBe(HttpStatusCode.OK);
+        api.Chamadas.Count.ShouldBe(2);
+        var leitura = api.Chamadas[0];
+        leitura.Method.ShouldBe("GET");
+        leitura.Path.ShouldBe("/swagger/v1/swagger.json");
+        leitura.Headers!["Authorization"].ShouldBe(["Bearer " + SessaoTeste.AccessToken]);
+        // O "Try it out" chega à Api inteiro, inclusive o que altera dados.
+        var escrita = api.Chamadas[1];
+        escrita.Method.ShouldBe("POST");
+        escrita.Path.ShouldBe("/api/v1/contas/atualizacoes-em-lote");
+        escrita.Body.ShouldBe(Enviado);
+        escrita.Headers!["Authorization"].ShouldBe(["Bearer " + SessaoTeste.AccessToken]);
     }
 
     private Task<IAlbaHost> IniciarAsync(string ambiente, string urlDaApi, Action<IWebHostBuilder>? configurar = null) =>
@@ -95,12 +105,15 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
             configurar?.Invoke(builder);
         });
 
-    private static Task<HttpResponseMessage> EnviarAsync(HttpClient cliente, string caminho, string cookie, string? csrf = null)
+    private static Task<HttpResponseMessage> EnviarAsync(HttpClient cliente, string caminho, string cookie, string? csrf = null,
+        HttpMethod? metodo = null, string? corpo = null)
     {
-        var requisicao = new HttpRequestMessage(HttpMethod.Get, caminho);
+        var requisicao = new HttpRequestMessage(metodo ?? HttpMethod.Get, caminho);
         requisicao.Headers.Add(HeaderNames.Cookie, cookie);
         if (csrf is not null)
             requisicao.Headers.Add("X-CSRF", csrf);
+        if (corpo is not null)
+            requisicao.Content = new StringContent(corpo, Encoding.UTF8, "application/json");
 
         return cliente.SendAsync(requisicao, TestContext.Current.CancellationToken);
     }

@@ -47,20 +47,9 @@ public sealed class MenuLateralTests : BunitContext
     }
 
     [Fact]
-    public void DeveMostrarOSwagger_QuandoOAmbienteForDevelopment()
+    public void DeveMostrarOSwagger_QuandoOAmbienteForDevelopmentOuProduction()
     {
-        Tela.Preparar(this, "Development");
-
-        var menu = Render<MenuLateral>();
-
-        Link(menu, "Swagger").GetAttribute("href").ShouldBe("/swagger");
-    }
-
-    [Fact]
-    public void DeveEsconderOSwagger_QuandoOAmbienteNaoForDevelopment()
-    {
-        // Só existem Development e Production; um ambiente com outro nome também fica sem o Swagger.
-        string[] ambientes = ["Production", "QA"];
+        string[] ambientes = ["Development", "Production"];
 
         foreach (var ambiente in ambientes)
         {
@@ -69,9 +58,8 @@ public sealed class MenuLateralTests : BunitContext
 
             var menu = contexto.Render<MenuLateral>();
 
-            Textos(menu).ShouldNotContain("Swagger");
-            menu.FindAll("a[href='/swagger']").ShouldBeEmpty();
-            Secoes(menu).Last().ShouldBe("Ferramentas: Grafana");
+            Link(menu, "Swagger").GetAttribute("href").ShouldBe("/swagger");
+            Secoes(menu).Last().ShouldBe("Ferramentas: Swagger, Grafana");
         }
     }
 
@@ -95,16 +83,11 @@ public sealed class MenuLateralTests : BunitContext
     public void DeveOmitirOsLinksDeObservabilidade_QuandoNaoHouverLinks()
     {
         Tela.Preparar(this, "Development");
-        using var producao = new BunitContext();
-        Tela.Preparar(producao, "Production");
 
         var menu = Render<MenuLateral>();
-        var menuDaProducao = producao.Render<MenuLateral>();
 
         menu.FindAll("a[target]").ShouldBeEmpty();
         Secoes(menu).Last().ShouldBe("Ferramentas: Swagger");
-        // Em produção, sem Swagger e sem links, a seção Ferramentas fica vazia e some.
-        menuDaProducao.FindAll(".menu-secao").Select(secao => secao.TextContent).ShouldBe(["Monitoramento", "Integrações", "Operação", "Administração"]);
     }
 
     // "Seção: item, item", com os itens que vêm logo depois do título de cada seção.
@@ -113,8 +96,6 @@ public sealed class MenuLateralTests : BunitContext
             .Select(secao => secao.TextContent + ": "
                 + string.Join(", ", secao.NextElementSibling.ShouldNotBeNull().QuerySelectorAll(".mud-nav-link").Select(Texto)))
             .ToList();
-
-    private static List<string> Textos(IRenderedComponent<MenuLateral> menu) => menu.FindAll(".mud-nav-link").Select(Texto).ToList();
 
     private static IElement Link(IRenderedComponent<MenuLateral> menu, string texto) =>
         menu.FindAll(".mud-nav-link").Single(link => Texto(link) == texto);
