@@ -44,7 +44,7 @@ para pastas ([ADR-0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md)).
 ### Projeto Web
 
 O `IntegrationHub.Web` é a interface administrativa, em Blazor Interactive Server com MudBlazor: página `/rest`, tela do
-Swagger (só no `Development`) e, na Fase 4, o painel do Hangfire
+Swagger (em `Development` e `Production`, só para `hub.admin`) e, na Fase 4, o painel do Hangfire
 ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md), [ADR-0038](adr/0038-projeto-web-administrativo.md)).
 Não referencia nenhum projeto de `src/`: fala com a Api só por HTTP e registra os próprios serviços no
 `DependencyInjection.cs`, sem as interfaces `IInject*` do `Application`.
@@ -86,7 +86,7 @@ IntegrationHub.Web/
 | `Connectors.Salesforce` | Adapters do Salesforce: token, SOQL, Bulk API 2.0 e CSV | `Microsoft.Extensions.Http.Resilience`, `Microsoft.Extensions.Caching.Hybrid`, `CsvHelper` |
 | `Api` | Executável HTTP | ASP.NET Core, JwtBearer, `Asp.Versioning.Mvc.ApiExplorer`, `Swashbuckle.AspNetCore`, `WolverineFx.RuntimeCompilation`, `Polly.Core` (`ExecutionRejectedException`), OpenTelemetry, health checks; `Microsoft.EntityFrameworkCore.Design` só para o `dotnet ef` (`PrivateAssets`) |
 | `Jobs` | Executável de segundo plano (sem HTTP) | `Hangfire.NetCore`, `WolverineFx.RuntimeCompilation`, OpenTelemetry |
-| `Web` | Executável HTTP da interface administrativa: login pelo Keycloak, página `/rest`, tela do Swagger e repasse para a Api (só no `Development`) | `Microsoft.AspNetCore.Authentication.OpenIdConnect`, `MudBlazor`, `Yarp.ReverseProxy`, `Swashbuckle.AspNetCore.SwaggerUI`, OpenTelemetry |
+| `Web` | Executável HTTP da interface administrativa: login pelo Keycloak, página `/rest`, tela do Swagger e repasse para a Api | `Microsoft.AspNetCore.Authentication.OpenIdConnect`, `MudBlazor`, `Yarp.ReverseProxy`, `Swashbuckle.AspNetCore.SwaggerUI`, OpenTelemetry |
 | `AppHost` | Ambiente local | `Aspire.Hosting.*` |
 
 ## 3. Referências permitidas

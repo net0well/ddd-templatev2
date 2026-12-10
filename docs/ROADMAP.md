@@ -57,9 +57,13 @@ Funcionalidade própria depois da base da Fase 1 ([ADR-0035](adr/0035-pagina-de-
       e não encontrada; tema claro e escuro.
 - [x] Menu lateral com as telas futuras desabilitadas, como "em breve": Sincronizações, Lotes, Exportações, Hangfire e
       Usuários.
-- [x] Tela do Swagger no Web, só no `Development`, com o JSON e o "Try it out" repassados à Api com o token do usuário.
+- [x] Tela do Swagger no Web, em `Development` e `Production`, só para `hub.admin`, com o JSON e o "Try it out"
+      completo repassados à Api com o token do usuário.
 - [x] `conectores` no `GET /api/v1/status`, sem health check (o Salesforce não gasta cota a cada verificação).
-- [x] Só `Development` e `Production`: o Swagger da Api ficou só no `Development`.
+- [x] Só `Development` e `Production`: a tela anônima da Api fica só no `Development`; em `Production`, a Api serve só
+      o JSON, com `hub.admin`.
+- [x] Link "Painel do Aspire" do menu já autenticado no dev: o AppHost entrega ao Web a URL de login do painel com o
+      token da subida.
 - [x] Regras de nomes do código aplicadas na solução, com o teste de arquitetura dos nomes
       ([ADR-0039](adr/0039-regras-de-nomes.md)).
 
@@ -172,7 +176,9 @@ Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`,
 | Tabelas do Wolverine e do Hangfire em produção: criadas na subida (exige permissão de DDL) ou por script aplicado pelo pipeline | Fase 5 |
 | Org Salesforce de produção e quem administra o usuário de integração | Antes da Fase 5 |
 | Como o Web registra o armazenamento do Hangfire sem referenciar o `Infrastructure` (o Web não referencia nenhum projeto de `src/`) | Fase 4, antes do painel |
+| Auditoria das integrações: tabela única (quem - `sub` -, quando, ação, objeto, `IdCrm`, resultado e `traceId`, sem valores de campos pessoais), gravada pela atualização imediata, pelos lotes, pelo sincronismo manual, pelas exportações e pela gestão de usuários (criar usuário, dar e tirar papel), com a tela "Administração › Auditoria" no Web só para `hub.admin` e a retenção definida na Fase 5; hoje só a `AtualizacaoEmLote` e a `Exportacao` guardam quem pediu, o sincronismo manual e a atualização imediata não guardam, e o sincronismo agendado é registrado na `ExecucaoSincronizacao` (gatilho `Agendado`, totais, erro e horários) | No início da gestão de usuários |
 | Plataforma de deploy (containers, Kubernetes, nuvem) | Fase 5 |
 | RabbitMQ em produção: gerenciado (CloudAMQP, Amazon MQ), Kubernetes (Cluster Operator) ou VMs; cluster de 3 nós ou nó único | Fase 5, junto com o deploy |
 | Grafana auto-hospedado ou Grafana Cloud | Fase 5 |
+| Login do Grafana pelo Keycloak (OAuth genérico), só para `hub.admin`, para o mesmo login do Web (sugestão) | Fase 5 |
 | Prazos de retenção | Fase 5 |

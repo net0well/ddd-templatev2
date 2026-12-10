@@ -171,8 +171,11 @@ builder.Logging.AddOpenTelemetry(logs =>
 | Produção | Collector + Loki + Tempo + Prometheus + Grafana auto-hospedados, ou a mesma pilha no Grafana Cloud. A aplicação não muda: só o endpoint OTLP |
 
 **Links no Web:** o menu do Web mostra os links de `Observabilidade:Links` (lista de `Nome` e `Url` absoluta `http` ou
-`https`, validada na subida), abertos em nova aba. No `Development`, o `appsettings.Development.json` traz o "Painel do
-Aspire"; em produção, a configuração do ambiente aponta para o Grafana.
+`https`, validada na subida), abertos em nova aba, na seção "Ferramentas", depois do Swagger. No `Development`, o
+`appsettings.Development.json` traz o "Painel do Aspire", e o AppHost troca esse link pela URL de login do painel, que
+já entra autenticado ([DESENVOLVIMENTO-LOCAL.md](DESENVOLVIMENTO-LOCAL.md#3-apphost)). Em produção, o link do Grafana
+entra em "Ferramentas" pela configuração `Observabilidade:Links` do ambiente (por exemplo, as variáveis
+`Observabilidade__Links__0__Nome` e `Observabilidade__Links__0__Url`), sem mudar código.
 
 **Retenção sugerida:** logs por 30 dias, traces por 7 dias e métricas por 90 dias. A definição final fica para a Fase 5.
 

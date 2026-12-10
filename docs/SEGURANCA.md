@@ -24,7 +24,7 @@ abaixo. As rotas dos papéis `crm.*` chegam com as Fases 2 a 4 ([PADROES-API.md]
 | `crm.atualizacao` | Atualizar registros no Salesforce (imediata e em lote) e acompanhar os lotes | Api: `PATCH /api/v1/<objeto>/{idCrm}` (Fase 2); `POST /api/v1/<objeto>/atualizacoes-em-lote` e `/atualizacoes-em-massa` e `GET /api/v1/atualizacoes-em-lote` (Fase 4) |
 | `crm.sincronizacao` | Disparar sincronismos (incremental e completa) e acompanhar as execuções | Api: `POST /api/v1/<objeto>/sincronizacoes` e `GET /api/v1/sincronizacoes` (Fase 3) |
 | `crm.exportacao` | Gerar e baixar exportações em CSV (cópia em massa de dados, inclusive pessoais) | Api: `POST /api/v1/<objeto>/exportacoes` e `GET /api/v1/exportacoes` (Fase 4) |
-| `hub.admin` | Ver o status da aplicação e das dependências, a tela do Swagger do Web (só no `Development`) e o painel do Hangfire (Fase 4). Não dá acesso aos dados do CRM ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) | Api: `GET /api/v1/status`. Web: `/rest`; no `Development`, `/swagger`, `/swagger/{versao}/swagger.json` e o repasse `/api/...`; `/hangfire` na Fase 4 |
+| `hub.admin` | Ver o status da aplicação e das dependências, a tela do Swagger do Web (em `Development` e `Production`) e o painel do Hangfire (Fase 4). Não dá acesso aos dados do CRM ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) | Api: `GET /api/v1/status` e, em `Production`, o JSON do Swagger. Web: `/rest`, `/swagger`, `/swagger/{versao}/swagger.json` e o repasse `/api/...`; `/hangfire` na Fase 4 |
 
 **Rotas sem papel:**
 - só com sessão (qualquer usuário autenticado): no Web, `/acesso-negado`, a página "Página não encontrada" e o
@@ -70,7 +70,8 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     conexão com o RabbitMQ, chama o Keycloak e consulta o banco a cada chamada, e fica fora do rate limit: em produção,
     o ingress libera o `/health` só para a rede interna (sondas da plataforma); o `/alive`, que não toca nas
     dependências, pode ficar público;
-  - o Swagger (tela e JSON), **só no `Development`**; em `Production`, nada.
+  - o Swagger (tela e JSON), **só no `Development`**; em `Production`, a Api não tem a tela e o JSON exige o papel
+    `hub.admin` (policy `HubAdmin`).
 - **Configuração:** `Autenticacao:Authority` (URL do realm) e `Autenticacao:Audience` (`integrationhub-api`). No dev, o
   AppHost passa as duas para a Api.
 - **Quem pediu:** a `AtualizacaoEmLote` guarda o `sub` do usuário (só o ID, sem nome nem e-mail).
@@ -194,12 +195,19 @@ O `IntegrationHub.Web` é um BFF: o navegador guarda só o cookie de sessão, e 
   para o login do Keycloak; sem o papel, para a `/acesso-negado`, que responde **403**). A policy `HubAdminApi` protege o
   repasse e o JSON do Swagger: **401 e 403 sem redirecionar**, só com o esquema de cookie, porque quem chama é a tela do
   Swagger, não o navegador abrindo uma página.
-- **Repasse para a Api (só no `Development`):** o YARP repassa só `/api/...` e `/swagger/{versao}/swagger.json`. O
+- **Repasse para a Api:** o YARP repassa só `/api/...` e `/swagger/{versao}/swagger.json`. O
   `ApiForwardingTransform` tira o `Cookie` e o `Authorization` vindos do navegador, exige o cabeçalho `X-CSRF: 1`
   (posto pela tela do Swagger; um site de fora não consegue mandá-lo junto com o cookie) e põe o `Authorization: Bearer`
   com o access token da sessão. Sem o cabeçalho, 403 sem chamar a Api. A Api continua validando o token e aplicando as
   próprias policies e o rate limit.
-- **Swagger:** a tela e o repasse só existem no `Development`; em `Production`, `/swagger` e `/api/...` não existem no Web.
+- **Swagger em produção:** a tela e o repasse existem em `Development` e em `Production`, só para `hub.admin`, com o
+  "Try it out" completo. **Atenção:** em produção, o "Try it out" chama a Api de produção de verdade, com o token de
+  quem está logado; a chamada que altera dados altera dados reais (inclusive no Salesforce). Confira o método e o corpo
+  antes de executar.
+- **Painel do Aspire (só no dev):** com o AppHost, o link "Painel do Aspire" do menu traz a URL de login do painel com
+  o token gerado na subida (`/login?t=<token>`) e abre já autenticado, em nova aba e sem referrer
+  (`rel="noopener noreferrer"`). O token só existe no `Development`, muda a cada subida, não vai para arquivo
+  versionado e só aparece dentro do Web, depois do login; fora do Web, o painel continua pedindo o token.
 - **Erros:** fora do `Development`, erro não tratado vai para a `/erro`, com o código de rastreio (`traceId`) e sem pilha
   nem mensagem interna; com o Keycloak fora do ar, o Web sobe (`/alive`) e o login cai nessa página. Na `/rest`, a Api
   que falha vira um aviso, sem detalhe da falha.

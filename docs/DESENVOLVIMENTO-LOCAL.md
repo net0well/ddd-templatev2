@@ -53,7 +53,7 @@ dotnet run --project src/IntegrationHub.AppHost
 | Keycloak | `https://localhost:8080` (HTTPS com o certificado de desenvolvimento, que o CLI do Aspire configura) |
 | RabbitMQ (painel de gestão) | Link no dashboard do Aspire |
 | Grafana (se ligado) | `http://localhost:3000` |
-| Dashboard do Aspire | Endereço exibido no terminal; o menu do Web tem o link "Painel do Aspire" |
+| Dashboard do Aspire | Endereço exibido no terminal, com o token de login; o "Painel do Aspire" do menu do Web já entra no painel, sem pedir o token |
 
 **Entrar no Web:** abra `https://localhost:7110`; o Web leva ao login do Keycloak (em português, com o nome
 "IntegrationHub"). Os usuários de teste usam a senha gravada em `Parameters:keycloak-senha-usuarios-teste`:
@@ -108,7 +108,7 @@ var api = builder.AddDotnetProject("integrationhub-api", "../IntegrationHub.Api/
     .WithExternalHttpEndpoints();
 
 // A porta https fixa (7110) vem do launchSettings do Web: é a que o realm aceita na volta do login e da saída.
-builder.AddDotnetProject("integrationhub-web", "../IntegrationHub.Web/IntegrationHub.Web.csproj")
+var web = builder.AddDotnetProject("integrationhub-web", "../IntegrationHub.Web/IntegrationHub.Web.csproj")
     .WaitFor(keycloak)
     .WaitFor(api)
     .WithEnvironment("Autenticacao__Authority", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/integrationhub"))
@@ -116,6 +116,14 @@ builder.AddDotnetProject("integrationhub-web", "../IntegrationHub.Web/Integratio
     .WithEnvironment("Autenticacao__ClientSecret", segredoClientWeb)
     .WithEnvironment("Api__UrlBase", api.GetEndpoint("http"))
     .WithExternalHttpEndpoints();
+
+// O link "Painel do Aspire" do Web já entra no painel: é a URL de login com o token que o Aspire gerou nesta subida. Ele
+// só aparece dentro do Web, depois do login; fora dele, o painel continua pedindo o token.
+var urlPainel = builder.Configuration["ASPNETCORE_URLS"]?.Split(';')
+    .FirstOrDefault(url => url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+if (urlPainel is not null && builder.Configuration["AppHost:BrowserToken"] is { Length: > 0 } tokenPainel)
+    web.WithEnvironment("Observabilidade__Links__0__Nome", "Painel do Aspire")
+        .WithEnvironment("Observabilidade__Links__0__Url", $"{urlPainel.TrimEnd('/')}/login?t={Uri.EscapeDataString(tokenPainel)}");
 
 var jobs = builder.AddDotnetProject("integrationhub-jobs", "../IntegrationHub.Jobs/IntegrationHub.Jobs.csproj")
     .WithReference(banco).WaitFor(banco)
@@ -149,6 +157,11 @@ builder.Build().Run();
   `Autenticacao__ClientSecret` (o parâmetro `keycloak-segredo-client-web`) e `Api__UrlBase` (o endpoint da Api). A porta
   `https://localhost:7110` vem do `launchSettings.json` do Web e é fixa: o realm só aceita esse endereço na volta do
   login e da saída.
+- **Painel do Aspire já autenticado:** o AppHost também passa ao Web `Observabilidade__Links__0__Nome` e
+  `Observabilidade__Links__0__Url`, com a URL de login do painel e o token desta subida: o primeiro endereço `https` do
+  `ASPNETCORE_URLS` do AppHost (o `launchSettings.json` dele) e o `AppHost:BrowserToken`, que o Aspire gera a cada
+  subida quando não há um configurado. O link do menu já entra no painel. O `appsettings.Development.json` do Web
+  continua com o link sem token, para quem roda o Web sem o AppHost; nenhum token vai para arquivo versionado.
 - **Tags das imagens:** fixas no código; a lista está em [ESTRUTURA-SOLUCAO.md](ESTRUTURA-SOLUCAO.md#5-aspire).
 
 - **Grafana local (opcional):** para usar os painéis do Grafana no dev, acrescente o container `grafana/otel-lgtm`

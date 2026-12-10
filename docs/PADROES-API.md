@@ -127,16 +127,18 @@ As decisões estão nos ADRs [0012](adr/0012-controllers-e-mediator.md), [0013](
 - **Erros documentados:** sucessos por `ProducesResponseType` em cada action; erros comuns (400, 401, 403, 404, 409, 422,
   429, 500, 503) como `ProblemDetails`, declarados uma vez no `ApiControllerBase`.
 - **Fora do Swagger:** health checks e o painel do Hangfire (que fica no projeto Web).
-- **Por ambiente** ([ADR-0038](adr/0038-projeto-web-administrativo.md)): o Swagger existe **só no `Development`**.
+- **Por ambiente** ([ADR-0038](adr/0038-projeto-web-administrativo.md)): o Swagger existe **em `Development` e em
+  `Production`**; a tela anônima da Api fica só no `Development`.
 
-  | Ambiente | Api: tela `/swagger` e JSON `/swagger/v1/swagger.json` | Web: tela `/swagger` |
-  |---|---|---|
-  | `Development` | Sem login | Login pelo Keycloak e papel `hub.admin`; o JSON e o "Try it out" chegam à Api pelo repasse do Web, com o token do usuário |
-  | `Production` | Não existe | Não existe |
+  | Ambiente | Api: tela `/swagger` | Api: JSON `/swagger/v1/swagger.json` | Web: tela `/swagger` |
+  |---|---|---|---|
+  | `Development` | Sem login | Sem login | Login pelo Keycloak e papel `hub.admin`; o JSON e o "Try it out" chegam à Api pelo repasse do Web, com o token do usuário |
+  | `Production` | Não existe | Token com o papel `hub.admin` (policy `HubAdmin`) | Igual ao `Development`, com o "Try it out" completo: a chamada chega à Api de produção de verdade |
 
-  Com a `FallbackPolicy`, rota que não existe responde 401 sem token e 404 com token; por isso o `/swagger` da Api em
-  `Production` dá 401 para quem não mandou token.
-- **Mapeamento na Api:** `MapSwagger` e `MapSwaggerUI` como endpoints, com `AllowAnonymous()`, só no `Development`.
+  Com a `FallbackPolicy`, rota que não existe responde 401 sem token e 404 com token; por isso a tela `/swagger` da Api
+  em `Production` dá 401 para quem não mandou token.
+- **Mapeamento na Api:** no `Development`, `MapSwagger` e `MapSwaggerUI` como endpoints, com `AllowAnonymous()`; fora
+  dele, só o `MapSwagger`, com `RequireAuthorization(Politicas.HubAdmin)`.
 - **Tela no Web** (`IntegrationHub.Web`): `MapSwaggerUI` com uma entrada por versão da chave `Swagger:Versoes` do Web (hoje `["v1"]`; versão
   nova da Api entra também nessa chave) e um interceptor que põe o cabeçalho `X-CSRF: 1` em toda chamada. O JSON
   (`/swagger/{versao}/swagger.json`) e as chamadas (`/api/...`) passam pelo repasse do Web, que troca o cookie pelo

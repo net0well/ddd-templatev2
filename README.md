@@ -3,8 +3,8 @@
 Aplicação em **.NET 10** que integra com o **Salesforce**, com **DDD**, **arquitetura hexagonal**, **CQRS com mediator**,
 **filas de comando no RabbitMQ** e **jobs agendados com Hangfire**. Um único PostgreSQL.
 
-> **Status:** Fase 0, base da Fase 1 e página de status concluídas: Api com autenticação pelo Keycloak, Swagger no
-> `Development`, ProblemDetails, health checks e `GET /api/v1/status`; projeto Web com login pelo Keycloak, a página
+> **Status:** Fase 0, base da Fase 1 e página de status concluídas: Api com autenticação pelo Keycloak, Swagger por
+> ambiente, ProblemDetails, health checks e `GET /api/v1/status`; projeto Web com login pelo Keycloak, a página
 > `/rest` e a tela do Swagger. A próxima é a gestão de usuários e permissões no Web. O que falta construir está em
 > [docs/ROADMAP.md](docs/ROADMAP.md) e o fluxo de desenvolvimento em [docs/SDD.md](docs/SDD.md).
 
@@ -26,8 +26,9 @@ Aplicação em **.NET 10** que integra com o **Salesforce**, com **DDD**, **arqu
 ```
 
 **IntegrationHub.Web** (`https://localhost:7110` no dev): interface administrativa em Blazor, com login pelo Keycloak e o
-papel `hub.admin`. Mostra a página `/rest` (versão, ambiente, dependências e conectores da Api, atualizada sozinha) e,
-no `Development`, a tela do Swagger com o "Try it out" chamando a Api com o token do usuário. Fala com a Api só por HTTP.
+papel `hub.admin`. Mostra a página `/rest` (versão, ambiente, dependências e conectores da Api, atualizada sozinha) e
+a tela do Swagger com o "Try it out" chamando a Api com o token do usuário, em `Development` e `Production`. Fala com a
+Api só por HTTP.
 
 **O que a aplicação faz:**
 

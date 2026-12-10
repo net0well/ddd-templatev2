@@ -1,6 +1,6 @@
 # ADR-0013: Swagger e versionamento de API
 
-- **Status:** Aceita; a disponibilidade do Swagger foi substituída pelo [ADR-0035](0035-pagina-de-status-e-acesso-administrativo.md) e depois pelo [ADR-0038](0038-projeto-web-administrativo.md) (só no `Development`: tela anônima na Api e tela com login no projeto Web; em `Production`, nada)
+- **Status:** Aceita; a disponibilidade do Swagger foi substituída pelo [ADR-0035](0035-pagina-de-status-e-acesso-administrativo.md) e depois pelo [ADR-0038](0038-projeto-web-administrativo.md) (a tela anônima da Api só no `Development`; a tela do projeto Web, com login e o papel `hub.admin`, em `Development` e `Production`; em `Production`, a Api serve só o JSON, com `hub.admin`)
 - **Data:** 2026-12-03
 
 ## Contexto

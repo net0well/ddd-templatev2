@@ -11,7 +11,7 @@ administrativa: a página `/rest`, a tela do Swagger e o painel do Hangfire, com
 Swagger chama a Api e o que a página mostra dos conectores.
 
 O ADR-0035 também previa um caminho de homologação (`Staging`) para o Swagger. O IntegrationHub terá só dois
-ambientes, `Development` e `Production`.
+ambientes, `Development` e `Production`, e o Swagger precisa existir também em produção, para quem administra o hub.
 
 ## Decisão
 
@@ -43,19 +43,21 @@ ambientes, `Development` e `Production`.
     o gráfico do tempo de resposta e o histórico das últimas 60 verificações da aba, guardado só na memória do circuito
     (some ao recarregar).
   - Links de observabilidade por ambiente (`Observabilidade:Links`, abertos em nova aba); no `Development`, o painel do
-    Aspire.
+    Aspire, que o AppHost entrega já autenticado (a URL de login do painel com o token gerado na subida, `/login?t=`) e
+    que só aparece dentro do Web; em produção, o Grafana, pela configuração do ambiente.
   - A Api que não responde em 10 s ou que responde com erro vira um aviso, sem detalhe interno; a próxima consulta tenta
     de novo.
-- **Swagger pelo Web, só no `Development`:** o Web serve a tela (`MapSwaggerUI`, uma entrada por versão de
-  `Swagger:Versoes`) e repassa o JSON (`/swagger/{versao}/swagger.json`) e o "Try it out" (`/api/...`) para a Api pelo
-  YARP (`MapForwarder`).
+- **Swagger pelo Web, em `Development` e em `Production`:** só para `hub.admin`, com o "Try it out" completo (todas as
+  rotas, com o token do usuário). O Web serve a tela (`MapSwaggerUI`, uma entrada por versão de `Swagger:Versoes`) e
+  repassa o JSON (`/swagger/{versao}/swagger.json`) e o "Try it out" (`/api/...`) para a Api pelo YARP (`MapForwarder`).
   - O `ApiForwardingTransform` tira `Cookie` e `Authorization` vindos do navegador, exige o cabeçalho `X-CSRF: 1` (posto
     pela tela do Swagger; sem ele, 403 sem chamar a Api) e põe `Authorization: Bearer` com o access token da sessão.
   - Sem sessão ou sem o papel, o repasse responde 401 ou 403 sem redirecionar; a chamada que falha na Api não é
     repetida, e a Api fora do ar dá 502.
-  - Em `Production`, nem a tela nem o repasse existem.
-- **Só `Development` e `Production`:** o Swagger existe só no `Development` (a tela anônima da própria Api e a tela do
-  Web, com login); em `Production`, nada. Saem o JSON da Api com `hub.admin` no `Staging` e o selo de homologação do Web.
+  - Em `Production`, o "Try it out" chama a Api de produção de verdade: a chamada que altera dados altera dados reais.
+- **Só `Development` e `Production`:** no `Development`, a Api serve a tela e o JSON sem login, para o desenvolvimento
+  local, além da tela do Web. Em `Production`, a Api serve só o JSON, com a policy `HubAdmin` e sem tela, e a tela fica
+  só no Web. Saem o caminho de homologação (`Staging`) da Api e o selo de homologação do Web.
 - **Conectores sem health check:** o `GET /api/v1/status` devolve `conectores`, os nomes dos assemblies
   `IntegrationHub.Connectors.<Nome>` referenciados pela Api, sem o prefixo e em ordem alfabética (hoje `["Salesforce"]`),
   sem cadastro e sem chamar o sistema externo. A `/rest` mostra a lista como texto. O Salesforce não entra nas
@@ -69,10 +71,10 @@ ambientes, `Development` e `Production`.
 ## Consequências
 
 **Positivas:**
-- um login só para a `/rest` e o Swagger, sem token no JavaScript nem colado na tela;
+- um login só para a `/rest` e o Swagger, sem token no JavaScript nem colado na tela, também em produção;
 - a `/rest` se atualiza sozinha e mostra a sessão em gráficos, sem gravar nada no banco;
 - o status não gasta cota do Salesforce, e um conector novo aparece sozinho na lista;
-- nenhum Swagger fora da máquina do desenvolvedor.
+- o painel do Aspire abre pelo menu do Web sem colar o token.
 
 **Negativas e riscos:**
 - um circuito (conexão SignalR e estado no servidor) por aba aberta; uma aba esquecida fica logada até o máximo da
@@ -80,8 +82,12 @@ ambientes, `Development` e `Production`.
 - a Microsoft não documenta um padrão para renovar o token dentro de um circuito longo; a cobertura vem dos testes e do
   teste pelo navegador;
 - mais um secret para guardar e girar (o do client do Web);
-- o repasse precisa da proteção contra CSRF e não vira gateway: só repassa `/api/...` e o JSON do Swagger, só no
-  `Development`, e a Api continua validando o token ([ADR-0016](0016-sem-gateway.md));
+- o repasse precisa da proteção contra CSRF e não vira gateway: só repassa `/api/...` e o JSON do Swagger, e a Api
+  continua validando o token ([ADR-0016](0016-sem-gateway.md));
+- em produção, um clique errado de um `hub.admin` no "Try it out" altera dados reais, e a superfície da Api fica
+  navegável para quem é admin;
+- no dev, o token do painel do Aspire aparece no HTML do Web para quem fez login, e o terminal do AppHost continua
+  mostrando a URL de login;
 - a `/rest` diz que o conector está instalado, não que o sistema externo responde;
 - sem homologação, não há ambiente intermediário antes de produção;
 - as chaves do Data Protection são as padrão do ASP.NET Core: com várias instâncias do Web ou com o container
@@ -99,3 +105,9 @@ ambientes, `Development` e `Production`.
 - `Duende.AccessTokenManagement.OpenIdConnect` para renovar o token: pronto, mas de empresa comercial, e mais
   configuração do que o caso pede.
 - Manter um ambiente de homologação com o JSON do Swagger protegido: um ambiente que o projeto não terá.
+- Swagger só no `Development`: nenhuma superfície da Api navegável em produção, mas sem documentação nem "Try it out"
+  para quem administra o hub.
+- "Try it out" só com `GET` em produção: sem risco de alterar dados por engano, mas sem testar as rotas que alteram
+  dados; como só quem é `hub.admin` entra, ficou o completo.
+- Login do Keycloak direto no painel do Aspire (modo OpenID Connect do painel): dispensaria o token, mas o Keycloak teria
+  de subir antes do painel e pediria mais um client só para uma ferramenta do dev.

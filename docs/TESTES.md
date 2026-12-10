@@ -241,7 +241,7 @@ O `IntegrationHub.Web.Tests` roda sem Docker: o Keycloak e a Api são falsos, no
   `/rest` e para o vencimento do token, sem esperar 30 s nem 5 min.
 - **Casos mínimos de toda rota do Web:** caminho feliz, sem sessão (login do Keycloak na página; 401 no repasse), sem o
   papel (403), sem `X-CSRF` no repasse (403 sem chamar a Api), Api fora do ar (aviso na `/rest`; 502 no repasse) e
-  `Production` (404 do Swagger e do repasse). Os logs em `Information` não trazem token, cookie nem o caminho repassado.
+  `Production` (a tela e o repasse do Swagger para `hub.admin`, com o "Try it out" completo). Os logs em `Information` não trazem token, cookie nem o caminho repassado.
 - **Realm:** os testes de integração leem o arquivo do realm e conferem o client confidencial do Web, os escopos, os
   papéis no id token e o idioma pt-BR.
 - **Teste pelo navegador:** tela ou rota nova do Web também é testada com o Aspire rodando e o Keycloak de verdade: login
