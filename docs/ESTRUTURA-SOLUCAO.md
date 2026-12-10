@@ -215,7 +215,7 @@ de status e na troca do front-end para o Angular (10/12/2026):
 | `RabbitMQ.Client` (health check da Api) | 7.2.2 | Apache 2.0 / MPL 2.0 |
 | `Microsoft.CodeAnalysis.BannedApiAnalyzers` | 5.6.0 | MIT |
 | `Microsoft.Extensions.Hosting`, `Microsoft.Extensions.DependencyInjection` | 10.0.16 | MIT |
-| `Microsoft.Bcl.Cryptography` (Api e Bff) e `Microsoft.Extensions.Validation` (testes do Bff e de arquitetura), referenciados só para fixar a versão corrigida de dependências de outros pacotes | 10.0.16 | MIT |
+| `Microsoft.Bcl.Cryptography` (Api e Bff), referenciado só para fixar a versão corrigida da dependência do `Microsoft.IdentityModel.Tokens` | 10.0.16 | MIT |
 | `Microsoft.CodeAnalysis.CSharp` (só nos testes de arquitetura) | 5.12.0 | MIT |
 | `Microsoft.CodeAnalysis`, `Microsoft.CodeAnalysis.Scripting` (só nos testes de arquitetura e de integração, para alinhar o Roslyn acima do 5.0.0 que o `WolverineFx.RuntimeCompilation` fixa) | 5.12.0 | MIT |
 | `OpenTelemetry.Extensions.Hosting`, `.Exporter.OpenTelemetryProtocol` e as instrumentações de ASP.NET Core, HttpClient e runtime | 1.21.0 | Apache 2.0 |

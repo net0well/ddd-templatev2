@@ -9,8 +9,6 @@
     <PackageReference Include="Microsoft.CodeAnalysis" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Microsoft.CodeAnalysis.Scripting" />
-    <!-- Versão corrigida de dependência de outro pacote, com vulnerabilidade conhecida na anterior. -->
-    <PackageReference Include="Microsoft.Extensions.Validation" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
