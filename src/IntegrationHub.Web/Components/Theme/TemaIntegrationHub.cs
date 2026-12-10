@@ -1,6 +1,6 @@
 using MudBlazor;
 
-namespace IntegrationHub.Web.Components.Tema;
+namespace IntegrationHub.Web.Components.Theme;
 
 // Verde, claro e escuro, cantos de 2 px e a fonte do sistema (sem baixar fonte de fora).
 public static class TemaIntegrationHub

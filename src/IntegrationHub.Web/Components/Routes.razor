@@ -14,7 +14,7 @@
                     }
                     else
                     {
-                        <IrParaOLogin />
+                        <RedirectToLogin />
                     }
                 </NotAuthorized>
             </AuthorizeRouteView>
@@ -25,5 +25,5 @@
 @code {
     // Tema lido dos cookies pelo App na pré-renderização; vai como parâmetro porque o App não é interativo.
     [Parameter]
-    public PreferenciaDeTema Preferencia { get; set; } = PreferenciaDeTema.Nenhuma;
+    public PreferenciaTema Preferencia { get; set; } = PreferenciaTema.Nenhuma;
 }

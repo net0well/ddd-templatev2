@@ -4,7 +4,7 @@ using IntegrationHub.ArchitectureTests.Exemplos;
 
 namespace IntegrationHub.ArchitectureTests;
 
-public sealed class InjecaoPorCicloDeVidaTests
+public sealed class InjecaoPorLifetimeTests
 {
     private static readonly Type[] Marcadoras = [typeof(IInjectScoped), typeof(IInjectTransient), typeof(IInjectSingleton)];
 
@@ -21,7 +21,7 @@ public sealed class InjecaoPorCicloDeVidaTests
     [Fact]
     public void DeveAcusarAInterface_QuandoDuasClassesMarcadasImplementaremAMesma()
     {
-        var assemblies = new[] { typeof(InjecaoPorCicloDeVidaTests).Assembly };
+        var assemblies = new[] { typeof(InjecaoPorLifetimeTests).Assembly };
 
         var duplicadas = InterfacesComMaisDeUmaImplementacao(assemblies);
 

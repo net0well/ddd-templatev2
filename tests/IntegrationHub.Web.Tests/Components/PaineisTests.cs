@@ -26,7 +26,7 @@ public sealed class PaineisTests : BunitContext
             Respondida(0, Conectada("PostgreSQL", 12), Conectada("RabbitMQ", 8), Conectada("Keycloak", 41)),
             Respondida(1, Conectada("PostgreSQL", 10), ComErro("RabbitMQ", 3002), Conectada("Keycloak", 40)));
 
-        var resumo = Render<PainelDeResumo>(parametros => parametros
+        var resumo = Render<PainelResumo>(parametros => parametros
             .Add(componente => componente.Painel, painel)
             .Add(componente => componente.Historico, historico));
 
@@ -55,7 +55,7 @@ public sealed class PaineisTests : BunitContext
             Respondida(1, Conectada("PostgreSQL", 10), Conectada("RabbitMQ", 6)),
             ApiSemResposta(2));
 
-        var resumo = Render<PainelDeResumo>(parametros => parametros
+        var resumo = Render<PainelResumo>(parametros => parametros
             .Add(componente => componente.Painel, painel)
             .Add(componente => componente.Historico, historico));
 
@@ -80,7 +80,7 @@ public sealed class PaineisTests : BunitContext
     {
         var (painel, historico) = Sessao(Respondida(0, Conectada("PostgreSQL", 12), Conectada("RabbitMQ", 8)));
 
-        var resumo = Render<PainelDeResumo>(parametros => parametros
+        var resumo = Render<PainelResumo>(parametros => parametros
             .Add(componente => componente.Painel, painel)
             .Add(componente => componente.Historico, historico));
 
@@ -96,7 +96,7 @@ public sealed class PaineisTests : BunitContext
             Respondida(0, Conectada("PostgreSQL", 12), Conectada("RabbitMQ", 8), Conectada("Keycloak", 41)),
             Respondida(1, Conectada("PostgreSQL", 10), ComErro("RabbitMQ", 3002), Conectada("Keycloak", 40)));
 
-        var tabela = Render<TabelaDeDependencias>(parametros => parametros
+        var tabela = Render<TabelaDependencias>(parametros => parametros
             .Add(componente => componente.Painel, painel)
             .Add(componente => componente.Historico, historico));
 
@@ -117,7 +117,7 @@ public sealed class PaineisTests : BunitContext
     {
         var (painel, historico) = Sessao(Respondida(0, Conectada("PostgreSQL", 12)), ApiSemResposta(1));
 
-        var tabela = Render<TabelaDeDependencias>(parametros => parametros
+        var tabela = Render<TabelaDependencias>(parametros => parametros
             .Add(componente => componente.Painel, painel)
             .Add(componente => componente.Historico, historico));
 
@@ -135,7 +135,7 @@ public sealed class PaineisTests : BunitContext
         // O gráfico se desenha depois de o navegador informar o tamanho do quadro.
         JSInterop.Setup<ElementSize>("mudObserveElementSize", _ => true).SetResult(new ElementSize { Width = 700, Height = 300 });
 
-        var grafico = Render<GraficoDeTempo>(parametros => parametros.Add(componente => componente.Historico, historico));
+        var grafico = Render<GraficoTempoResposta>(parametros => parametros.Add(componente => componente.Historico, historico));
         grafico.WaitForAssertion(() => grafico.FindAll(".mud-chart-legend-item").Count.ShouldBe(2));
 
         grafico.Find(".painel-titulo").TextContent.ShouldBe("Tempo de resposta (ms) · últimos 30 min desta aba");
@@ -150,7 +150,7 @@ public sealed class PaineisTests : BunitContext
         var (_, historico) = Sessao(ApiSemResposta(0));
         JSInterop.Setup<ElementSize>("mudObserveElementSize", _ => true).SetResult(new ElementSize { Width = 700, Height = 300 });
 
-        var grafico = Render<GraficoDeTempo>(parametros => parametros.Add(componente => componente.Historico, historico));
+        var grafico = Render<GraficoTempoResposta>(parametros => parametros.Add(componente => componente.Historico, historico));
         grafico.WaitForAssertion(() => grafico.FindAll(".mud-charts-gridlines-yaxis path").ShouldNotBeEmpty());
 
         grafico.Find(".painel-titulo").TextContent.ShouldBe("Tempo de resposta (ms) · últimos 30 min desta aba");
@@ -171,7 +171,7 @@ public sealed class PaineisTests : BunitContext
             .ToArray();
         var (_, historico) = Sessao(verificacoes);
 
-        var painel = Render<HistoricoDeVerificacoes>(parametros => parametros.Add(componente => componente.Historico, historico));
+        var painel = Render<HistoricoVerificacoes>(parametros => parametros.Add(componente => componente.Historico, historico));
 
         painel.Find(".painel-titulo").TextContent.ShouldBe("Histórico das verificações · últimos 30 min desta aba");
         painel.FindAll(".historico-nome").Select(Texto).ShouldBe(["PostgreSQL", "RabbitMQ", "Keycloak"]);

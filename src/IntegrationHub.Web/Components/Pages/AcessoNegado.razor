@@ -11,7 +11,7 @@
     </div>
 </header>
 
-<CartaoDeAviso Tipo="erro">
+<CartaoAviso Tipo="erro">
     <p>
         <MudIcon Icon="@Icons.Material.Outlined.Lock" Size="Size.Small" Class="icone-linha" />
         O usuário <strong>@_login</strong> não tem o papel <code>@Politicas.PapelHubAdmin</code>, necessário para acessar o IntegrationHub Web.
@@ -22,7 +22,7 @@
         <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
                    StartIcon="@Icons.Material.Outlined.Logout" Class="mt-2">Sair e entrar com outro usuário</MudButton>
     </form>
-</CartaoDeAviso>
+</CartaoAviso>
 
 @code {
     [CascadingParameter]

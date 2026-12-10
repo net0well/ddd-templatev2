@@ -30,11 +30,11 @@
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
 
-    private PreferenciaDeTema _preferencia = PreferenciaDeTema.Nenhuma;
+    private PreferenciaTema _preferencia = PreferenciaTema.Nenhuma;
 
     // Interativo em tudo, salvo as páginas marcadas com [ExcludeFromInteractiveRouting] (a de erro).
     private IComponentRenderMode? PageRenderMode =>
         HttpContext.AcceptsInteractiveRouting() ? InteractiveServer : null;
 
-    protected override void OnInitialized() => _preferencia = PreferenciaDeTema.DosCookies(HttpContext.Request.Cookies);
+    protected override void OnInitialized() => _preferencia = PreferenciaTema.DosCookies(HttpContext.Request.Cookies);
 }

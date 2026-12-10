@@ -38,12 +38,12 @@
                   Variant="Variant.Outlined" Dense="true" Square="true" Class="aviso">@aviso</MudAlert>
     }
 
-    <PainelDeResumo Painel="_painel" Historico="_historico" />
+    <PainelResumo Painel="_painel" Historico="_historico" />
     <div class="grade">
-        <TabelaDeDependencias Painel="_painel" Historico="_historico" />
-        <GraficoDeTempo Historico="_historico" />
+        <TabelaDependencias Painel="_painel" Historico="_historico" />
+        <GraficoTempoResposta Historico="_historico" />
     </div>
-    <HistoricoDeVerificacoes Historico="_historico" />
+    <HistoricoVerificacoes Historico="_historico" />
 }
 
 @code {

@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 using Bunit;
-using IntegrationHub.Web.Components.Tema;
+using IntegrationHub.Web.Components.Theme;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Http;
 using MudBlazor;
@@ -8,14 +8,14 @@ using MudBlazor.Services;
 
 namespace IntegrationHub.Web.Tests.Components;
 
-public sealed class SeletorDeTemaTests : BunitContext
+public sealed class SeletorTemaTests : BunitContext
 {
     private const string TemaDoSistema = "mudThemeProvider.isDarkMode";
     private const string GravarCookie = "temaDoIntegrationHub.gravar";
     private const string FundoClaro = "rgba(242,243,245,1)";
     private const string FundoEscuro = "rgba(15,17,19,1)";
 
-    public SeletorDeTemaTests()
+    public SeletorTemaTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
@@ -65,16 +65,16 @@ public sealed class SeletorDeTemaTests : BunitContext
         CookiesGravados().ShouldBe([("tema-sistema", "claro"), ("tema", "escuro")]);
     }
 
-    private IRenderedComponent<SeletorDeTema> Renderizar(string cookies)
+    private IRenderedComponent<SeletorTema> Renderizar(string cookies)
     {
         var contexto = new DefaultHttpContext();
         contexto.Request.Headers.Cookie = cookies;
 
-        return Render<SeletorDeTema>(parametros => parametros.AddCascadingValue(PreferenciaDeTema.DosCookies(contexto.Request.Cookies)));
+        return Render<SeletorTema>(parametros => parametros.AddCascadingValue(PreferenciaTema.DosCookies(contexto.Request.Cookies)));
     }
 
     // Cor de fundo da página que o tema põe no CSS: #F2F3F5 no claro e #0F1113 no escuro.
-    private static string CorDeFundo(IRenderedComponent<SeletorDeTema> seletor) =>
+    private static string CorDeFundo(IRenderedComponent<SeletorTema> seletor) =>
         Regex.Match(seletor.Markup, "--mud-palette-background: ([^;]+);").Groups[1].Value;
 
     private List<(string Nome, string Valor)> CookiesGravados() =>
@@ -85,7 +85,7 @@ public sealed class SeletorDeTemaTests : BunitContext
 
     // O script do MudBlazor só avisa a troca do tema do sistema enquanto o acompanha (depois de watchDarkMode e antes de
     // stopWatchingDarkMode).
-    private async Task TrocarOTemaDoSistemaAsync(IRenderedComponent<SeletorDeTema> seletor, bool escuro)
+    private async Task TrocarOTemaDoSistemaAsync(IRenderedComponent<SeletorTema> seletor, bool escuro)
     {
         if (!AcompanhandoOSistema())
             return;
@@ -95,7 +95,7 @@ public sealed class SeletorDeTemaTests : BunitContext
     }
 
     // O componente termina de ligar ou desligar o acompanhamento depois da renderização; o teste espera esse fim.
-    private void AguardarOAcompanhamentoDoSistema(IRenderedComponent<SeletorDeTema> seletor, bool acompanhando) =>
+    private void AguardarOAcompanhamentoDoSistema(IRenderedComponent<SeletorTema> seletor, bool acompanhando) =>
         seletor.WaitForAssertion(() =>
         {
             AcompanhandoOSistema().ShouldBe(acompanhando);

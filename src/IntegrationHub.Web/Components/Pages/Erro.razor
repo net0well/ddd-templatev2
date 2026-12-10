@@ -1,7 +1,7 @@
 @page "/erro"
 @attribute [AllowAnonymous]
 @attribute [ExcludeFromInteractiveRouting]
-@layout LayoutDeErro
+@layout ErroLayout
 @using System.Diagnostics
 @using IntegrationHub.Web.Components.Layout
 @using IntegrationHub.Web.Components.Shared
@@ -15,7 +15,7 @@
 </header>
 
 @* Sem a exceção: fora do Development a página mostra só o código para achar a requisição nos logs e nos traces. *@
-<CartaoDeAviso Tipo="atencao">
+<CartaoAviso Tipo="atencao">
     <p>
         <MudIcon Icon="@Icons.Material.Outlined.ErrorOutline" Size="Size.Small" Class="icone-linha" />
         Não foi possível concluir a operação. Tente de novo em alguns minutos.
@@ -23,7 +23,7 @@
     <p class="secundario">Código de rastreio: <code>@_codigoDeRastreio</code></p>
     <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Outlined.ArrowBack"
                Class="mt-2" Href="/rest">Voltar para o status</MudButton>
-</CartaoDeAviso>
+</CartaoAviso>
 
 @code {
     [CascadingParameter]

@@ -9,7 +9,7 @@
 
 @code {
     [CascadingParameter]
-    public PreferenciaDeTema Preferencia { get; set; } = PreferenciaDeTema.Nenhuma;
+    public PreferenciaTema Preferencia { get; set; } = PreferenciaTema.Nenhuma;
 
     private MudThemeProvider _provedor = default!;
     private bool? _escolha;
@@ -34,8 +34,8 @@
             return;
 
         _escuro = escuro;
-        await GravarAsync(PreferenciaDeTema.CookieDoSistema, _escuro);
-        await _provedor.WatchSystemDarkModeAsync(escuro => GravarAsync(PreferenciaDeTema.CookieDoSistema, escuro));
+        await GravarAsync(PreferenciaTema.CookieDoSistema, _escuro);
+        await _provedor.WatchSystemDarkModeAsync(escuro => GravarAsync(PreferenciaTema.CookieDoSistema, escuro));
         StateHasChanged();
     }
 
@@ -44,9 +44,9 @@
     {
         _escuro = !_escuro;
         _escolha = _escuro;
-        await GravarAsync(PreferenciaDeTema.CookieDaEscolha, _escuro);
+        await GravarAsync(PreferenciaTema.CookieDaEscolha, _escuro);
     }
 
     private async Task GravarAsync(string cookie, bool escuro) =>
-        await JS.InvokeVoidAsync("temaDoIntegrationHub.gravar", cookie, PreferenciaDeTema.Valor(escuro));
+        await JS.InvokeVoidAsync("temaDoIntegrationHub.gravar", cookie, PreferenciaTema.Valor(escuro));
 }

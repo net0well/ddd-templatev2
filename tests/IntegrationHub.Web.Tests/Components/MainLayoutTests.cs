@@ -28,8 +28,8 @@ public sealed class MainLayoutTests : BunitContext
         var sair = layout.Find("form.sair");
         sair.GetAttribute("method").ShouldBe("post");
         sair.GetAttribute("action").ShouldBe("authentication/logout");
-        var antiforgery = sair.QuerySelector($"input[type='hidden'][name='{AntiforgeryDeTeste.Campo}']").ShouldNotBeNull();
-        antiforgery.GetAttribute("value").ShouldBe(AntiforgeryDeTeste.Token);
+        var antiforgery = sair.QuerySelector($"input[type='hidden'][name='{AntiforgeryTeste.Campo}']").ShouldNotBeNull();
+        antiforgery.GetAttribute("value").ShouldBe(AntiforgeryTeste.Token);
         var botao = sair.QuerySelector("button[type='submit']").ShouldNotBeNull();
         botao.TextContent.Trim().ShouldBe("Sair");
     }

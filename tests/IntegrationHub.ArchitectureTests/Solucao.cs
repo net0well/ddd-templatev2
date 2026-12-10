@@ -8,6 +8,8 @@ public static class Solucao
 
     public static DirectoryInfo PastaSrc => new(Path.Combine(Raiz.FullName, "src"));
 
+    public static DirectoryInfo PastaTests => new(Path.Combine(Raiz.FullName, "tests"));
+
     public static IReadOnlyList<ProjetoCsproj> ProjetosDeSrc() =>
         PastaSrc.GetFiles("*.csproj", SearchOption.AllDirectories)
             .Where(arquivo => !EstaEmPastaDeBuild(arquivo))
@@ -24,6 +26,13 @@ public static class Solucao
     public static IReadOnlyList<FileInfo> ArquivosCsDeSrc() =>
         PastaSrc.GetFiles("*.cs", SearchOption.AllDirectories)
             .Where(arquivo => !EstaEmPastaDeBuild(arquivo))
+            .ToList();
+
+    // Código C# e componentes Razor de src/ e tests/.
+    public static IReadOnlyList<FileInfo> ArquivosCsERazor() =>
+        new[] { PastaSrc, PastaTests }
+            .SelectMany(pasta => pasta.GetFiles("*", SearchOption.AllDirectories))
+            .Where(arquivo => arquivo.Extension is ".cs" or ".razor" && !EstaEmPastaDeBuild(arquivo))
             .ToList();
 
     public static string CaminhoRelativo(FileInfo arquivo) => Path.GetRelativePath(Raiz.FullName, arquivo.FullName);

@@ -183,6 +183,7 @@ regra já é conferida ou em que fase entra, junto com o código que ela protege
 | Na raiz de cada projeto de `src/` só ficam `DependencyInjection.cs` e `Program.cs` | Em vigor |
 | Os tipos-base ficam nas pastas combinadas (`SharedKernel`, `Domain/Crm`, `Application/Common/*`, `Persistence/Context` e `Helpers`) | Em vigor |
 | No máximo um tipo de primeiro nível por arquivo, com o nome do arquivo | Em vigor |
+| Nenhum nome de tipo de `src/` e `tests/` usa "De", "Da", "Do", "Dos" ou "Das" como palavra ([ADR-0039](adr/0039-regras-de-nomes.md)) | Em vigor |
 | Tipos em `TransferObjects` terminam em `Dto` e são `record` | Fase 2 |
 | Tipos em `ExternalModels` só são usados dentro do conector | Fase 2 |
 | Handlers que recebem um `I*Port` (ou o `IGeradorCsv`) têm `[NonTransactional]` | Fase 2 |

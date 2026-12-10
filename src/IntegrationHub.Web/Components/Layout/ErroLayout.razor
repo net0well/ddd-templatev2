@@ -8,7 +8,7 @@
         <span class="marca">IntegrationHub</span>
         <span class="marca-separador"></span>
         <span class="marca-sub">Administração</span>
-        <SeloDoAmbiente />
+        <SeloAmbiente />
     </MudAppBar>
     <MudMainContent Class="conteudo">
         <div class="pagina">
@@ -19,5 +19,5 @@
 
 @code {
     [CascadingParameter]
-    public PreferenciaDeTema Preferencia { get; set; } = PreferenciaDeTema.Nenhuma;
+    public PreferenciaTema Preferencia { get; set; } = PreferenciaTema.Nenhuma;
 }

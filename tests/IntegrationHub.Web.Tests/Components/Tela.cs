@@ -21,6 +21,6 @@ public static class Tela
         {
             Links = links.Select(link => new LinkObservabilidade { Nome = link.Nome, Url = link.Url }).ToList(),
         }));
-        contexto.Services.AddSingleton<AntiforgeryStateProvider, AntiforgeryDeTeste>();
+        contexto.Services.AddSingleton<AntiforgeryStateProvider, AntiforgeryTeste>();
     }
 }
