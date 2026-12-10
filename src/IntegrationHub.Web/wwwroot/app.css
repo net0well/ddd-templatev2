@@ -6,15 +6,21 @@ html, body { background: var(--mud-palette-background); }
 .marca { font-weight: 700; font-size: .95rem; letter-spacing: .2px; }
 .marca-separador { width: 1px; height: 18px; background: color-mix(in srgb, var(--mud-palette-appbar-text) 35%, transparent); }
 .marca-sub { font-size: .85rem; opacity: .85; }
+/* O selo é o único item da barra que encolhe: sem espaço, perde letras (reticências) em vez de empurrar o menu do
+   usuário para fora da tela. */
 .ambiente { font-size: .68rem; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; padding: 2px 6px;
-  border-radius: 2px; margin-left: 6px; border: 1px solid transparent; }
+  border-radius: 2px; margin-left: 6px; border: 1px solid transparent;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ambiente-dev { background: #0B6BCB; color: #fff; }
 .ambiente-hml { background: #F2C94C; color: #3A2C00; }
 .ambiente-prd { background: #C62828; color: #fff; }
 .barra-divisor { width: 1px; height: 22px; background: color-mix(in srgb, var(--mud-palette-appbar-text) 25%, transparent); }
 .usuario { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px; cursor: pointer; font-size: .85rem; }
 .usuario:hover { background: color-mix(in srgb, var(--mud-palette-appbar-text) 10%, transparent); }
-@media (max-width: 600px) { .usuario-nome, .marca-sub, .marca-separador { display: none; } }
+@media (max-width: 600px) {
+  .usuario-nome, .usuario-seta, .marca-sub, .marca-separador, .barra-divisor { display: none; }
+  .ambiente { font-size: .6rem; letter-spacing: .4px; padding: 2px 5px; margin-left: 0; }
+}
 .sair { margin: 0; }
 .sair-botao { justify-content: flex-start; padding: 6px 16px; font-weight: 400; }
 
