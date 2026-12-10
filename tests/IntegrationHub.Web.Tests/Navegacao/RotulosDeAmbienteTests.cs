@@ -14,4 +14,15 @@ public sealed class RotulosDeAmbienteTests
         RotulosDeAmbiente.Rotulo("staging").ShouldBe("Homologação");
         RotulosDeAmbiente.Rotulo("QA").ShouldBe("QA");
     }
+
+    [Fact]
+    public void DeveDarACorDoSelo_QuandoMontarOSelo()
+    {
+        RotulosDeAmbiente.Cor("Development").ShouldBe("dev");
+        RotulosDeAmbiente.Cor("Staging").ShouldBe("hml");
+        RotulosDeAmbiente.Cor("staging").ShouldBe("hml");
+        RotulosDeAmbiente.Cor("Production").ShouldBe("prd");
+        // Ambiente desconhecido recebe a cor de produção, a mais cautelosa.
+        RotulosDeAmbiente.Cor("QA").ShouldBe("prd");
+    }
 }

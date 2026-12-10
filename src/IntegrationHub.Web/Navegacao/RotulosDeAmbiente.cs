@@ -12,4 +12,12 @@ public static class RotulosDeAmbiente
     };
 
     public static string Rotulo(string ambiente) => Rotulos.GetValueOrDefault(ambiente, ambiente);
+
+    // Cor do selo: azul no desenvolvimento, amarelo na homologação e vermelho na produção e em qualquer outro ambiente.
+    public static string Cor(string ambiente) => Rotulo(ambiente) switch
+    {
+        "Desenvolvimento" => "dev",
+        "Homologação" => "hml",
+        _ => "prd",
+    };
 }

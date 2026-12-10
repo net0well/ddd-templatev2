@@ -1,0 +1,4 @@
+@using IntegrationHub.Web.Navegacao
+@inject IHostEnvironment Ambiente
+
+<span class="ambiente ambiente-@RotulosDeAmbiente.Cor(Ambiente.EnvironmentName)">@RotulosDeAmbiente.Rotulo(Ambiente.EnvironmentName)</span>

@@ -37,6 +37,7 @@ public static class DependencyInjection
         AdicionarStatus(builder);
         builder.Services.AddRazorComponents().AddInteractiveServerComponents();
         builder.Services.AddMudServices();
+        builder.Services.AddCascadingAuthenticationState();
         builder.Services.AddHealthChecks();
 
         return builder;
