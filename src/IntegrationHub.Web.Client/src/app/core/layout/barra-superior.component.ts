@@ -14,8 +14,9 @@ import { SeletorTemaComponent } from '../tema/seletor-tema.component';
   templateUrl: './barra-superior.component.html',
 })
 export class BarraSuperiorComponent {
-  protected readonly sessaoService = inject(SessaoService);
+  private readonly sessaoService = inject(SessaoService);
   protected readonly login = computed(() => this.sessaoService.sessao().login);
+  protected readonly tokenAntiforgery = computed(() => this.sessaoService.sessao().tokenAntiforgery);
   protected readonly ambiente = computed(() => this.sessaoService.sessao().ambiente);
   protected readonly rotuloAmbiente = computed(() => rotuloAmbiente(this.ambiente()));
   protected readonly corAmbiente = computed(() => corAmbiente(this.ambiente()));

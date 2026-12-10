@@ -15,10 +15,13 @@
     <mat-icon fontSet="material-symbols-outlined" class="usuario-seta">arrow_drop_down</mat-icon>
   </button>
   <mat-menu #menuDoUsuario="matMenu" xPosition="before">
-    <!-- Sair é um POST com o X-CSRF: um link de outro site não encerra a sessão. -->
-    <button mat-menu-item type="button" (click)="sessaoService.sair()">
-      <mat-icon fontSet="material-symbols-outlined">logout</mat-icon>
-      <span>Sair</span>
-    </button>
+    <!-- Sair é um formulário com o token antiforgery da sessão: um formulário de outro site não conhece o token. -->
+    <form method="post" action="/authentication/logout">
+      <input type="hidden" name="__RequestVerificationToken" [value]="tokenAntiforgery()" />
+      <button mat-menu-item type="submit">
+        <mat-icon fontSet="material-symbols-outlined">logout</mat-icon>
+        <span>Sair</span>
+      </button>
+    </form>
   </mat-menu>
 </mat-toolbar>

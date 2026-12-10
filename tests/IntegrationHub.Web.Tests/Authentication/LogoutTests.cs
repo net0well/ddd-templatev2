@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.WebUtilities;
@@ -9,22 +8,23 @@ namespace IntegrationHub.Web.Tests.Authentication;
 
 public sealed class LogoutTests(Infraestrutura infraestrutura, WebTeste web) : IClassFixture<WebTeste>
 {
+    private const string CampoDoToken = "__RequestVerificationToken";
+
     [Fact]
-    public async Task DeveEncerrarASessao_QuandoOLogoutVierComXCsrf()
+    public async Task DeveEncerrarASessao_QuandoOLogoutVierComTokenAntiforgery()
     {
         var sessao = SessaoTeste.Cookie(web.Host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var antiforgery = await SessaoTeste.AntiforgeryAsync(web.Host, sessao);
 
-        // Como o app chama: POST sem corpo, com o cookie da sessão e o X-CSRF. O fetch do app não segue redirecionamento
-        // para o Keycloak, então a URL do logout dele vem no corpo, e o app leva o navegador até ela.
+        // Como o navegador envia o formulário do app: o cookie da sessão, o cookie antiforgery e o token no campo padrão.
+        // O id token vai só no redirecionamento para o Keycloak, sem passar pelo JavaScript do app.
         var saida = await web.Host.Scenario(cenario =>
         {
-            cenario.Post.Url("/authentication/logout");
-            cenario.WithRequestHeader(HeaderNames.Cookie, sessao);
-            cenario.WithRequestHeader("X-CSRF", "1");
-            cenario.StatusCodeShouldBe(200);
+            cenario.Post.FormData(new Dictionary<string, string> { [CampoDoToken] = antiforgery.Token }).ToUrl("/authentication/logout");
+            cenario.WithRequestHeader(HeaderNames.Cookie, $"{sessao}; {antiforgery.Cookie}");
+            cenario.StatusCodeShouldBe(302);
         });
-        using var json = JsonDocument.Parse(await saida.ReadAsTextAsync());
-        var keycloak = new Uri(json.RootElement.GetProperty("url").GetString().ShouldNotBeNull());
+        var keycloak = new Uri(saida.Context.Response.Headers.Location.ToString());
         var parametros = QueryHelpers.ParseQuery(keycloak.Query);
         var volta = await web.Host.Scenario(cenario =>
         {
@@ -32,12 +32,10 @@ public sealed class LogoutTests(Infraestrutura infraestrutura, WebTeste web) : I
             cenario.StatusCodeShouldBe(302);
         });
 
-        saida.Context.Response.ContentType.ShouldNotBeNull().ShouldStartWith("application/json");
-        saida.Context.Response.Headers.Location.ToString().ShouldBeEmpty();
-        json.RootElement.EnumerateObject().Select(campo => campo.Name).ShouldBe(["url"]);
         keycloak.GetLeftPart(UriPartial.Path).ShouldBe(infraestrutura.Keycloak.EnderecoDeLogout);
         parametros["id_token_hint"].ToString().ShouldBe(SessaoTeste.IdToken);
         parametros["post_logout_redirect_uri"].ToString().ShouldEndWith("/signout-callback-oidc");
+        (await saida.ReadAsTextAsync()).ShouldBeEmpty();
         var cookieApagado = CookiesDaSessao(saida, sessao).ShouldHaveSingleItem();
         cookieApagado.Value.ToString().ShouldBeEmpty();
         cookieApagado.Expires.ShouldNotBeNull().ShouldBeLessThan(TimeProvider.System.GetUtcNow());
@@ -45,24 +43,39 @@ public sealed class LogoutTests(Infraestrutura infraestrutura, WebTeste web) : I
     }
 
     [Fact]
-    public async Task DeveResponder403SemSair_QuandoOLogoutVierSemXCsrf()
+    public async Task DeveResponder400SemSair_QuandoOLogoutVierSemTokenAntiforgery()
     {
         var sessao = SessaoTeste.Cookie(web.Host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var antiforgery = await SessaoTeste.AntiforgeryAsync(web.Host, sessao);
+        // O token de outro usuário não vale para esta sessão.
+        var deOutroUsuario = await SessaoTeste.AntiforgeryAsync(web.Host, SessaoTeste.Cookie(web.Host, "consulta.teste", SessaoTeste.SemHubAdmin));
 
-        // Um formulário de outro site manda o cookie, mas não consegue mandar o cabeçalho.
-        var semCabecalho = await web.Host.Scenario(cenario =>
+        // Um formulário de outro site manda o cookie da sessão, mas não conhece o token.
+        var recusas = new List<Alba.IScenarioResult>();
+        foreach (var (cookies, campos) in new (string, Dictionary<string, string>)[]
         {
-            cenario.Post.FormData([]).ToUrl("/authentication/logout");
-            cenario.WithRequestHeader(HeaderNames.Cookie, sessao);
-            cenario.StatusCodeShouldBe(403);
-        });
-        var comOutroValor = await web.Host.Scenario(cenario =>
+            (sessao, []),
+            ($"{sessao}; {antiforgery.Cookie}", []),
+            ($"{sessao}; {antiforgery.Cookie}", new() { [CampoDoToken] = "token-inventado" }),
+            ($"{sessao}; {deOutroUsuario.Cookie}", new() { [CampoDoToken] = deOutroUsuario.Token }),
+            (sessao, new() { [CampoDoToken] = antiforgery.Token }),
+        })
+        {
+            recusas.Add(await web.Host.Scenario(cenario =>
+            {
+                cenario.Post.FormData(campos).ToUrl("/authentication/logout");
+                cenario.WithRequestHeader(HeaderNames.Cookie, cookies);
+                cenario.StatusCodeShouldBe(400);
+            }));
+        }
+        // O cabeçalho X-CSRF não substitui o token.
+        recusas.Add(await web.Host.Scenario(cenario =>
         {
             cenario.Post.Url("/authentication/logout");
-            cenario.WithRequestHeader(HeaderNames.Cookie, sessao);
-            cenario.WithRequestHeader("X-CSRF", "0");
-            cenario.StatusCodeShouldBe(403);
-        });
+            cenario.WithRequestHeader(HeaderNames.Cookie, $"{sessao}; {antiforgery.Cookie}");
+            cenario.WithRequestHeader("X-CSRF", "1");
+            cenario.StatusCodeShouldBe(400);
+        }));
         // A sessão continua valendo depois da recusa.
         var depois = await web.Host.Scenario(cenario =>
         {
@@ -71,7 +84,7 @@ public sealed class LogoutTests(Infraestrutura infraestrutura, WebTeste web) : I
             cenario.StatusCodeShouldBe(200);
         });
 
-        foreach (var recusa in new[] { semCabecalho, comOutroValor })
+        foreach (var recusa in recusas)
         {
             recusa.Context.Response.Headers.Location.ToString().ShouldBeEmpty();
             CookiesDaSessao(recusa, sessao).ShouldBeEmpty();

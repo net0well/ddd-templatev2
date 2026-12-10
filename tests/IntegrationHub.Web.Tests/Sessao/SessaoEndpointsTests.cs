@@ -31,11 +31,39 @@ public sealed class SessaoEndpointsTests(Infraestrutura infraestrutura)
 
         resposta.Context.Response.ContentType.ShouldNotBeNull().ShouldStartWith("application/json");
         sessao.EnumerateObject().Select(campo => campo.Name)
-            .ShouldBe(["login", "papeis", "ambiente", "intervaloDeAtualizacaoSegundos", "links"]);
+            .ShouldBe(["login", "papeis", "ambiente", "intervaloDeAtualizacaoSegundos", "tokenAntiforgery", "links"]);
         sessao.GetProperty("login").GetString().ShouldBe("admin.teste");
         sessao.GetProperty("papeis").EnumerateArray().Select(papel => papel.GetString()).ShouldBe(["hub.admin", "crm.leitura"]);
         sessao.GetProperty("ambiente").GetString().ShouldBe("Production");
         sessao.GetProperty("intervaloDeAtualizacaoSegundos").GetInt32().ShouldBe(90);
+    }
+
+    [Fact]
+    public async Task DeveDevolverOTokenAntiforgeryDoLogout_QuandoHouverSessao()
+    {
+        await using var host = await WebTeste.IniciarAsync(infraestrutura);
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+
+        var resposta = await PedirAsync(host, sessao, 200);
+        using var json = JsonDocument.Parse(await resposta.ReadAsTextAsync());
+        var token = json.RootElement.GetProperty("tokenAntiforgery").GetString();
+        var cookie = SetCookieHeaderValue.ParseList(resposta.Context.Response.Headers.SetCookie)
+            .Where(item => item.Name.ToString().StartsWith(".AspNetCore.Antiforgery.", StringComparison.Ordinal))
+            .ShouldHaveSingleItem();
+
+        token.ShouldNotBeNullOrWhiteSpace();
+        // O token do formulário só vale com o cookie que o acompanha, que o JavaScript do app não lê.
+        token.ShouldNotBe(cookie.Value.ToString());
+        cookie.HttpOnly.ShouldBeTrue();
+        cookie.SameSite.ShouldBe(Microsoft.Net.Http.Headers.SameSiteMode.Strict);
+        // O mesmo token encerra a sessão pelo formulário do logout.
+        var saida = await host.Scenario(cenario =>
+        {
+            cenario.Post.FormData(new Dictionary<string, string> { ["__RequestVerificationToken"] = token! }).ToUrl("/authentication/logout");
+            cenario.WithRequestHeader(HeaderNames.Cookie, $"{sessao}; {cookie.Name}={cookie.Value}");
+            cenario.StatusCodeShouldBe(302);
+        });
+        new Uri(saida.Context.Response.Headers.Location.ToString()).GetLeftPart(UriPartial.Path).ShouldBe(infraestrutura.Keycloak.EnderecoDeLogout);
     }
 
     [Fact]

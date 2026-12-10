@@ -42,11 +42,11 @@ public sealed class ErroEndpointsTests(Infraestrutura infraestrutura)
             cenario.WithRequestHeader("traceparent", $"00-{TraceDaRequisicao}-00f067aa0ba902b7-01");
             cenario.StatusCodeShouldBe(500);
         });
+        var antiforgery = await SessaoTeste.AntiforgeryAsync(host, sessao);
         var saida = await host.Scenario(cenario =>
         {
-            cenario.Post.Url("/authentication/logout");
-            cenario.WithRequestHeader(HeaderNames.Cookie, sessao);
-            cenario.WithRequestHeader("X-CSRF", "1");
+            cenario.Post.FormData(new Dictionary<string, string> { ["__RequestVerificationToken"] = antiforgery.Token }).ToUrl("/authentication/logout");
+            cenario.WithRequestHeader(HeaderNames.Cookie, $"{sessao}; {antiforgery.Cookie}");
             cenario.WithRequestHeader("traceparent", $"00-{TraceDaRequisicao}-00f067aa0ba902b7-01");
             cenario.StatusCodeShouldBe(500);
         });

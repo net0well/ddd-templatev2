@@ -20,9 +20,8 @@ describe('csrfInterceptor', () => {
   it('deve mandar o x-csrf nas chamadas para o proprio web', () => {
     http.get('/api/v1/status').subscribe();
     http.get('/bff/sessao').subscribe();
-    http.post('/authentication/logout', null).subscribe();
 
-    for (const url of ['/api/v1/status', '/bff/sessao', '/authentication/logout']) {
+    for (const url of ['/api/v1/status', '/bff/sessao']) {
       const pedido = controle.expectOne(url);
       expect(pedido.request.headers.get('X-CSRF')).toBe('1');
       pedido.flush({});
@@ -37,6 +36,8 @@ describe('csrfInterceptor', () => {
       '/apis/v1/status',
       '/swagger/v1/swagger.json',
       '/authentication/login',
+      // O logout é um formulário do navegador, protegido pelo token antiforgery.
+      '/authentication/logout',
     ];
     for (const url of outros) http.get(url).subscribe();
 

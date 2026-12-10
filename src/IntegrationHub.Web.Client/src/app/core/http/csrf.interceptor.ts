@@ -6,5 +6,5 @@ export const csrfInterceptor: HttpInterceptorFn = (req, next) =>
   next(paraOProprioWeb(req.url) ? req.clone({ setHeaders: { 'X-CSRF': '1' } }) : req);
 
 function paraOProprioWeb(url: string): boolean {
-  return url.startsWith('/api/') || url.startsWith('/bff/') || url === '/authentication/logout';
+  return url.startsWith('/api/') || url.startsWith('/bff/');
 }

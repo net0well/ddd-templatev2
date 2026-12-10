@@ -134,7 +134,6 @@ public static class DependencyInjection
                 opcoes.BackchannelTimeout = TimeSpan.FromSeconds(10);
                 opcoes.TokenValidationParameters.NameClaimType = "preferred_username";
                 opcoes.TokenValidationParameters.RoleClaimType = KeycloakRolesClaims.ClaimDoPapel;
-                opcoes.Events.OnRedirectToIdentityProviderForSignOut = OidcSignOutEvents.DevolverEnderecoAoApp;
                 opcoes.Events.OnTokenValidated = contexto =>
                 {
                     if (contexto.Principal?.Identity is ClaimsIdentity identidade)
@@ -157,6 +156,8 @@ public static class DependencyInjection
         builder.Services.AddSingleton<CookieOidcRefresher>();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<CircuitTokenStore>();
+        // Token do formulário de logout, entregue ao app em /bff/sessao.
+        builder.Services.AddAntiforgery();
 
         builder.Services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())

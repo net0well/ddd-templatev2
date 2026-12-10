@@ -10,6 +10,7 @@ const sessaoDoAdmin: Sessao = {
   papeis: ['hub.admin', 'crm.leitura'],
   ambiente: 'Development',
   intervaloDeAtualizacaoSegundos: 30,
+  tokenAntiforgery: 'token-do-logout',
   links: [{ nome: 'Painel do Aspire', url: 'https://localhost:17044' }],
 };
 
@@ -63,26 +64,6 @@ describe('SessaoService', () => {
   it('deve levar a pagina de erro do servidor quando o web nao responder', () => {
     void service.carregar();
     http.expectOne('/bff/sessao').error(new ProgressEvent('error'));
-
-    expect(location.assign).toHaveBeenCalledExactlyOnceWith('/erro');
-  });
-
-  it('deve sair pelo web e levar o navegador ao logout do keycloak', () => {
-    const logoutDoKeycloak =
-      'https://keycloak.exemplo.com/realms/integrationhub/protocol/openid-connect/logout?id_token_hint=x&state=y';
-
-    service.sair();
-    const pedido = http.expectOne('/authentication/logout');
-    pedido.flush({ url: logoutDoKeycloak });
-
-    expect(pedido.request.method).toBe('POST');
-    expect(pedido.request.body).toBeNull();
-    expect(location.assign).toHaveBeenCalledExactlyOnceWith(logoutDoKeycloak);
-  });
-
-  it('deve levar a pagina de erro do servidor quando a saida falhar', () => {
-    service.sair();
-    http.expectOne('/authentication/logout').flush('falha', { status: 500, statusText: 'Internal Server Error' });
 
     expect(location.assign).toHaveBeenCalledExactlyOnceWith('/erro');
   });

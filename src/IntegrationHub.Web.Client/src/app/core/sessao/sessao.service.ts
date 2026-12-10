@@ -4,7 +4,14 @@ import { WINDOW_LOCATION } from '../browser/window-location';
 import { Sessao } from './sessao';
 
 // Vazia só até a carga, que termina antes da primeira tela.
-const sessaoVazia: Sessao = { login: '', papeis: [], ambiente: '', intervaloDeAtualizacaoSegundos: 0, links: [] };
+const sessaoVazia: Sessao = {
+  login: '',
+  papeis: [],
+  ambiente: '',
+  intervaloDeAtualizacaoSegundos: 0,
+  tokenAntiforgery: '',
+  links: [],
+};
 
 @Service()
 export class SessaoService {
@@ -25,14 +32,6 @@ export class SessaoService {
         },
         error: () => this.location.assign('/erro'),
       });
-    });
-  }
-
-  // Sai do Web e leva o navegador ao logout do Keycloak, que o traz de volta ao login.
-  sair(): void {
-    this.http.post<{ url: string }>('/authentication/logout', null).subscribe({
-      next: (logout) => this.location.assign(logout.url),
-      error: () => this.location.assign('/erro'),
     });
   }
 

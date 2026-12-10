@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
@@ -6,7 +6,6 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatMenuHarness } from '@angular/material/menu/testing';
 import { WINDOW_LOCATION } from '../browser/window-location';
-import { csrfInterceptor } from '../http/csrf.interceptor';
 import { SessaoService } from '../sessao/sessao.service';
 import { BarraSuperiorComponent } from './barra-superior.component';
 
@@ -20,7 +19,7 @@ describe('BarraSuperiorComponent', () => {
     location.assign.mockReset();
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(withInterceptors([csrfInterceptor])),
+        provideHttpClient(),
         provideHttpClientTesting(),
         { provide: WINDOW_LOCATION, useValue: location },
       ],
@@ -32,7 +31,14 @@ describe('BarraSuperiorComponent', () => {
 
   async function abrirCom(login: string, ambiente: string): Promise<void> {
     const carga = TestBed.inject(SessaoService).carregar();
-    http.expectOne('/bff/sessao').flush({ login, papeis: [], ambiente, intervaloDeAtualizacaoSegundos: 30, links: [] });
+    http.expectOne('/bff/sessao').flush({
+      login,
+      papeis: [],
+      ambiente,
+      intervaloDeAtualizacaoSegundos: 30,
+      tokenAntiforgery: 'token-do-logout',
+      links: [],
+    });
     await carga;
     fixture = TestBed.createComponent(BarraSuperiorComponent);
     carregador = TestbedHarnessEnvironment.loader(fixture);
@@ -77,18 +83,35 @@ describe('BarraSuperiorComponent', () => {
     expect(itens).toEqual(['logoutSair']);
   });
 
-  it('deve sair com post no logout e x-csrf', async () => {
-    const logoutDoKeycloak = 'https://keycloak.exemplo.com/realms/integrationhub/protocol/openid-connect/logout?state=x';
+  it('deve sair enviando o formulario de logout com o token antiforgery', async () => {
     await abrirCom('admin.teste', 'Development');
     const menuDoUsuario = await carregador.getHarness(MatMenuHarness.with({ triggerText: /admin\.teste/ }));
+    const envios: { action: string | null; method: string; token: FormDataEntryValue | null; botao: string }[] = [];
+    // O jsdom não navega: o teste guarda o envio do formulário e o cancela.
+    const guardarEnvio = (evento: SubmitEvent): void => {
+      const formulario = evento.target as HTMLFormElement;
+      envios.push({
+        action: formulario.getAttribute('action'),
+        method: formulario.method,
+        token: new FormData(formulario).get('__RequestVerificationToken'),
+        botao: evento.submitter?.textContent?.trim() ?? '',
+      });
+      evento.preventDefault();
+    };
+    document.addEventListener('submit', guardarEnvio);
 
-    await menuDoUsuario.clickItem({ text: /Sair/ });
-    const pedido = http.expectOne('/authentication/logout');
-    pedido.flush({ url: logoutDoKeycloak });
+    try {
+      await menuDoUsuario.clickItem({ text: /Sair/ });
+    } finally {
+      document.removeEventListener('submit', guardarEnvio);
+    }
 
-    expect(pedido.request.method).toBe('POST');
-    expect(pedido.request.headers.get('X-CSRF')).toBe('1');
-    expect(location.assign).toHaveBeenCalledExactlyOnceWith(logoutDoKeycloak);
+    expect(envios).toEqual([
+      { action: '/authentication/logout', method: 'post', token: 'token-do-logout', botao: 'logoutSair' },
+    ]);
+    // É uma navegação do navegador: nada vai pelo HttpClient nem pelo location do app.
+    http.expectNone('/authentication/logout');
+    expect(location.assign).not.toHaveBeenCalled();
   });
 
   it('deve pedir para abrir ou fechar o menu', async () => {

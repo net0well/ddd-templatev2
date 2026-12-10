@@ -1,10 +1,12 @@
 using System.Globalization;
 using System.Security.Claims;
+using System.Text.Json;
 using Alba;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
 
 namespace IntegrationHub.Web.Tests;
 
@@ -43,5 +45,21 @@ public static class SessaoTeste
         var ticket = new AuthenticationTicket(new ClaimsPrincipal(identidade), propriedades, CookieAuthenticationDefaults.AuthenticationScheme);
 
         return $"{opcoes.Cookie.Name}={opcoes.TicketDataFormat.Protect(ticket)}";
+    }
+
+    // Token antiforgery do logout como o app recebe em /bff/sessao, com o cookie que o acompanha no navegador.
+    public static async Task<(string Cookie, string Token)> AntiforgeryAsync(IAlbaHost host, string sessao)
+    {
+        var resultado = await host.Scenario(cenario =>
+        {
+            cenario.Get.Url("/bff/sessao");
+            cenario.WithRequestHeader(HeaderNames.Cookie, sessao);
+            cenario.StatusCodeShouldBe(200);
+        });
+        using var json = JsonDocument.Parse(await resultado.ReadAsTextAsync());
+        var cookie = SetCookieHeaderValue.ParseList(resultado.Context.Response.Headers.SetCookie)
+            .Single(item => item.Name.ToString().StartsWith(".AspNetCore.Antiforgery.", StringComparison.Ordinal));
+
+        return ($"{cookie.Name}={cookie.Value}", json.RootElement.GetProperty("tokenAntiforgery").GetString()!);
     }
 }
