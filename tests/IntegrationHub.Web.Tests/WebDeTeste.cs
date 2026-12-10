@@ -1,5 +1,7 @@
 using Alba;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace IntegrationHub.Web.Tests;
 
@@ -28,5 +30,13 @@ public sealed class WebDeTeste(Infraestrutura infraestrutura) : IAsyncLifetime
             builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", infraestrutura.EnderecoDoColetorDeTelemetria);
             builder.UseSetting("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf");
             configurar?.Invoke(builder);
+        });
+
+    // Web ligado ao Keycloak falso do próprio teste (que decide a resposta do endpoint de token) e ao relógio do teste.
+    public static Task<IAlbaHost> IniciarAsync(Infraestrutura infraestrutura, KeycloakFalso keycloak, TimeProvider relogio) =>
+        IniciarAsync(infraestrutura, builder =>
+        {
+            builder.UseSetting("Autenticacao:Authority", keycloak.Authority);
+            builder.ConfigureTestServices(servicos => servicos.AddSingleton(relogio));
         });
 }

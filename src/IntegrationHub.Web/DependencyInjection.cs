@@ -30,6 +30,7 @@ public static class DependencyInjection
         AdicionarOpcoes<ObservabilidadeOptions>(builder, ObservabilidadeOptions.Secao);
         AdicionarOpcoes<SwaggerOptions>(builder, SwaggerOptions.Secao);
 
+        builder.Services.AddSingleton(TimeProvider.System);
         AdicionarAutenticacao(builder);
         builder.Services.AddRazorComponents().AddInteractiveServerComponents();
         builder.Services.AddHealthChecks();
@@ -120,6 +121,8 @@ public static class DependencyInjection
                 opcoes.ClientId = autenticacao.Value.ClientId;
                 opcoes.ClientSecret = autenticacao.Value.ClientSecret;
             });
+
+        builder.Services.AddSingleton<RenovadorDeTokens>();
 
         builder.Services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
