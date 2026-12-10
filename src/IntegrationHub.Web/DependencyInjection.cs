@@ -140,12 +140,15 @@ public static class DependencyInjection
     }
 
     // A Api que não responde em 10 s conta como indisponível naquela consulta.
-    private static void AdicionarStatus(WebApplicationBuilder builder) =>
+    private static void AdicionarStatus(WebApplicationBuilder builder)
+    {
         builder.Services.AddHttpClient<ClienteDaApi>((servicos, http) =>
         {
             http.BaseAddress = new Uri(servicos.GetRequiredService<IOptions<ApiOptions>>().Value.UrlBase);
             http.Timeout = TimeSpan.FromSeconds(10);
         });
+        builder.Services.AddScoped<ConsultaDeStatus>();
+    }
 
     // Configuração inválida impede a subida; a mensagem de cada erro nomeia a chave.
     private static void AdicionarOpcoes<TOpcoes>(WebApplicationBuilder builder, string secao) where TOpcoes : class =>

@@ -17,25 +17,14 @@ public sealed class KeycloakFalso : IDisposable
     private const string CaminhoDoToken = CaminhoDoRealm + "/protocol/openid-connect/token";
     private static readonly Guid MapeamentoDoToken = Guid.Parse("3f6d2c1a-7b8e-4d5f-9a0b-1c2d3e4f5a6b");
 
-    private readonly WireMockServer _servidor = WireMockServer.Start();
+    private WireMockServer _servidor = WireMockServer.Start();
     private readonly RSA _rsa = RSA.Create(2048);
     private readonly RsaSecurityKey _chave;
 
     public KeycloakFalso()
     {
         _chave = new RsaSecurityKey(_rsa) { KeyId = "chave-de-teste" };
-        _servidor.Given(Request.Create().WithPath(CaminhoDoRealm + "/.well-known/openid-configuration").UsingGet())
-            .RespondWith(Json(200, new Dictionary<string, string>
-            {
-                ["issuer"] = Authority,
-                ["authorization_endpoint"] = EnderecoDeAutorizacao,
-                ["token_endpoint"] = Authority + "/protocol/openid-connect/token",
-                ["end_session_endpoint"] = EnderecoDeLogout,
-                ["jwks_uri"] = Authority + "/protocol/openid-connect/certs",
-            }));
-        _servidor.Given(Request.Create().WithPath(CaminhoDoRealm + "/protocol/openid-connect/certs").UsingGet())
-            .RespondWith(Json(200, new { keys = new[] { ChavePublica() } }));
-        RecusarOToken();
+        Mapear();
     }
 
     public string Authority => _servidor.Url + CaminhoDoRealm;
@@ -43,6 +32,18 @@ public sealed class KeycloakFalso : IDisposable
     public string EnderecoDeAutorizacao => Authority + "/protocol/openid-connect/auth";
 
     public string EnderecoDeLogout => Authority + "/protocol/openid-connect/logout";
+
+    // Fecha a porta, como o Keycloak fora do ar.
+    public void Desligar() => _servidor.Stop();
+
+    // Volta na mesma porta, que o Web já guardou, recusando o token como no começo e sem as chamadas de antes.
+    public void Religar()
+    {
+        var porta = _servidor.Port;
+        _servidor.Dispose();
+        _servidor = WireMockServer.Start(porta);
+        Mapear();
+    }
 
     public void ResponderAoToken(string accessToken, string refreshToken, string idToken, int expiraEmSegundos) =>
         _servidor.Given(Request.Create().WithPath(CaminhoDoToken).UsingPost())
@@ -97,6 +98,22 @@ public sealed class KeycloakFalso : IDisposable
     {
         _servidor.Dispose();
         _rsa.Dispose();
+    }
+
+    private void Mapear()
+    {
+        _servidor.Given(Request.Create().WithPath(CaminhoDoRealm + "/.well-known/openid-configuration").UsingGet())
+            .RespondWith(Json(200, new Dictionary<string, string>
+            {
+                ["issuer"] = Authority,
+                ["authorization_endpoint"] = EnderecoDeAutorizacao,
+                ["token_endpoint"] = Authority + "/protocol/openid-connect/token",
+                ["end_session_endpoint"] = EnderecoDeLogout,
+                ["jwks_uri"] = Authority + "/protocol/openid-connect/certs",
+            }));
+        _servidor.Given(Request.Create().WithPath(CaminhoDoRealm + "/protocol/openid-connect/certs").UsingGet())
+            .RespondWith(Json(200, new { keys = new[] { ChavePublica() } }));
+        RecusarOToken();
     }
 
     private Dictionary<string, string> ChavePublica()
