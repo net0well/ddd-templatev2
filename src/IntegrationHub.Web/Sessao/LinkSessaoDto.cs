@@ -1,3 +1,4 @@
 namespace IntegrationHub.Web.Sessao;
 
-public sealed record LinkSessaoDto(string Nome, string Url);
+// Sem o hub.admin, o link vai só com o nome, sem endereço.
+public sealed record LinkSessaoDto(string Nome, string? Url);

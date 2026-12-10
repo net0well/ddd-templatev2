@@ -8,14 +8,14 @@ import { papelGuard } from './papel.guard';
 import { SessaoService } from './sessao.service';
 
 // Página protegida que, como a /rest, chama a Api assim que abre.
-@Component({ template: 'Status' })
+@Component({ selector: 'ih-pagina-protegida-falsa', template: 'Status' })
 class PaginaProtegidaFalsaComponent {
   constructor() {
     inject(HttpClient).get('/api/v1/status').subscribe();
   }
 }
 
-@Component({ template: 'Acesso negado' })
+@Component({ selector: 'ih-acesso-negado-falso', template: 'Acesso negado' })
 class AcessoNegadoFalsoComponent {}
 
 describe('papelGuard', () => {

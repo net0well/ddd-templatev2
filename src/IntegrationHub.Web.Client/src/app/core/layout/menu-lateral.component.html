@@ -1,0 +1,31 @@
+<mat-nav-list aria-label="Navegação">
+  @for (secao of secoes(); track secao.titulo) {
+    <h2 matSubheader>{{ secao.titulo }}</h2>
+    @for (item of secao.itens; track item.nome) {
+      @if (item.rota) {
+        <a mat-list-item [routerLink]="item.rota" routerLinkActive #ativo="routerLinkActive" [activated]="ativo.isActive">
+          <mat-icon matListItemIcon fontSet="material-symbols-outlined">{{ item.icone }}</mat-icon>
+          <span matListItemTitle>{{ item.nome }}</span>
+        </a>
+      } @else {
+        <a
+          mat-list-item
+          [attr.href]="item.endereco"
+          [attr.target]="item.novaAba ? '_blank' : null"
+          [attr.rel]="item.novaAba ? 'noopener noreferrer' : null"
+          [attr.title]="item.dica"
+          [disabled]="!item.endereco"
+        >
+          <mat-icon matListItemIcon fontSet="material-symbols-outlined">{{ item.icone }}</mat-icon>
+          <!-- O ícone de nova aba vem do CSS: fica fora do texto do link. -->
+          <span matListItemTitle [class.externo]="item.novaAba">
+            {{ item.nome }}
+            @if (item.emBreve) {
+              <span class="em-breve">em breve</span>
+            }
+          </span>
+        </a>
+      }
+    }
+  }
+</mat-nav-list>

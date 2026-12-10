@@ -7,7 +7,8 @@ namespace IntegrationHub.Web.Sessao;
 
 public static class SessaoEndpoints
 {
-    // Os links de observabilidade só vão para quem tem o hub.admin: o do painel do Aspire leva o token de login dele.
+    // O endereço dos links de observabilidade só vai para quem tem o hub.admin: o do painel do Aspire leva o token de login
+    // dele. Os outros recebem só o nome, que o menu mostra desabilitado.
     public static IEndpointRouteBuilder MapSessao(this IEndpointRouteBuilder rotas)
     {
         rotas.MapGet("/bff/sessao", (ClaimsPrincipal usuario, IWebHostEnvironment ambiente, IOptions<StatusOptions> status,
@@ -17,9 +18,9 @@ public static class SessaoEndpoints
                 usuario.FindAll(KeycloakRolesClaims.ClaimDoPapel).Select(papel => papel.Value).ToList(),
                 ambiente.EnvironmentName,
                 (int)status.Value.IntervaloDeAtualizacao.TotalSeconds,
-                usuario.IsInRole(Politicas.PapelHubAdmin)
-                    ? observabilidade.Value.Links.Select(link => new LinkSessaoDto(link.Nome, link.Url)).ToList()
-                    : [])))
+                observabilidade.Value.Links
+                    .Select(link => new LinkSessaoDto(link.Nome, usuario.IsInRole(Politicas.PapelHubAdmin) ? link.Url : null))
+                    .ToList())))
             .RequireAuthorization(Politicas.SessaoApi);
 
         return rotas;

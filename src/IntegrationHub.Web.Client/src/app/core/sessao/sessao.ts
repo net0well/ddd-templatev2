@@ -10,5 +10,6 @@ export interface Sessao {
 
 export interface LinkSessao {
   nome: string;
-  url: string;
+  // Nula para quem não tem o hub.admin: o link aparece desabilitado.
+  url: string | null;
 }

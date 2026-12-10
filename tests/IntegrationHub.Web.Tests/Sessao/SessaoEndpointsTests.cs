@@ -52,7 +52,8 @@ public sealed class SessaoEndpointsTests(Infraestrutura infraestrutura)
         var semHubAdmin = await LinksAsync(host, SessaoTeste.Cookie(host, "consulta.teste", SessaoTeste.SemHubAdmin));
 
         doAdmin.ShouldBe([("Painel do Aspire", "https://localhost:17044"), ("Grafana", "https://grafana.exemplo.com")]);
-        semHubAdmin.ShouldBeEmpty();
+        // Sem o papel, só o nome: o menu mostra o link desabilitado e sem endereço.
+        semHubAdmin.ShouldBe([("Painel do Aspire", null), ("Grafana", null)]);
     }
 
     [Fact]
@@ -90,8 +91,15 @@ public sealed class SessaoEndpointsTests(Infraestrutura infraestrutura)
         var doAdmin = await PedirAsync(host, SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin), 200);
 
         var respostaSemHubAdmin = await TudoAsync(semHubAdmin);
-        foreach (var proibido in new[] { SessaoTeste.AccessToken, SessaoTeste.RefreshToken, SessaoTeste.IdToken, TokenDoPainel, "17044", "Painel do Aspire" })
+        foreach (var proibido in new[] { SessaoTeste.AccessToken, SessaoTeste.RefreshToken, SessaoTeste.IdToken, TokenDoPainel, "17044", "localhost" })
             respostaSemHubAdmin.ShouldNotContain(proibido);
+        // Vai só o nome do link, sem endereço.
+        using (var json = JsonDocument.Parse(await semHubAdmin.ReadAsTextAsync()))
+        {
+            var link = json.RootElement.GetProperty("links").EnumerateArray().ShouldHaveSingleItem();
+            link.GetProperty("nome").GetString().ShouldBe("Painel do Aspire");
+            link.GetProperty("url").ValueKind.ShouldBe(JsonValueKind.Null);
+        }
         // Para o admin vai o link, mas nenhum token da sessão.
         var respostaDoAdmin = await TudoAsync(doAdmin);
         respostaDoAdmin.ShouldContain(TokenDoPainel);
