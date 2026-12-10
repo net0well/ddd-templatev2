@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using MudBlazor.Services;
@@ -46,12 +47,16 @@ public static class DependencyInjection
         builder.Services.AddCascadingAuthenticationState();
         builder.Services.AddHealthChecks();
         builder.Services.AddHttpForwarder();
+        builder.Services.Configure<ForwardedHeadersOptions>(opcoes => ConfigurarProxyConfiavel(opcoes, builder.Configuration));
 
         return builder;
     }
 
     public static WebApplication UseIntegrationHubWeb(this WebApplication app)
     {
+        // Atrás do ingress, o esquema e o IP do navegador vêm dos cabeçalhos dele: o login monta o redirect_uri em https.
+        app.UseForwardedHeaders();
+
         // Fora do Development, erro não tratado vira a página de erro, sem pilha. Sem páginas de status: 401 e 403 das
         // chamadas repassadas continuam sem corpo.
         if (!app.Environment.IsDevelopment())
@@ -210,6 +215,21 @@ public static class DependencyInjection
                 opcoes.UseRequestInterceptor($"(req) => {{ req.headers['{ApiForwardingTransform.CabecalhoCsrf}'] = '1'; return req; }}");
             })
             .RequireAuthorization(Politicas.HubAdmin);
+    }
+
+    private static void ConfigurarProxyConfiavel(ForwardedHeadersOptions opcoes, IConfiguration configuracao)
+    {
+        var redes = configuracao.GetSection("Seguranca:ProxyConfiavel:Redes").Get<string[]>() ?? [];
+
+        opcoes.KnownProxies.Clear();
+        opcoes.KnownIPNetworks.Clear();
+        foreach (var rede in redes)
+            opcoes.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(rede));
+
+        // Com as duas listas vazias o middleware confiaria em qualquer origem; sem rede configurada, os cabeçalhos são ignorados.
+        opcoes.ForwardedHeaders = redes.Length > 0
+            ? ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+            : ForwardedHeaders.None;
     }
 
     // Anônimo e sem checar nada: responde só Healthy enquanto o processo está de pé.

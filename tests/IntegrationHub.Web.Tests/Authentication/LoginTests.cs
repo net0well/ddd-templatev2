@@ -1,3 +1,4 @@
+using System.Net;
 using Alba;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -113,6 +114,36 @@ public sealed class LoginTests(Infraestrutura infraestrutura, WebTeste web) : IC
         falhaNaProducao.Message.ShouldContain("HTTPS");
         OpcoesDoOidc(producaoComHttps).RequireHttpsMetadata.ShouldBeTrue();
         OpcoesDoOidc(desenvolvimento).RequireHttpsMetadata.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task DeveUsarOsCabecalhosDoProxySoDaRedeConfiavel_QuandoEstiverAtrasDoIngress()
+    {
+        await using var comRede = await WebTeste.IniciarAsync(infraestrutura, builder => builder.UseSetting("Seguranca:ProxyConfiavel:Redes:0", "10.0.0.0/8"));
+
+        var pelaRedeConfiavel = await DesafioPeloProxyAsync(comRede, ipDoProxy: "10.1.2.3");
+        var deForaDaRede = await DesafioPeloProxyAsync(comRede, ipDoProxy: "192.0.2.10");
+        var semRedeConfigurada = await DesafioPeloProxyAsync(web.Host, ipDoProxy: "10.1.2.3");
+
+        // O TLS termina no ingress: só pela rede dele o Web monta o redirect_uri em https e vê o IP do navegador.
+        pelaRedeConfiavel.ShouldBe(("https://localhost/signin-oidc", "203.0.113.7"));
+        deForaDaRede.ShouldBe(("http://localhost/signin-oidc", "192.0.2.10"));
+        semRedeConfigurada.ShouldBe(("http://localhost/signin-oidc", "10.1.2.3"));
+    }
+
+    private static async Task<(string? RedirectUri, string? IpDoCliente)> DesafioPeloProxyAsync(IAlbaHost host, string ipDoProxy)
+    {
+        var desafio = await host.Scenario(cenario =>
+        {
+            cenario.Get.Url("/rest");
+            cenario.ConfigureHttpContext(contexto => contexto.Connection.RemoteIpAddress = IPAddress.Parse(ipDoProxy));
+            cenario.WithRequestHeader("X-Forwarded-Proto", "https");
+            cenario.WithRequestHeader("X-Forwarded-For", "203.0.113.7");
+            cenario.StatusCodeShouldBe(302);
+        });
+        var autorizacao = QueryHelpers.ParseQuery(new Uri(desafio.Context.Response.Headers.Location.ToString()).Query);
+
+        return (autorizacao["redirect_uri"].ToString(), desafio.Context.Connection.RemoteIpAddress?.ToString());
     }
 
     private Task<IAlbaHost> IniciarEmProducaoAsync(Action<IWebHostBuilder>? configurar = null) =>
