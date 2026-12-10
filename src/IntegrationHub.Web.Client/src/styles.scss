@@ -163,6 +163,40 @@ body {
   color: var(--ih-texto-secundario);
 }
 
+// Cartão das páginas de aviso: a borda e o ícone da linha ficam da cor do tipo.
+.painel-aviso {
+  box-sizing: border-box;
+  max-width: 760px;
+  border-left: 3px solid var(--ih-cor-aviso);
+
+  p {
+    margin: 0 0 8px;
+  }
+}
+
+.painel-aviso-erro {
+  --ih-cor-aviso: var(--ih-erro);
+}
+
+.painel-aviso-atencao {
+  --ih-cor-aviso: var(--ih-atencao);
+}
+
+// Do alto da linha do texto, sem deixá-la mais alta.
+.mat-icon.icone-linha {
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  font-size: 20px;
+  line-height: 20px;
+  vertical-align: top;
+  color: var(--ih-cor-aviso);
+}
+
+.secundario {
+  color: var(--ih-texto-secundario);
+}
+
 // Situação em texto, com um ponto da cor dela antes: a cor nunca diz a situação sozinha.
 .situacao {
   display: inline-flex;
