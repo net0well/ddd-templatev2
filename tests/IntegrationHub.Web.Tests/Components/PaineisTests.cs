@@ -144,14 +144,16 @@ public sealed class PaineisTests : BunitContext
     [Fact]
     public void DeveDesenharUmaLinhaPorDependenciaComAHora_QuandoMontarOGrafico()
     {
-        var (_, historico) = Sessao(
+        var (status, historico) = Sessao(
             Respondida(0, Conectada("PostgreSQL", 12), Conectada("RabbitMQ", 8)),
             ApiSemResposta(1),
             Respondida(2, Conectada("PostgreSQL", 10), ComErro("RabbitMQ", 3002)));
         // O gráfico se desenha depois de o navegador informar o tamanho do quadro.
         JSInterop.Setup<ElementSize>("mudObserveElementSize", _ => true).SetResult(new ElementSize { Width = 700, Height = 300 });
 
-        var grafico = Render<GraficoTempoResposta>(parametros => parametros.Add(componente => componente.Historico, historico));
+        var grafico = Render<GraficoTempoResposta>(parametros => parametros
+            .Add(componente => componente.Historico, historico)
+            .Add(componente => componente.Janela, status.JanelaDoHistorico));
         grafico.WaitForAssertion(() => grafico.FindAll(".mud-chart-legend-item").Count.ShouldBe(2));
 
         grafico.Find(".painel-titulo").TextContent.ShouldBe("Tempo de resposta (ms) · últimos 30 min desta aba");
@@ -163,10 +165,12 @@ public sealed class PaineisTests : BunitContext
     [Fact]
     public void DeveDesenharOGraficoSemLinhas_QuandoAApiNuncaTiverRespondido()
     {
-        var (_, historico) = Sessao(ApiSemResposta(0));
+        var (status, historico) = Sessao(ApiSemResposta(0));
         JSInterop.Setup<ElementSize>("mudObserveElementSize", _ => true).SetResult(new ElementSize { Width = 700, Height = 300 });
 
-        var grafico = Render<GraficoTempoResposta>(parametros => parametros.Add(componente => componente.Historico, historico));
+        var grafico = Render<GraficoTempoResposta>(parametros => parametros
+            .Add(componente => componente.Historico, historico)
+            .Add(componente => componente.Janela, status.JanelaDoHistorico));
         grafico.WaitForAssertion(() => grafico.FindAll(".mud-charts-gridlines-yaxis path").ShouldNotBeEmpty());
 
         grafico.Find(".painel-titulo").TextContent.ShouldBe("Tempo de resposta (ms) · últimos 30 min desta aba");
@@ -185,9 +189,11 @@ public sealed class PaineisTests : BunitContext
                 _ => Respondida(indice, Conectada("PostgreSQL", 12), Conectada("RabbitMQ", 8), Conectada("Keycloak", 41)),
             })
             .ToArray();
-        var (_, historico) = Sessao(verificacoes);
+        var (status, historico) = Sessao(verificacoes);
 
-        var painel = Render<HistoricoVerificacoes>(parametros => parametros.Add(componente => componente.Historico, historico));
+        var painel = Render<HistoricoVerificacoes>(parametros => parametros
+            .Add(componente => componente.Historico, historico)
+            .Add(componente => componente.Janela, status.JanelaDoHistorico));
 
         painel.Find(".painel-titulo").TextContent.ShouldBe("Histórico das verificações · últimos 30 min desta aba");
         painel.FindAll(".historico-nome").Select(Texto).ShouldBe(["PostgreSQL", "RabbitMQ", "Keycloak"]);

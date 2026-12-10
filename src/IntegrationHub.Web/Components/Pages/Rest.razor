@@ -41,9 +41,9 @@
     <PainelResumo Painel="_painel" Historico="_historico" />
     <div class="grade">
         <TabelaDependencias Painel="_painel" Historico="_historico" />
-        <GraficoTempoResposta Historico="_historico" />
+        <GraficoTempoResposta Historico="_historico" Janela="@_painel.JanelaDoHistorico" />
     </div>
-    <HistoricoVerificacoes Historico="_historico" />
+    <HistoricoVerificacoes Historico="_historico" Janela="@_painel.JanelaDoHistorico" />
 }
 
 @code {

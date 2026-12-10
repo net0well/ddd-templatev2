@@ -6,7 +6,8 @@ namespace IntegrationHub.Web.Status;
 // os valores que não dá para calcular (nenhuma verificação ou nenhuma resposta da Api) voltam nulos.
 public sealed class HistoricoSessao
 {
-    private const int Limite = 60;
+    public const int Limite = 60;
+
     private const int PosicoesEntreHoras = 20;
     private const int PosicoesLivresAntesDeAgora = 12;
     private static readonly NumberFormatInfo VirgulaDecimal = new() { NumberDecimalSeparator = "," };

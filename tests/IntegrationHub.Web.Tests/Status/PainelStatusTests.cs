@@ -1,5 +1,8 @@
 using System.Globalization;
+using Bunit;
+using IntegrationHub.Web.Components.Status;
 using IntegrationHub.Web.Status;
+using MudBlazor.Services;
 
 namespace IntegrationHub.Web.Tests.Status;
 
@@ -146,6 +149,34 @@ public sealed class PainelStatusTests
         Painel(null, TimeSpan.FromSeconds(90)).Aviso.ShouldBe("Não foi possível consultar a Api. Nova tentativa em 1 min 30 s.");
         Painel(null, TimeSpan.FromMinutes(10)).Aviso.ShouldBe("Não foi possível consultar a Api. Nova tentativa em 10 min.");
         Painel(Status(), TimeSpan.FromSeconds(90)).IntervaloDeAtualizacao.ShouldBe("1 min 30 s");
+    }
+
+    [Fact]
+    public void DeveDizerAJanelaDoHistorico_QuandoOIntervaloMudar()
+    {
+        using var tela = new BunitContext();
+        tela.JSInterop.Mode = JSRuntimeMode.Loose;
+        tela.Services.AddMudServices();
+        var historico = new HistoricoSessao();
+        historico.Registrar(new ResultadoConsulta(SituacaoConsulta.Ok, Status(Conectada("PostgreSQL", 12)), VerificadoEm));
+        var aCada5Segundos = Painel(Status(), TimeSpan.FromSeconds(5));
+        var aCada10Minutos = Painel(null, TimeSpan.FromMinutes(10));
+
+        var grafico = tela.Render<GraficoTempoResposta>(parametros => parametros
+            .Add(componente => componente.Historico, historico)
+            .Add(componente => componente.Janela, aCada5Segundos.JanelaDoHistorico));
+        var verificacoes = tela.Render<HistoricoVerificacoes>(parametros => parametros
+            .Add(componente => componente.Historico, historico)
+            .Add(componente => componente.Janela, aCada10Minutos.JanelaDoHistorico));
+
+        // 60 verificações guardadas vezes o intervalo; com 30 s, o texto de sempre.
+        Painel(Status(), TimeSpan.FromSeconds(30)).JanelaDoHistorico.ShouldBe("últimos 30 min");
+        aCada5Segundos.JanelaDoHistorico.ShouldBe("últimos 5 min");
+        Painel(Status(), TimeSpan.FromMinutes(1)).JanelaDoHistorico.ShouldBe("últimas 1 h");
+        Painel(Status(), TimeSpan.FromSeconds(90)).JanelaDoHistorico.ShouldBe("últimas 1 h 30 min");
+        aCada10Minutos.JanelaDoHistorico.ShouldBe("últimas 10 h");
+        grafico.Find(".painel-titulo").TextContent.ShouldBe("Tempo de resposta (ms) · últimos 5 min desta aba");
+        verificacoes.Find(".painel-titulo").TextContent.ShouldBe("Histórico das verificações · últimas 10 h desta aba");
     }
 
     [Fact]

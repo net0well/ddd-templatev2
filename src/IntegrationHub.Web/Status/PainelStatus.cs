@@ -16,6 +16,8 @@ public sealed class PainelStatus(ResultadoConsulta resultado, TimeSpan intervalo
 
     public string IntervaloDeAtualizacao { get; } = FormatarIntervalo(intervaloDeAtualizacao);
 
+    public string JanelaDoHistorico { get; } = FormatarJanela(intervaloDeAtualizacao * HistoricoSessao.Limite);
+
     public IReadOnlyList<LinhaDependencia> Dependencias { get; } = resultado.Status?.Dependencias
         .Select(dependencia => new LinhaDependencia(
             dependencia.Nome,
@@ -95,6 +97,18 @@ public sealed class PainelStatus(ResultadoConsulta resultado, TimeSpan intervalo
             return $"{intervalo.Seconds} s";
 
         return intervalo.Seconds == 0 ? $"{minutos} min" : $"{minutos} min {intervalo.Seconds} s";
+    }
+
+    // O tempo que as verificações guardadas cobrem: "últimos 30 min", "últimas 1 h", "últimas 1 h 30 min".
+    private static string FormatarJanela(TimeSpan janela)
+    {
+        var minutos = (int)janela.TotalMinutes;
+        if (minutos < 60)
+            return $"últimos {minutos} min";
+
+        var horas = minutos / 60;
+
+        return minutos % 60 == 0 ? $"últimas {horas} h" : $"últimas {horas} h {minutos % 60} min";
     }
 
     // "Produção (Production)"; sem rótulo em português, só o nome.

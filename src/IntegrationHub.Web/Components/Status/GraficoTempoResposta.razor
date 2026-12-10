@@ -1,7 +1,7 @@
 @using IntegrationHub.Web.Status
 
 <section class="painel">
-    <h2 class="painel-titulo">Tempo de resposta (ms) · últimos 30 min desta aba</h2>
+    <h2 class="painel-titulo">Tempo de resposta (ms) · @Janela desta aba</h2>
     <div class="painel-corpo grafico">
         <MudChart T="double" ChartType="ChartType.Line" ChartSeries="_series" ChartLabels="_rotulos" ChartOptions="_opcoes"
                   Width="100%" Height="240px" MatchBoundsToSize="true" />
@@ -15,6 +15,10 @@
 
     [Parameter, EditorRequired]
     public HistoricoSessao Historico { get; set; } = default!;
+
+    // "últimos 30 min": o tempo que as verificações guardadas cobrem.
+    [Parameter, EditorRequired]
+    public string Janela { get; set; } = default!;
 
     // O gráfico de linha não aceita ponto vazio: a dependência que não veio numa verificação aparece com 0 ms.
     protected override void OnParametersSet()
