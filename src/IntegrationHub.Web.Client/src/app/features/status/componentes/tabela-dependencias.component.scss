@@ -32,6 +32,11 @@ th {
   white-space: nowrap;
 }
 
+// No alto da linha, a situação não a deixa mais alta que as outras.
+td .situacao {
+  vertical-align: top;
+}
+
 tbody tr:hover td {
   background: var(--ih-tabela-hover);
 }

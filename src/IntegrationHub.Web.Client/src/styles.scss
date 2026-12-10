@@ -101,6 +101,38 @@ body {
   font: var(--mat-sys-body-medium);
 }
 
+// Cabeçalho das páginas: trilha, título e, à direita, as ações da página.
+.cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ih-borda);
+}
+
+.trilha {
+  display: flex;
+  gap: 6px;
+  font-size: 0.78rem;
+  line-height: 1.43;
+  color: var(--ih-texto-secundario);
+}
+
+.trilha-sep {
+  opacity: 0.6;
+}
+
+.titulo {
+  margin: 2px 0 0;
+  color: var(--ih-texto);
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.43;
+}
+
 // Painéis das páginas: quadro com título e corpo, usado pelas telas de todas as áreas.
 .painel {
   min-width: 0;
@@ -118,7 +150,7 @@ body {
   color: var(--ih-texto);
   font-size: 0.8rem;
   font-weight: 700;
-  line-height: 1.5;
+  line-height: 1.43;
 }
 
 .painel-corpo {
