@@ -47,6 +47,7 @@ public static class DependencyInjection
         builder.Services.AddSingleton(TimeProvider.System);
         AdicionarAutenticacao(builder);
         builder.Services.AddHealthChecks();
+        builder.Services.AddRouting(opcoes => opcoes.ConstraintMap.Add(RotaAppConstraint.Nome, typeof(RotaAppConstraint)));
         builder.Services.AddHttpForwarder();
         builder.Services.Configure<ForwardedHeadersOptions>(opcoes => ConfigurarProxyConfiavel(opcoes, builder.Configuration));
 

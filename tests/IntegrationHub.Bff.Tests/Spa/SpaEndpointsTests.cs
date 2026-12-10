@@ -109,6 +109,35 @@ public sealed class SpaEndpointsTests(Infraestrutura infraestrutura, BffTeste bf
     }
 
     [Fact]
+    public async Task DeveEntregarOIndex_QuandoARotaTiverPontoNoUltimoTrecho()
+    {
+        var sessao = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.SoHubAdmin);
+        string[] extensoesDoBuild =
+        [
+            ".js", ".mjs", ".css", ".map", ".woff", ".woff2", ".ttf", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".ico", ".txt",
+            ".json", ".webmanifest",
+        ];
+
+        // Um login com ponto (joao.silva) ou um trecho com ponto é rota do app, não arquivo.
+        foreach (var rota in new[] { "/usuarios/joao.silva", "/rest.antiga", "/usuarios/joao.silva?aba=dados" })
+        {
+            var resultado = await AbrirAsync(rota, sessao, 200);
+
+            (await resultado.ReadAsTextAsync()).ShouldBe(Infraestrutura.IndexDoApp, rota);
+            resultado.Context.Response.ContentType.ShouldNotBeNull().ShouldStartWith("text/html", customMessage: rota);
+            resultado.Context.Response.Headers.CacheControl.ToString().ShouldBe("no-cache", rota);
+        }
+        // Arquivo do build que não existe: 404, sem o app no lugar.
+        foreach (var arquivo in extensoesDoBuild.Select(extensao => "/nao-existe" + extensao)
+                     .Concat(["/media/nao-existe.woff2", "/chunk-NAOEXIST.JS"]))
+        {
+            var resultado = await AbrirAsync(arquivo, sessao, 404);
+
+            (await resultado.ReadAsTextAsync()).ShouldNotContain("ih-root", customMessage: arquivo);
+        }
+    }
+
+    [Fact]
     public async Task DeveResponder404ComSessaoE401SemSessao_QuandoOCaminhoBffNaoExistir()
     {
         var admin = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.SoHubAdmin);

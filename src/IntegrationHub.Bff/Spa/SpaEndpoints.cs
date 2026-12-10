@@ -24,9 +24,9 @@ public static partial class SpaEndpoints
         app.Map("/bff/{**resto}", () => TypedResults.NotFound()).RequireAuthorization(Politicas.SessaoApi);
         // Toda rota que o servidor não atende recebe o index.html; o roteador do Angular escolhe a tela. No
         // desenvolvimento, tudo o que o servidor não atende (rotas, arquivos e o WebSocket da recarga ao salvar) vai para
-        // o ng serve, sem o cookie da sessão.
+        // o ng serve, sem o cookie da sessão: os arquivos do app só existem nele.
         IEndpointConventionBuilder doApp = urlDesenvolvimento is null
-            ? app.MapFallbackToFile(Index, arquivos)
+            ? app.MapFallbackToFile($"{{*caminho:{RotaAppConstraint.Nome}}}", Index, arquivos)
             : app.MapForwarder("/{**caminho}", urlDesenvolvimento, transformacao => transformacao.AddRequestHeaderRemove(HeaderNames.Cookie))
                 .WithOrder(int.MaxValue);
         doApp.RequireAuthorization();
