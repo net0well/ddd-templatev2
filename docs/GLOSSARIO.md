@@ -15,10 +15,11 @@ acrescente-o aqui.
 | **Health checks** | Rotas anônimas que a plataforma consulta: `/alive` (o processo responde) e `/health` (PostgreSQL, RabbitMQ e Keycloak respondem), só com `Healthy` ou `Unhealthy` |
 | **Status da aplicação** | `GET /api/v1/status`: aplicação, ambiente, versão com o commit, data do build, situação de cada dependência (`Conectado` ou `Erro`) e os conectores instalados. Só com o papel `hub.admin` |
 | **Conectores (no status)** | Lista `conectores` do status: os conectores ligados à Api, tirados dos assemblies `IntegrationHub.Connectors.<Nome>`, sem health check e sem chamar o sistema externo |
-| **`hub.admin`** | Papel do Keycloak para a parte administrativa: status, tela do Swagger do Web (em `Development` e `Production`) e painel do Hangfire (Fase 4). Não dá acesso aos dados do CRM |
-| **Projeto Web** | `IntegrationHub.Web` (Blazor Interactive Server), terceiro processo: página `/rest` com o status, tela do Swagger e, na Fase 4, o painel do Hangfire, com login pelo Keycloak ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md), [ADR-0038](adr/0038-projeto-web-administrativo.md)) |
-| **Circuito** | No Blazor Interactive Server, a conexão SignalR e o estado de uma aba aberta no servidor; cada aba tem o seu |
-| **Repasse** | No projeto Web, a passagem das chamadas da tela do Swagger para a Api (YARP), com o token do usuário no lugar do cookie |
+| **`hub.admin`** | Papel do Keycloak para a parte administrativa: status, tela do Swagger do Bff (em `Development` e `Production`) e painel do Hangfire (Fase 4). Não dá acesso aos dados do CRM |
+| **BFF** | *Backend for frontend*: o `IntegrationHub.Bff`, terceiro processo, host sem telas que faz o login no Keycloak, guarda a sessão em cookie, entrega o app Angular e repassa as chamadas dele para a Api com o token do usuário, que nunca vai para o navegador; serve também a tela do Swagger e, na Fase 4, o painel do Hangfire ([ADR-0040](adr/0040-front-end-angular-com-bff.md)) |
+| **App Angular** | `IntegrationHub.Web`, o front-end: página `/rest` com o status, menu, tema e páginas de aviso. Roda no navegador e fala só com o Bff ([ADR-0040](adr/0040-front-end-angular-com-bff.md)) |
+| **Sessão do app** | `GET /bff/sessao`: login, papéis, ambiente, intervalo de atualização, token antiforgery do logout e links de observabilidade (a URL só para `hub.admin`), carregados uma vez na subida do app |
+| **Repasse** | No Bff, a passagem das chamadas do app e da tela do Swagger para a Api (YARP), com o token do usuário no lugar do cookie |
 | **Entidade** | Classe do domínio com identidade (`Id`) e métodos que mudam o estado respeitando as regras. Ex.: `Conta`, `AtualizacaoEmLote` |
 | **Regra (`IBusinessRule`)** | Classe pequena que diz se uma condição de negócio foi violada; a entidade a verifica com `CheckRule` antes de mudar |
 | **Repositório** | Port de escrita de uma entidade (`I<Entidade>Repository`): busca para alterar e adiciona. Sem genérico e sem `SaveChanges` |

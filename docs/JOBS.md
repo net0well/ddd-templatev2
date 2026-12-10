@@ -12,7 +12,7 @@ O Hangfire cuida **só do trabalho por horário** (recorrente ou agendado). O tr
 | Processo | Papel no Hangfire |
 |---|---|
 | `IntegrationHub.Jobs` | **Servidor**: executa os jobs e registra os recorrentes na subida |
-| `IntegrationHub.Web` | **Painel** em `/hangfire`, com login pelo Keycloak e o papel `hub.admin`, na Fase 4 ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md), [ADR-0038](adr/0038-projeto-web-administrativo.md)). Não executa jobs |
+| `IntegrationHub.Bff` | **Painel** em `/hangfire`, com login pelo Keycloak e o papel `hub.admin`, na Fase 4 ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md), [ADR-0040](adr/0040-front-end-angular-com-bff.md)). Não executa jobs |
 
 Os dois usam o mesmo armazenamento: o PostgreSQL da aplicação, no schema `hangfire` (Hangfire.PostgreSql). As tabelas
 são criadas pela própria biblioteca.
@@ -90,7 +90,7 @@ public static class AgendaDeJobs
 
 ## 5. Configuração
 
-**Infrastructure/DependencyInjection.cs (usado pelo Jobs e pelo Web):**
+**Infrastructure/DependencyInjection.cs (usado pelo Jobs):**
 
 ```csharp
 public static IServiceCollection AddArmazenamentoHangfire(this IServiceCollection services, IConfiguration configuracao) =>
@@ -115,18 +115,19 @@ builder.Services.AddHangfireServer(opcoes => opcoes.WorkerCount = 5);
   a opção e aplicar o script da biblioteca ([ROADMAP.md](ROADMAP.md#decisões-em-aberto)).
 - **Atraso:** a fila do Hangfire é consultada a cada 15 s (padrão), o que não afeta jobs por horário.
 
-**Web (só o painel, Fase 4):** o projeto Web usa o mesmo armazenamento (schema `hangfire`), sem `AddHangfireServer`, e
-mapeia o painel. Como o Web não referencia nenhum projeto de `src/` ([ADR-0038](adr/0038-projeto-web-administrativo.md)),
-a forma de registrar esse armazenamento no Web (sem o `AddArmazenamentoHangfire` do `Infrastructure`, ou com um ADR que
-mude a regra) é decidida na Fase 4 ([ROADMAP.md](ROADMAP.md#decisões-em-aberto)).
+**Bff (só o painel, Fase 4):** o Bff usa o mesmo armazenamento (schema `hangfire`), sem `AddHangfireServer`, e mapeia o
+painel. Como o Bff não referencia nenhum projeto de `src/` ([ADR-0040](adr/0040-front-end-angular-com-bff.md)), a forma
+de registrar esse armazenamento no Bff (sem o `AddArmazenamentoHangfire` do `Infrastructure`, ou com um ADR que mude a
+regra) é decidida na Fase 4 ([ROADMAP.md](ROADMAP.md#decisões-em-aberto)).
 
-## 6. Painel no projeto Web
+## 6. Painel no Bff
 
-- **Acesso:** login OIDC pelo Keycloak e papel `hub.admin`, pela policy `HubAdmin` do próprio Web. Não há usuário nem
-  senha do painel na configuração.
+- **Acesso:** login OIDC pelo Keycloak e papel `hub.admin`, pela policy `HubAdmin` do próprio Bff. Não há usuário nem
+  senha do painel na configuração. O painel é a página pronta da biblioteca, servida pelo Bff fora do app Angular, como
+  a tela do Swagger.
 - **Filtro padrão do Hangfire:** sem um filtro de autorização próprio, o painel só aceita acesso da própria máquina;
-  atrás de um proxy ou em container ele fica bloqueado. O Web troca esse filtro pela policy `HubAdmin`.
-- **Banco:** usuário restrito ao schema `hangfire`; o Web não executa jobs.
+  atrás de um proxy ou em container ele fica bloqueado. O Bff troca esse filtro pela policy `HubAdmin`.
+- **Banco:** usuário restrito ao schema `hangfire`; o Bff não executa jobs.
 - **HTTPS obrigatório fora do dev** e `DisplayStorageConnectionString = false`.
 - **Disparo manual:** pelo painel dá para rodar um job recorrente na hora ("Trigger now"), útil para testar o
   sincronismo agendado.

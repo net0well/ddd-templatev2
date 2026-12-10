@@ -8,10 +8,11 @@ Logs, traces e métricas com **OpenTelemetry**, enviados por **OTLP** para **Gra
 ```
 IntegrationHub.Api ──┐                       ┌─► Loki        (logs)    ─┐
 IntegrationHub.Jobs ─┼─ OTLP ─► OpenTelemetry ├─► Tempo       (traces)  ─┼─► Grafana (uma tela)
-IntegrationHub.Web ──┘          Collector     └─► Prometheus  (métricas) ─┘
+IntegrationHub.Bff ──┘          Collector     └─► Prometheus  (métricas) ─┘
 ```
 
-Cada processo se identifica pelo nome do serviço: `integrationhub-api`, `integrationhub-jobs` e `integrationhub-web`.
+Cada processo se identifica pelo nome do serviço: `integrationhub-api`, `integrationhub-jobs` e `integrationhub-bff`. O
+app Angular roda no navegador e não manda telemetria; as chamadas dele aparecem nos traces do Bff.
 
 | Peça | Papel |
 |---|---|
@@ -54,8 +55,9 @@ O `GET /api/v1/status` (papel `hub.admin`) usa os mesmos checks e mostra a situa
 conectores não têm health check (o Salesforce não entra no `/health` nem nas dependências do status), para não gastar
 cota de API; o status só lista os conectores instalados.
 
-O `IntegrationHub.Web` tem só o `/alive` (anônimo, sem checar nada). A situação da Api e das dependências aparece na
-página `/rest`, que consulta o `GET /api/v1/status` a cada 30 s com o token de quem está logado.
+O `IntegrationHub.Bff` tem só o `/alive` (anônimo, sem checar nada). A situação da Api e das dependências aparece na
+página `/rest` do app, que consulta o `GET /api/v1/status` pelo repasse do Bff a cada 30 s, com o token de quem está
+logado.
 
 **Query string mascarada:** as instrumentações de ASP.NET Core e HttpClient mascaram os valores da query string por
 padrão. O SOQL vai na URL e pode ter nomes e e-mails, então **essa máscara não é desligada**.
@@ -82,8 +84,9 @@ logger.LogInformation(
 - **Dados pessoais:** nunca nos logs. Só IDs, totais e status; nunca SOQL com valores, CSV ou corpo de resposta.
 - **Ruído:** `Microsoft.*` e `System.*` ficam em `Warning` no `appsettings.json` (só o `Microsoft.Hosting.Lifetime` fica em
   `Information`). Sem isso, o EF Core registra o SQL de cada health check em `Information`.
-- **YARP no Web:** a categoria `Yarp` fica em `Warning`, num filtro do `DependencyInjection.cs` do Web. Em `Information`,
-  o YARP registra o caminho de cada chamada repassada pela tela do Swagger, com a query, que pode trazer dado pessoal.
+- **YARP no Bff:** a categoria `Yarp` fica em `Warning`, num filtro do `DependencyInjection.cs` do Bff. Em `Information`,
+  o YARP registra o caminho de cada chamada repassada pelo app e pela tela do Swagger, com a query, que pode trazer dado
+  pessoal.
 - **`traceId`:** vai em todo log automaticamente.
 
 ## 4. Métricas da aplicação
@@ -155,7 +158,7 @@ builder.Logging.AddOpenTelemetry(logs =>
 ```
 
 - **Onde fica:** no `DependencyInjection.cs` da Api; o Jobs tem o mesmo, com o serviço `integrationhub-jobs` e as fontes
-  do Hangfire. O Web registra o serviço `integrationhub-web`, só com as instrumentações de ASP.NET Core, HttpClient e
+  do Hangfire. O Bff registra o serviço `integrationhub-bff`, só com as instrumentações de ASP.NET Core, HttpClient e
   runtime (sem banco nem Wolverine), os logs pelo OpenTelemetry e o filtro `Yarp` em `Warning`.
 - **Destino:** o endpoint OTLP vem da variável padrão `OTEL_EXPORTER_OTLP_ENDPOINT`, que o Aspire preenche. Sem ela,
   o exportador tenta `localhost:4317` e o processo demora a parar por causa das novas tentativas; nos testes, a variável
@@ -170,13 +173,14 @@ builder.Logging.AddOpenTelemetry(logs =>
 | Desenvolvimento | Dashboard do Aspire (padrão) e, opcionalmente, o container `grafana/otel-lgtm` (Collector, Loki, Tempo, Prometheus e Grafana numa imagem, feita para dev e teste) para montar e testar os painéis |
 | Produção | Collector + Loki + Tempo + Prometheus + Grafana auto-hospedados, ou a mesma pilha no Grafana Cloud. A aplicação não muda: só o endpoint OTLP |
 
-**Links no Web:** o menu do Web mostra os links de `Observabilidade:Links` (lista de `Nome` e `Url` absoluta `http` ou
-`https`, validada na subida), abertos em nova aba, na seção "Ferramentas", depois do Swagger. No `Development`, o
+**Links no app:** o menu do app mostra os links de `Observabilidade:Links` do Bff (lista de `Nome` e `Url` absoluta
+`http` ou `https`, validada na subida), abertos em nova aba, na seção "Ferramentas", depois do Swagger; a URL só chega
+pelo `/bff/sessao` a quem tem `hub.admin`. No `Development`, o
 `appsettings.Development.json` traz o "Painel do Aspire", e o AppHost troca esse link pela URL de login do painel, que
 já entra autenticado ([DESENVOLVIMENTO-LOCAL.md](DESENVOLVIMENTO-LOCAL.md#3-apphost)). Em produção, o link do Grafana
 entra em "Ferramentas" pela configuração `Observabilidade:Links` do ambiente (por exemplo, as variáveis
 `Observabilidade__Links__0__Nome` e `Observabilidade__Links__0__Url`), sem mudar código. O Grafana de produção usa o
-mesmo Keycloak (OAuth genérico): quem entrou no Web com `hub.admin` abre o Grafana já autenticado, como Admin, e quem
+mesmo Keycloak (OAuth genérico): quem entrou no app com `hub.admin` abre o Grafana já autenticado, como Admin, e quem
 não tem o papel não entra ([ROADMAP.md](ROADMAP.md#fase-5-endurecimento)).
 
 **Retenção sugerida:** logs por 30 dias, traces por 7 dias e métricas por 90 dias. A definição final fica para a Fase 5.

@@ -2,9 +2,9 @@
 
 As decisões estão nos ADRs [0022](adr/0022-organizacao-do-codigo.md), [0023](adr/0023-injecao-por-interfaces-de-ciclo-de-vida.md),
 [0024](adr/0024-nomes-em-portugues.md), [0025](adr/0025-timeprovider-e-guid-v7.md),
-[0030](adr/0030-salesforce-fora-da-transacao.md), [0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md) e
-[0039](adr/0039-regras-de-nomes.md). O passo a passo de cada tipo de mudança está no
-[GUIA-DE-IMPLEMENTACAO.md](GUIA-DE-IMPLEMENTACAO.md).
+[0030](adr/0030-salesforce-fora-da-transacao.md), [0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md),
+[0039](adr/0039-regras-de-nomes.md) e, no front-end, [0040](adr/0040-front-end-angular-com-bff.md). O passo a passo de
+cada tipo de mudança está no [GUIA-DE-IMPLEMENTACAO.md](GUIA-DE-IMPLEMENTACAO.md).
 
 ## 1. Regras gerais
 
@@ -56,8 +56,10 @@ As regras completas, com os motivos, estão no [ADR-0039](adr/0039-regras-de-nom
   nada de `Utils`.
 - **R7. HttpClient tipado:** `<Assunto>Client`.
 - **R8. Classe e interface** diferem só pelo `I` (`IStatusService` e `StatusService`).
-- **R9. Blazor:** componente e página com substantivo em português (`MenuLateral`, `AcessoNegado`); layout termina em
-  `Layout`; peça igual à de um exemplo oficial leva o nome do exemplo.
+- **R9. Angular:** componente `<Nome>Component` e serviço `<Assunto>Service`, com o negócio em português
+  (`PainelResumoComponent`, `StatusService`); guard e interceptor são funções em camelCase (`papelGuard`,
+  `csrfInterceptor`); arquivos e pastas em kebab-case (`painel-resumo.component.ts`, `historico-sessao.ts`); peça igual à
+  de um exemplo oficial leva o nome do exemplo ([seção 14](#14-front-end-angular)).
 - **R10. Records e enums:** record de transporte `<Assunto>Dto`; record de tela ou resultado com substantivo em
   português (R4); enum no singular, sem `Enum`.
 - **R11. Pastas:** técnicas em inglês (`Authentication/`, `Options/`, `Navigation/`); de assunto em português
@@ -82,7 +84,7 @@ As regras completas, com os motivos, estão no [ADR-0039](adr/0039-regras-de-nom
 | Serviço com interface | `I<Assunto>Service`, `<Assunto>Service` | `IStatusService`, `StatusService` |
 | Classe estática de apoio | `<Assunto>Helper` | `SchemaHelper`, `LikeHelper` |
 | Métodos de extensão | `<TipoEstendido>Extensions` | `RuleBuilderExtensions`, `InjectableServicesExtensions` |
-| Layout do Blazor | `<Nome>Layout` | `MainLayout`, `ErroLayout` |
+| Componente e serviço do Angular | `<Nome>Component`, `<Assunto>Service`, arquivo em kebab-case | `PainelResumoComponent` (`painel-resumo.component.ts`), `StatusService` |
 | Peça genérica, sem negócio | Nome todo em inglês | `ConflictException`, `CookieOidcRefresher`, `RateLimitPolicies` |
 | Substantivo composto | Justaposição, núcleo primeiro, sem "de/da/do" | `ExecucaoSincronizacao`, `HistoricoSessao` |
 | Métodos | Verbo em português | `Criar`, `AplicarDoCrm`, `ObterPorIdsCrmAsync` |
@@ -970,14 +972,14 @@ O job é fino como um controller: só chama o mediator, e a regra fica no `Appli
 ```
 Api/Program.cs  ─► Api/DependencyInjection.cs  ─┬─► Application · Persistence · Infrastructure · Connectors.Salesforce
 Jobs/Program.cs ─► Jobs/DependencyInjection.cs ─┘
-Web/Program.cs  ─► Web/DependencyInjection.cs       (sem referência a outro projeto)
+Bff/Program.cs  ─► Bff/DependencyInjection.cs       (sem referência a outro projeto)
 ```
 
 | Projeto | O que registra |
 |---|---|
-| `Api` | Telemetria, health checks, autenticação, policies, rate limit, CORS, proxy confiável, controllers, ProblemDetails, versionamento, Swagger, Wolverine (sem consumir filas) e as camadas de baixo. O painel do Hangfire fica no projeto Web ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) |
+| `Api` | Telemetria, health checks, autenticação, policies, rate limit, CORS, proxy confiável, controllers, ProblemDetails, versionamento, Swagger, Wolverine (sem consumir filas) e as camadas de baixo. O painel do Hangfire fica no Bff ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) |
 | `Jobs` | Telemetria, servidor do Hangfire e jobs recorrentes, Wolverine (consumindo as filas) e as camadas de baixo |
-| `Web` | Telemetria, options validadas na subida, login (OIDC e cookie) com a renovação do token, policies, Razor Components interativos, MudBlazor, `HttpClient` do status, `/alive`, a tela do Swagger e o repasse do YARP. Registra os serviços um a um, sem as interfaces `IInject*`, porque não referencia o `Application` ([ADR-0038](adr/0038-projeto-web-administrativo.md)) |
+| `Bff` | Telemetria, options validadas na subida, login (OIDC e cookie) com a renovação do token, policies, `/alive`, a sessão do app (`/bff/sessao`), o logout com antiforgery, a entrega do app Angular, a página de erro, a tela do Swagger e o repasse do YARP. Registra os serviços um a um, sem as interfaces `IInject*`, porque não referencia o `Application` ([ADR-0040](adr/0040-front-end-angular-com-bff.md)) |
 | `Application` | Options (`SincronismoOptions`, `AtualizacoesEmLoteOptions`, `ExportacoesOptions`), idioma pt-BR do FluentValidation e `AddInjectableServices` do próprio assembly |
 | `Persistence` | `IntegrationHubDbContext` (integrado ao Wolverine) e `AddInjectableServices` |
 | `Infrastructure` | `ConfigurarWolverineComum` (validação, descoberta dos handlers e, a partir da Fase 3, persistência, RabbitMQ, filas e políticas de erro), armazenamento do Hangfire e `AddInjectableServices` (gerador de CSV) |
@@ -1011,7 +1013,58 @@ await host.RunAsync();
 
 `TimeProvider.System` é registrado nos dois executáveis. Nenhum `DependencyInjection.cs` aplica migration.
 
-## 14. Referências
+## 14. Front-end (Angular)
+
+O app Angular é o `IntegrationHub.Web`, um workspace do Angular CLI fora da `.slnx`, entregue pelo `IntegrationHub.Bff`.
+O token fica no Bff e nunca chega ao app ([ADR-0040](adr/0040-front-end-angular-com-bff.md)). Angular 22, com Angular
+Material.
+
+```
+src/app/
+├─ app.ts · app.html · app.scss · app.spec.ts · app.config.ts · app.routes.ts
+├─ core/        o que é do app inteiro: sessão, interceptors, guards, layout, menu e tema
+├─ shared/      apresentação reutilizável, sem regra de área (cartão de aviso e formatos)
+└─ features/
+   ├─ status/   status.routes.ts · pagina-status/ · dados/ · regras/ · componentes/
+   └─ avisos/   avisos.routes.ts · acesso-negado/ · nao-encontrada/
+```
+
+- **Três pastas em `src/app`:** `core/` para o que é do app inteiro, `shared/` para a apresentação reutilizável e
+  `features/<area>/` para cada área, com o `<area>.routes.ts`, carregada por rotas lazy no `app.routes.ts`. Nada solto
+  na raiz de `src/app` além dos `app.*` (componente raiz, configuração e rotas).
+- **Separações:**
+  - a página (`pagina-<nome>/`) é a dona do estado da tela e busca os dados por um serviço da própria área (`dados/`);
+  - o componente de apresentação (`componentes/`) só tem inputs e outputs;
+  - nenhum componente usa `HttpClient` direto: só os serviços;
+  - a regra de tela (cálculos, rótulos, formatos e "Sem dados") fica em TypeScript puro, em `regras/` ou em
+    `shared/formatos/`, sem importar o Angular, e é testada sem DOM.
+- **Angular atual:** componentes standalone, signals para o estado (`signal`, `computed`), `input()` e `output()`,
+  controle de fluxo nativo (`@if`, `@for`) e `inject()`. Sem `NgModule` e sem `any`. O `OnPush` é o padrão do Angular 22:
+  ninguém escreve `changeDetection`, e `ChangeDetectionStrategy.Eager` e `Default` são proibidos.
+- **Chamadas ao Bff:** o `csrfInterceptor` põe o `X-CSRF: 1` nas chamadas a `/api/` e `/bff/`, e o
+  `sessaoExpiradaInterceptor` leva todo 401 ao login, com recarga completa e a volta à mesma página. O `SessaoService`
+  carrega `GET /bff/sessao` uma vez, na subida, e o `papelGuard` manda para a `/acesso-negado` quem não tem o papel.
+- **Nomes:** a R9 da [seção 2](#2-nomes): negócio em português e papel técnico em inglês (`PainelResumoComponent`,
+  `StatusService`, `papelGuard`), com arquivos e pastas em kebab-case (`painel-resumo.component.ts`,
+  `historico-sessao.ts`). O `angular.json` faz o `ng generate` gerar nesse padrão (`type` em componente e serviço,
+  `typeSeparator: "."` em guard e interceptor).
+- **Gerar pelo Angular CLI:** componente, serviço, guard e interceptor saem do `ng generate`, por exemplo
+  `npm --prefix src/IntegrationHub.Web run ng -- generate component features/status/componentes/painel-resumo`.
+- **Visual:** Angular Material com o tema verde do app (`_theme-colors.scss` e `styles.scss`), claro e escuro pelo
+  `color-scheme` do `<html>`, e os ícones da fonte outlined do `material-icons`.
+- **Testes:** cada regra, serviço, guard e interceptor tem o seu `.spec.ts`, e o `FrontEndTests` confere. Componente com
+  interação é testado com o harness do Angular Material ou do CDK ([TESTES.md](TESTES.md#9-projeto-bff-e-app-angular)).
+  O runner é o Vitest, o padrão do Angular CLI.
+- **Gate de toda mudança no front-end,** sem erros nem warnings, além do `dotnet build` e do `dotnet test`:
+
+```powershell
+npm --prefix src/IntegrationHub.Web run build
+npm --prefix src/IntegrationHub.Web run lint -- --max-warnings 0
+npm --prefix src/IntegrationHub.Web run knip
+npm --prefix src/IntegrationHub.Web test -- --watch=false
+```
+
+## 15. Referências
 
 | Tema | Link oficial |
 |---|---|
@@ -1027,3 +1080,5 @@ await host.RunAsync();
 | EF Core | [Owned entity types](https://learn.microsoft.com/ef/core/modeling/owned-entities), [Backing fields](https://learn.microsoft.com/ef/core/modeling/backing-field), [Concurrency](https://learn.microsoft.com/ef/core/saving/concurrency), [Design-time DbContext](https://learn.microsoft.com/ef/core/cli/dbcontext-creation) |
 | Npgsql | [Date and time](https://www.npgsql.org/doc/types/datetime.html), [xmin](https://www.npgsql.org/efcore/modeling/concurrency.html), [ILike](https://www.npgsql.org/efcore/misc/collations-and-case-sensitivity.html) |
 | Métricas com `IMeterFactory` | [Creating metrics](https://learn.microsoft.com/dotnet/core/diagnostics/metrics-instrumentation) |
+| Angular | [Style guide](https://angular.dev/style-guide), [Signals](https://angular.dev/guide/signals), [Route loading strategies](https://angular.dev/guide/routing/loading-strategies), [Angular CLI](https://angular.dev/tools/cli), [Testing](https://angular.dev/guide/testing), [Component harnesses](https://angular.dev/guide/testing/component-harnesses-overview) |
+| Angular Material | [Angular Material](https://material.angular.dev/) |

@@ -1,6 +1,6 @@
 # ADR-0035: Página de status e acesso administrativo
 
-- **Status:** Aceita; o Swagger por ambiente foi substituído pelo [ADR-0038](0038-projeto-web-administrativo.md) (sem `Staging`: a tela anônima da Api só no `Development`; a tela do projeto Web, com `hub.admin`, em `Development` e `Production`; em `Production`, a Api serve só o JSON, com `hub.admin`), que também complementa o projeto Web (Interactive Server, client confidencial, repasse do Swagger, painel do Hangfire na Fase 4) e troca o Salesforce nas dependências do status pela lista de conectores, sem health check
+- **Status:** Aceita; o Swagger por ambiente foi substituído pelo [ADR-0038](0038-projeto-web-administrativo.md) (sem `Staging`: a tela anônima da Api só no `Development`; a tela do projeto Web, com `hub.admin`, em `Development` e `Production`; em `Production`, a Api serve só o JSON, com `hub.admin`), que também complementa o projeto Web (Interactive Server, client confidencial, repasse do Swagger, painel do Hangfire na Fase 4) e troca o Salesforce nas dependências do status pela lista de conectores, sem health check; o projeto Web deixou de ser Blazor: o front-end é o app Angular `IntegrationHub.Web`, e o host com o login, a sessão e o repasse é o `IntegrationHub.Bff`, pelo [ADR-0040](0040-front-end-angular-com-bff.md)
 - **Data:** 2026-12-09
 
 ## Contexto

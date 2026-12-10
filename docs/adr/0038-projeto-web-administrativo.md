@@ -1,6 +1,7 @@
 # ADR-0038: Projeto Web administrativo
 
-- **Status:** Aceita
+- **Status:** Substituída por [ADR-0040](0040-front-end-angular-com-bff.md) (front-end em Angular com BFF; as decisões
+  deste ADR que continuam valendo estão repetidas lá)
 - **Data:** 2026-12-10
 
 ## Contexto
