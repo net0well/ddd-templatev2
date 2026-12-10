@@ -126,6 +126,8 @@ public static class DependencyInjection
 
         builder.Services.AddSingleton<RenovadorDeTokens>();
         builder.Services.AddSingleton<ValidadorDaSessao>();
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<TokensDoCircuito>();
 
         builder.Services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
