@@ -1,0 +1,100 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.historico {
+  display: grid;
+  gap: 8px;
+}
+
+.linha {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.nome {
+  font-weight: 600;
+}
+
+// Sempre 60 colunas, uma por verificação guardada, preenchidas da esquerda.
+.celulas,
+.eixo {
+  display: grid;
+  grid-template-columns: repeat(60, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.celula {
+  display: inline-block;
+  min-width: 2px;
+  height: 18px;
+  border-radius: 1px;
+}
+
+.celula-ok {
+  background: var(--ih-sucesso);
+  opacity: 0.8;
+}
+
+.celula-erro {
+  background: var(--ih-erro);
+}
+
+.celula-sem {
+  background: var(--ih-borda-campos);
+}
+
+.eixo {
+  margin-left: 122px;
+  font-size: 0.72rem;
+  color: var(--ih-texto-secundario);
+
+  span {
+    grid-row: 1;
+    white-space: nowrap;
+  }
+
+  span:last-child {
+    justify-self: end;
+  }
+}
+
+.legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--ih-texto-secundario);
+
+  .celula {
+    width: 10px;
+    height: 10px;
+    margin-right: 4px;
+    vertical-align: -1px;
+  }
+}
+
+// No celular, o nome fica acima das células e o eixo usa a largura toda.
+@media (max-width: 600px) {
+  .linha {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .celula {
+    height: 14px;
+  }
+
+  .eixo {
+    margin-left: 0;
+
+    span:last-child {
+      justify-self: stretch;
+      text-align: right;
+    }
+  }
+}
