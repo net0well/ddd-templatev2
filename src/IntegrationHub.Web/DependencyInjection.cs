@@ -42,6 +42,7 @@ public static class DependencyInjection
         app.UseAntiforgery();
         MapearHealthCheck(app);
         app.MapStaticAssets().AllowAnonymous();
+        app.MapAutenticacao();
         app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
         return app;

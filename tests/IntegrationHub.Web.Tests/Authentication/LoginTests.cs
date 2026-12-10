@@ -66,6 +66,31 @@ public sealed class LoginTests(Infraestrutura infraestrutura, WebDeTeste web) : 
     }
 
     [Fact]
+    public async Task DeveVoltarSoParaUmCaminhoDoWeb_QuandoEntrarPeloLink()
+    {
+        var desafio = await web.Host.Scenario(cenario =>
+        {
+            cenario.Get.Url("/authentication/login?returnUrl=%2Frest");
+            cenario.StatusCodeShouldBe(302);
+        });
+        var caminhoDoWeb = await DestinoDepoisDoLoginAsync("/rest?aba=dependencias");
+        var outroSite = await DestinoDepoisDoLoginAsync("https://site.exemplo.com/rest");
+        var semEsquema = await DestinoDepoisDoLoginAsync("//site.exemplo.com/rest");
+        var barraInvertida = await DestinoDepoisDoLoginAsync("/\\site.exemplo.com/rest");
+        var comTabulacao = await DestinoDepoisDoLoginAsync("/\t/site.exemplo.com/rest");
+        var semRetorno = await DestinoDepoisDoLoginAsync(null);
+
+        new Uri(desafio.Context.Response.Headers.Location.ToString()).GetLeftPart(UriPartial.Path)
+            .ShouldBe(infraestrutura.Keycloak.EnderecoDeAutorizacao);
+        caminhoDoWeb.ShouldBe("/rest?aba=dependencias");
+        outroSite.ShouldBe("/rest");
+        semEsquema.ShouldBe("/rest");
+        barraInvertida.ShouldBe("/rest");
+        comTabulacao.ShouldBe("/rest");
+        semRetorno.ShouldBe("/rest");
+    }
+
+    [Fact]
     public async Task DeveExigirHttpsNosMetadados_QuandoNaoForDevelopment()
     {
         await using var homologacaoComHttp = await WebDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Staging"));
@@ -84,6 +109,19 @@ public sealed class LoginTests(Infraestrutura infraestrutura, WebDeTeste web) : 
         falhaNaProducao.Message.ShouldContain("HTTPS");
         OpcoesDoOidc(producaoComHttps).RequireHttpsMetadata.ShouldBeTrue();
         OpcoesDoOidc(desenvolvimento).RequireHttpsMetadata.ShouldBeFalse();
+    }
+
+    // Para onde o Web manda o navegador depois do login: o endereço guardado no state do desafio.
+    private async Task<string?> DestinoDepoisDoLoginAsync(string? returnUrl)
+    {
+        var desafio = await web.Host.Scenario(cenario =>
+        {
+            cenario.Get.Url(returnUrl is null ? "/authentication/login" : "/authentication/login?returnUrl=" + Uri.EscapeDataString(returnUrl));
+            cenario.StatusCodeShouldBe(302);
+        });
+        var state = QueryHelpers.ParseQuery(new Uri(desafio.Context.Response.Headers.Location.ToString()).Query)["state"].ToString();
+
+        return OpcoesDoOidc(web.Host).StateDataFormat.Unprotect(state)?.RedirectUri;
     }
 
     private Task<IAlbaHost> IniciarAsync(KeycloakFalso keycloak) =>
