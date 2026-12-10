@@ -257,7 +257,7 @@ IntegrationHub.Application/
 ├─ Common/
 │  ├─ Exceptions/  NotFoundException.cs · ConflictException.cs · RejeitadoPeloCrmException.cs
 │  ├─ Pagination/  PagedResponse.cs
-│  ├─ Validation/  Validacoes.cs
+│  ├─ Validation/  RuleBuilderExtensions.cs
 │  ├─ Options/     SincronismoOptions.cs · AtualizacoesEmLoteOptions.cs · ExportacoesOptions.cs
 │  ├─ Lifetimes/   IInjectScoped.cs · IInjectTransient.cs · IInjectSingleton.cs · InjectableServicesExtensions.cs
 │  ├─ Status/      SituacaoDependencia.cs
@@ -526,7 +526,7 @@ public sealed class AtualizarContasEmLoteValidator : AbstractValidator<Atualizar
 }
 ```
 
-`Common/Validation/Validacoes.cs` guarda as regras repetidas:
+`Common/Validation/RuleBuilderExtensions.cs` guarda as regras repetidas:
 - `IdCrm()`: 18 caracteres alfanuméricos;
 - `TextoAlteravel(tamanho)`: se informado, não vazio, sem `#N/A` e dentro do tamanho;
 - `PaginaDentroDoLimiteDoCrm(...)`: no máximo 2.000 registros pulados.
@@ -643,7 +643,7 @@ IntegrationHub.Persistence/
 │  └─ IntegrationHubDbContextFactory.cs     (só para o dotnet ef)
 ├─ Helpers/
 │  ├─ SchemaHelper.cs
-│  └─ Like.cs                               (escapa % e _ nas buscas por texto)
+│  └─ LikeHelper.cs                         (escapa % e _ nas buscas por texto)
 ├─ Configurations/
 │  ├─ ContaConfiguration.cs · ContatoConfiguration.cs · OportunidadeConfiguration.cs
 │  └─ ExecucaoSincronizacaoConfiguration.cs · AtualizacaoEmLoteConfiguration.cs · ExportacaoConfiguration.cs
@@ -762,7 +762,7 @@ public sealed class ContaQueries(IntegrationHubDbContext contexto) : IContaQueri
         if (!incluirExcluidos)
             consulta = consulta.Where(c => !c.ExcluidoNoCrm);
         if (!string.IsNullOrWhiteSpace(nome))
-            consulta = consulta.Where(c => EF.Functions.ILike(c.Nome, Like.ComecaCom(nome), Like.Escape));
+            consulta = consulta.Where(c => EF.Functions.ILike(c.Nome, LikeHelper.ComecaCom(nome), LikeHelper.Escape));
         if (!string.IsNullOrWhiteSpace(setor))
             consulta = consulta.Where(c => c.Setor == setor);
 
@@ -782,7 +782,7 @@ public sealed class ContaQueries(IntegrationHubDbContext contexto) : IContaQueri
   `atualizacoes_em_lote_falhas`.
 - **Índices das cópias locais:** `IdCrm` único, `ModificadoNoCrmEm` (marca d'água), `SincronizadoEm` (sincronização
   completa), `ContaIdCrm` (contatos e oportunidades) e os campos usados como filtro.
-- **Busca por texto:** sempre com `Like.ComecaCom`, que escapa `%` e `_` digitados pelo usuário.
+- **Busca por texto:** sempre com `LikeHelper.ComecaCom`, que escapa `%` e `_` digitados pelo usuário.
 - **Alteração em massa** (`ExecuteUpdateAsync`): só em operações de limpeza ou reconciliação documentadas, nunca junto
   com alterações rastreadas da mesma entidade na mesma transação.
 - **Exportação:** a consulta de situação projeta só os metadados; o `Arquivo` (`bytea`) só é lido no download.

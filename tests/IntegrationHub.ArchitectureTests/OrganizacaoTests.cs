@@ -16,7 +16,7 @@ public sealed class OrganizacaoTests
         "src/IntegrationHub.Application/Common/Exceptions/ConflictException.cs",
         "src/IntegrationHub.Application/Common/Exceptions/RejeitadoPeloCrmException.cs",
         "src/IntegrationHub.Application/Common/Pagination/PagedResponse.cs",
-        "src/IntegrationHub.Application/Common/Validation/Validacoes.cs",
+        "src/IntegrationHub.Application/Common/Validation/RuleBuilderExtensions.cs",
         "src/IntegrationHub.Application/Common/Options/SincronismoOptions.cs",
         "src/IntegrationHub.Application/Common/Lifetimes/InjectableServicesExtensions.cs",
         "src/IntegrationHub.Application/Common/Status/SituacaoDependencia.cs",
@@ -24,7 +24,7 @@ public sealed class OrganizacaoTests
         "src/IntegrationHub.Persistence/Context/IntegrationHubDbContextFactory.cs",
         "src/IntegrationHub.Persistence/Context/IntegrationHubDbContextOptions.cs",
         "src/IntegrationHub.Persistence/Helpers/SchemaHelper.cs",
-        "src/IntegrationHub.Persistence/Helpers/Like.cs"
+        "src/IntegrationHub.Persistence/Helpers/LikeHelper.cs"
     ];
 
     [Fact]

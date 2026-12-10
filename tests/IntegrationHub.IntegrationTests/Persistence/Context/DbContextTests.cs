@@ -22,7 +22,7 @@ public sealed class DbContextTests(Infraestrutura infraestrutura)
 
         var opcoes = new[] { daApi, daFactory }.Select(Opcoes).ToList();
 
-        opcoes.ShouldAllBe(o => o == new OpcoesDoContexto("integrationhub", "__ef_migrations_history", "integrationhub", "texto_de_busca", "texto"));
+        opcoes.ShouldAllBe(o => o == new OpcoesContexto("integrationhub", "__ef_migrations_history", "integrationhub", "texto_busca", "texto"));
     }
 
     [Fact]
@@ -50,18 +50,18 @@ public sealed class DbContextTests(Infraestrutura infraestrutura)
             .AddPersistence(new ConfigurationBuilder().AddInMemoryCollection(configuracao).Build())
             .BuildServiceProvider();
 
-    private static OpcoesDoContexto Opcoes(DbContext contexto)
+    private static OpcoesContexto Opcoes(DbContext contexto)
     {
         var relacional = RelationalOptionsExtension.Extract(contexto.GetService<IDbContextOptions>());
         var modeloDeExemplo = new ModelBuilder(ConventionSet.CreateConventionSet(contexto), contexto.GetService<ModelDependencies>());
-        modeloDeExemplo.Entity<TextoDeBusca>();
-        var entidade = modeloDeExemplo.FinalizeModel().FindEntityType(typeof(TextoDeBusca)).ShouldNotBeNull();
+        modeloDeExemplo.Entity<TextoBusca>();
+        var entidade = modeloDeExemplo.FinalizeModel().FindEntityType(typeof(TextoBusca)).ShouldNotBeNull();
 
-        return new OpcoesDoContexto(
+        return new OpcoesContexto(
             contexto.GetService<IDesignTimeModel>().Model.GetDefaultSchema(),
             relacional.MigrationsHistoryTableName,
             relacional.MigrationsHistoryTableSchema,
             entidade.GetTableName(),
-            entidade.FindProperty(nameof(TextoDeBusca.Texto)).ShouldNotBeNull().GetColumnName());
+            entidade.FindProperty(nameof(TextoBusca.Texto)).ShouldNotBeNull().GetColumnName());
     }
 }

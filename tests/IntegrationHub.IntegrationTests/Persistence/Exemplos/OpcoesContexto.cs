@@ -1,6 +1,6 @@
 namespace IntegrationHub.IntegrationTests.Persistence.Exemplos;
 
-public sealed record OpcoesDoContexto(
+public sealed record OpcoesContexto(
     string? SchemaPadrao,
     string? TabelaDeHistorico,
     string? SchemaDoHistorico,

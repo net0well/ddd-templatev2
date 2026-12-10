@@ -1,6 +1,6 @@
 namespace IntegrationHub.Persistence.Helpers;
 
-public static class Like
+public static class LikeHelper
 {
     public const string Escape = "\\";
 

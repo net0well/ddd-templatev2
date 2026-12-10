@@ -402,7 +402,7 @@ Location: /api/v1/atualizacoes-em-lote/0193a5d0-1c2e-7f00-8b1a-55c0e2a9d311
 - **Idioma:** mensagens em pt-BR.
 - **Escopo:** o validator checa formato (tamanho, `idCrm`, limite de página e de lote); regra que depende de estado fica
   no domínio.
-- **Regras repetidas** (`IdCrm()`, `PaginaDentroDoLimiteDoCrm(...)`) ficam em `Application/Common/Validation/Validacoes.cs`.
+- **Regras repetidas** (`IdCrm()`, `PaginaDentroDoLimiteDoCrm(...)`) ficam em `Application/Common/Validation/RuleBuilderExtensions.cs`.
 
 ## 8. Referências
 

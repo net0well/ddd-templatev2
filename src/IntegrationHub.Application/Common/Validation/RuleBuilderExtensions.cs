@@ -2,7 +2,7 @@ using FluentValidation;
 
 namespace IntegrationHub.Application.Common.Validation;
 
-public static class Validacoes
+public static class RuleBuilderExtensions
 {
     private const int MaximoDeRegistrosPuladosNoCrm = 2000;
     private const string ValorQueApagaNoBulk = "#N/A";

@@ -4,7 +4,7 @@ using IntegrationHub.Application.Tests.Common.Validation.Exemplos;
 
 namespace IntegrationHub.Application.Tests.Common.Validation;
 
-public sealed class ValidacoesTests
+public sealed class RuleBuilderExtensionsTests
 {
     private const string MensagemIdCrm = "Informe um ID do Salesforce com 18 caracteres.";
     private const string MensagemLimiteDoCrm = "Use filtros para ir além dos 2.000 primeiros registros.";

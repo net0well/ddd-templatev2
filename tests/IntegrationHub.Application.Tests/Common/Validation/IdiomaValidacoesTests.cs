@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace IntegrationHub.Application.Tests.Common.Validation;
 
-public sealed class IdiomaDasValidacoesTests
+public sealed class IdiomaValidacoesTests
 {
     [Fact]
     public void DeveResponderEmPortugues_QuandoUmaValidacaoPadraoFalhar()

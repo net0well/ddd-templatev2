@@ -90,7 +90,7 @@ página além do limite, 503).
 
 1. Propriedade no `Listar<Objetos>Request` (e no `Filtro<Objetos>Dto`, se a exportação também filtrar).
 2. Regra no validator (tamanho, formato).
-3. Condição no método `Filtrar` do `<Objeto>Queries`; texto com `Like.ComecaCom`.
+3. Condição no método `Filtrar` do `<Objeto>Queries`; texto com `LikeHelper.ComecaCom`.
 4. Índice no `Configuration` + migration, se o filtro for usado em listagens grandes.
 5. Documentar a query string em [PADROES-API.md](PADROES-API.md).
 6. Teste de integração com o filtro.

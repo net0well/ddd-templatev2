@@ -35,14 +35,14 @@ passa pelo fluxo de [SDD.md](SDD.md) (spec → plano → tarefas).
 
 - [x] `SharedKernel` (`Entity`, regras e exceções de domínio) e `Domain/Crm` (`ObjetoCrm`), com nada solto na raiz dos
       projetos ([ADR-0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md)).
-- [x] `Persistence`: `IntegrationHubDbContext`, `SchemaHelper`, `Like`, factory (com as mesmas opções do runtime).
+- [x] `Persistence`: `IntegrationHubDbContext`, `SchemaHelper`, `LikeHelper`, factory (com as mesmas opções do runtime).
 - [x] `Api`:
   - autenticação Keycloak, policies (`crm.leitura`, `crm.atualizacao`, `crm.sincronizacao`, `crm.exportacao` e
     `hub.admin`), rate limit (429), CORS, forwarded headers e ProblemDetails;
   - versionamento e Swagger por ambiente;
   - telemetria e health checks anônimos (`/alive` e `/health`);
   - `GET /api/v1/status` ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)).
-- [x] `Application/Common`: exceções, `PagedResponse`, `Validacoes`, options, FluentValidation em pt-BR.
+- [x] `Application/Common`: exceções, `PagedResponse`, `RuleBuilderExtensions`, options, FluentValidation em pt-BR.
 
 ## Página de status (projeto Web)
 
