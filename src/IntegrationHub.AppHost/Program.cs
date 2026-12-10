@@ -36,10 +36,18 @@ var api = builder.AddDotnetProject("integrationhub-api", "../IntegrationHub.Api/
     .WithEnvironment("Autenticacao__Audience", "integrationhub-api")
     .WithExternalHttpEndpoints();
 
+// O app Angular em modo de desenvolvimento (ng serve, com recarga ao salvar), na porta fixa do script start. O Web repassa
+// para ele o que não atende, e o navegador continua no endereço do Web.
+var webClient = builder.AddJavaScriptApp("integrationhub-web-client", "../IntegrationHub.Web.Client", "start")
+    .WithNpm(installCommand: "ci")
+    .WithHttpEndpoint(port: 4200, targetPort: 4200, isProxied: false);
+
 // A porta https fixa (7110) vem do launchSettings do Web: é a que o realm aceita na volta do login e da saída.
 var web = builder.AddDotnetProject("integrationhub-web", "../IntegrationHub.Web/IntegrationHub.Web.csproj")
     .WaitFor(keycloak)
     .WaitFor(api)
+    .WaitFor(webClient)
+    .WithEnvironment("Spa__UrlDesenvolvimento", webClient.GetEndpoint("http"))
     .WithEnvironment("Autenticacao__Authority", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/integrationhub"))
     .WithEnvironment("Autenticacao__ClientId", "integrationhub-web")
     .WithEnvironment("Autenticacao__ClientSecret", segredoClientWeb)
