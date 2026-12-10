@@ -54,8 +54,9 @@ papéis e o repasse para a Api, todos revisados.
 - **Arquivos do app só com sessão:** o `index.html` e os arquivos do build exigem sessão; sem ela, o navegador vai ao
   login. Toda rota do app recebe o mesmo `index.html`: o guard do app mostra "Acesso negado" a quem não tem o papel, e o
   repasse barra os dados com 403. O `index.html` sai com `Cache-Control: no-cache`, e os arquivos com hash no nome, com
-  cache de um ano (`immutable`). Só o `/alive`, o login, o logout, os retornos do OIDC e a página de erro respondem sem
-  sessão.
+  cache de um ano só no navegador (`private`, `immutable`), para um cache compartilhado não entregá-los sem sessão. O
+  app e a página de erro saem com `frame-ancestors 'self'`. Só o `/alive`, o login, o logout, os retornos do OIDC e a
+  página de erro respondem sem sessão.
 - **Página de erro:** HTML do próprio BFF em `/erro`, com o CSS e os ícones embutidos, porque ela aparece quando o app
   nem carrega (o login com o Keycloak fora do ar, por exemplo).
 - **Publicação:** o `dotnet publish` do Bff roda `npm ci` e `npm run build` e põe o build do Angular no `wwwroot`

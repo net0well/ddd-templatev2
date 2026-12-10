@@ -169,7 +169,8 @@ Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`,
       real, org e usuário de integração de produção, retenção (logs, DLQ,
       histórico do Hangfire, execuções, lotes e exportações).
 - [ ] Bff em produção: chaves do Data Protection compartilhadas (várias instâncias e reinício do container), cabeçalhos
-      de segurança, HSTS e CSP (cobrindo o app e a tela do Swagger em `/swagger`), `AllowedHosts` com o domínio do Bff, as
+      de segurança, HSTS e CSP completa (cobrindo o app e a tela do Swagger em `/swagger`, com o `frame-ancestors 'self'`
+      que o app e a `/erro` já têm e a `/swagger` ainda não), `AllowedHosts` com o domínio do Bff, as
       redes do ingress em `Seguranca:ProxyConfiavel:Redes`, limite de requisições por IP no ingress para o Bff (o login
       anônimo faz o Bff chamar o Keycloak) e o client `integrationhub-web` no Keycloak de produção com o secret no cofre.
 - [ ] Realm de produção, no mínimo: proteção contra força bruta, política de senha e tempos de sessão revisados, sem os

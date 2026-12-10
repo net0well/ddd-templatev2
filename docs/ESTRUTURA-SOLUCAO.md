@@ -252,7 +252,7 @@ versão instalada, que é a da tabela; o `npm ci` instala exatamente a do lock. 
 | `tslib` | 2.9.1 | 0BSD |
 | `typescript` | 6.0.3 | Apache-2.0 |
 | `angular-eslint` (lint do Angular) | 22.8.0 | MIT |
-| `eslint`, `@eslint/js`, `typescript-eslint` | 10.16.0, 10.0.1 e 8.72.2 | MIT |
+| `eslint`, `@eslint/js`, `typescript-eslint` | 10.16.0, 10.0.1 e 8.75.0 | MIT |
 | `knip` (código, exports e dependências sem uso) | 6.55.0 | ISC |
 | `vitest` (runner dos testes, pelo Angular CLI) | 5.1.2 | MIT |
 | `jsdom` (DOM dos testes) | 31.1.0 | MIT |

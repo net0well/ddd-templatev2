@@ -19,9 +19,9 @@ public static class AutenticacaoEndpoints
             .AllowAnonymous();
 
         // O app sai por um formulário (navegação do navegador) com o token antiforgery que recebeu em /bff/sessao: um
-        // formulário de outro site manda o cookie da sessão, mas não conhece o token. O BFF sai do cookie e leva o
-        // navegador ao logout do Keycloak, com o id_token_hint só no redirecionamento; a volta leva à /rest, que leva de
-        // novo ao login.
+        // formulário do mesmo site (outro subdomínio) manda o cookie da sessão, mas não conhece o token; o de outro site
+        // nem manda o cookie (SameSite=Lax). O BFF sai do cookie e leva o navegador ao logout do Keycloak, com o
+        // id_token_hint só no redirecionamento; a volta leva à /rest, que leva de novo ao login.
         // Anônimo de propósito: sem a sessão do BFF (cookie vencido ou apagado), o login do Keycloak pode continuar ativo
         // e o login único traria o usuário de volta logado. Sem o id token, o Keycloak pede a ele que confirme a saída, o
         // que também segura um formulário de outro site.

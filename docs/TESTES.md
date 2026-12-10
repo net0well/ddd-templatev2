@@ -18,7 +18,7 @@ dados de uma org.
 | Aplicação | `IntegrationHub.Application.Tests` | Cada handler (sucesso, conflito, não encontrado, ignorado) e cada validator |
 | Conector | `IntegrationHub.Connectors.Tests` | Token em cache, SOQL gerado e escapado, leitura incremental, Bulk API e CSV, com WireMock |
 | Integração | `IntegrationHub.IntegrationTests` | Endpoint → banco → fila → Jobs → Salesforce simulado → banco; ProblemDetails; autenticação, policies, rate limit, CORS, proxy, health checks, status (com os conectores) e o realm do dev |
-| Bff | `IntegrationHub.Bff.Tests` | Pipeline HTTP do `IntegrationHub.Bff` com Alba (login, `/bff/sessao`, sair, 401 e 403, entrega do app com sessão e cache, repasse, renovação do token, Swagger, `/alive`, erro), options e rótulos do ambiente, com o Keycloak e a Api falsos |
+| Bff | `IntegrationHub.Bff.Tests` | Pipeline HTTP do `IntegrationHub.Bff` com Alba (login e o destino depois dele, `/bff/sessao` e o 404 dos outros `/bff/...`, sair, 401 e 403, entrega do app com sessão, cache e `frame-ancestors`, rotas com ponto, repasse, renovação do token com o `sub` conferido, Swagger, `/alive`, erro), options e rótulos do ambiente, com o Keycloak e a Api falsos |
 | App Angular | `src/IntegrationHub.Web/src/app/**/*.spec.ts` | Regras de tela em TypeScript puro, serviços, interceptors, guard e componentes, com o Vitest e os harnesses do Angular Material e do CDK |
 | Arquitetura | `IntegrationHub.ArchitectureTests` | Dependências entre projetos, regras de organização e a estrutura e as regras do app Angular (`FrontEndTests`) |
 

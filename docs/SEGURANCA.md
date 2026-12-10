@@ -29,11 +29,14 @@ abaixo. As rotas dos papéis `crm.*` chegam com as Fases 2 a 4 ([PADROES-API.md]
 
 **Rotas sem papel:**
 - só com sessão (qualquer usuário autenticado), no Bff, cada uma com a própria regra de acesso:
-  - as rotas do app (`/rest`, `/acesso-negado`, `/nao-encontrada` e qualquer caminho que o Bff não atende): todas
-    recebem o `index.html`, e o app escolhe a tela; sem sessão, vão ao login do Keycloak e voltam ao caminho pedido;
-  - os arquivos do build do app: sem sessão, vão ao login (`FallbackPolicy`);
+  - as rotas do app (`/rest`, `/acesso-negado`, `/nao-encontrada` e qualquer caminho que o Bff não atende, inclusive
+    com ponto no último trecho, como `/usuarios/joao.silva`): todas recebem o `index.html`, e o app escolhe a tela; sem
+    sessão, vão ao login do Keycloak e voltam ao caminho pedido, se ele for um endereço do próprio Bff;
+  - os arquivos do build do app: sem sessão, vão ao login (`FallbackPolicy`); o que não existe dá 404;
   - `GET /bff/sessao` (policy `SessaoApi`): sem sessão, 401 sem redirecionar; a URL dos links de observabilidade só vai
     para quem tem `hub.admin`;
+  - `/bff` e qualquer `/bff/...` que não existe, em qualquer método (policy `SessaoApi`): 404 com sessão e 401 sem ela,
+    sem redirecionar e sem entregar o app;
 - anônimas: na Api, `/alive`, `/health` e o Swagger (tela e JSON) do `Development`; no Bff:
   - `/alive`, `/` (redireciona para a `/rest`) e `/authentication/login` (só aceita `returnUrl` do próprio Bff);
   - `/erro`, a página de erro do servidor, em qualquer método, para aparecer mesmo quando o app não carrega;
@@ -192,7 +195,11 @@ token vai para o navegador, e o Bff fala com o Keycloak e com a Api ([ADR-0040](
   `MapInboundClaims = false` e nome pelo `preferred_username`. Quando o Keycloak anuncia o endpoint de PAR (pushed
   authorization request), o handler passa por ele: os parâmetros do login vão do Bff direto ao Keycloak, e o navegador
   só leva o `request_uri`. Fora do `Development`, os metadados do Keycloak só por HTTPS (`RequireHttpsMetadata`).
-  `GET /authentication/login` só aceita `returnUrl` do próprio Bff.
+- **Destino depois do login:** sempre um endereço do próprio Bff. O `GET /authentication/login` só aceita `returnUrl`
+  local, e o evento `OnRedirectToIdentityProvider` confere todo desafio, inclusive o de uma rota aberta sem sessão, em
+  que o handler do OIDC guarda o caminho pedido: o destino que não passa no `RedirectHttpResult.IsLocalUrl` (como
+  `//site-externo/x`, que o navegador lê como outro site, ou `https://site-externo/x`) vira `/rest` antes de o `state`
+  ser cifrado. Assim um link `https://<bff>//site-externo/x` não leva o usuário, depois do login, para fora do Bff.
 - **HTTPS fora do dev:** fora do `Development`, `Autenticacao:Authority` e `Api:UrlBase` têm de ser `https`; com
   `http`, o Bff não sobe e o erro nomeia a chave. Assim o secret do client e o token do usuário nunca trafegam sem
   cifra.
@@ -208,11 +215,12 @@ token vai para o navegador, e o Bff fala com o Keycloak e com a Api ([ADR-0040](
     responder, a chamada repassada recebe 500 sem chamar a Api, e o cookie fica como está: o app mostra a Api
     indisponível naquela verificação, e a chamada seguinte tenta renovar de novo.
   - **Papéis na renovação:** o id token da resposta é validado como no login (assinatura pelas chaves do Keycloak,
-    emissor, audiência igual ao client e validade); ausente ou inválido, conta como recusa e a sessão acaba. Os papéis
-    dele substituem os do cookie: quem ganha ou perde um papel no Keycloak passa a ter os papéis novos a partir da
-    renovação seguinte, em até um ciclo do access token (5 min no padrão do Keycloak). Quem perde o `hub.admin` recebe
-    403 no repasse (a `/rest` aberta mostra a Api indisponível) e vê o "Acesso negado" quando o app carrega a sessão de
-    novo.
+    emissor, audiência igual ao client e validade); ausente ou inválido, conta como recusa e a sessão acaba. O `sub` dele
+    tem de ser o da sessão: um id token de outro usuário também conta como recusa, e a sessão acaba em vez de passar a
+    ser desse outro usuário. Os papéis dele substituem os do cookie: quem ganha ou perde um papel no Keycloak passa a
+    ter os papéis novos a partir da renovação seguinte, em até um ciclo do access token (5 min no padrão do Keycloak).
+    Quem perde o `hub.admin` recebe 403 no repasse (a `/rest` aberta mostra a Api indisponível) e vê o "Acesso negado"
+    quando o app carrega a sessão de novo.
   - **Mesmo refresh token:** duas abas, ou duas chamadas ao mesmo tempo com o mesmo cookie, renovam com o mesmo refresh
     token, cada uma por conta própria. Isso funciona porque o "Revoke Refresh Token" do Keycloak fica desligado (o
     padrão); se o realm de produção ligar essa rotação, quem renovar depois recebe `invalid_grant`, e a sessão cai.
@@ -221,9 +229,12 @@ token vai para o navegador, e o Bff fala com o Keycloak e com a Api ([ADR-0040](
   - **Sair:** o app envia um formulário (navegação do navegador, não `fetch`) `POST /authentication/logout` com o token
     antiforgery que veio em `/bff/sessao`. O Bff confere o token, encerra o cookie e leva o navegador ao end_session do
     Keycloak com o `id_token_hint`, que só aparece no redirecionamento e nunca passa pelo JavaScript do app. Com sessão
-    e sem token antiforgery válido, 400 sem encerrar a sessão: um formulário de outro site manda o cookie, mas não
-    conhece o token. Sem sessão no Bff (cookie vencido ou apagado), o formulário vai direto ao end_session do Keycloak,
-    sem id token: o Keycloak pede ao usuário que confirme a saída, em vez de devolvê-lo logado pelo login único.
+    e sem token antiforgery válido, 400 sem encerrar a sessão. Um formulário de outro site nem leva o cookie da sessão
+    (`SameSite=Lax` não o manda num `POST` entre sites): o pedido chega sem sessão e cai no caso abaixo. O token
+    antiforgery protege contra um formulário do mesmo site (outro subdomínio da empresa), que leva o cookie, mas não
+    conhece o token. Sem sessão no Bff (cookie vencido ou apagado, ou o formulário de outro site), o pedido vai direto ao
+    end_session do Keycloak, sem id token: o Keycloak pede ao usuário que confirme a saída, em vez de devolvê-lo logado
+    pelo login único.
   - **Cookie antiforgery:** `HttpOnly`, `SameSite=Strict` e `SecurePolicy.SameAsRequest` (em https, ele só volta por
     conexão cifrada), gravado junto com a resposta de `/bff/sessao`.
 - **Sessão para o app:** `GET /bff/sessao` (policy `SessaoApi`) devolve o login, os papéis, o nome do ambiente, o
@@ -232,16 +243,23 @@ token vai para o navegador, e o Bff fala com o Keycloak e com a Api ([ADR-0040](
   URL, e o menu mostra o item desabilitado. Sem sessão, 401 sem redirecionar.
 - **Arquivos do app:** os arquivos do app só saem com sessão. O `UseStaticFiles` roda depois do `UseAuthorization`, e o
   arquivo que não tem endpoint passa pela `FallbackPolicy`; sem sessão, o navegador vai ao login. Toda rota do app
-  recebe o `index.html`, com `Cache-Control: no-cache`, para o navegador sempre pegar o build novo; os arquivos com hash
-  no nome saem com `public, max-age=31536000, immutable`. A casca do app é igual para todo usuário com sessão: quem não
-  tem o papel vê o "Acesso negado" pelo guard do app, e a barreira de verdade é o repasse, que responde 403 aos dados.
-  No dev, o Bff repassa ao `ng serve` o que não atende, sem o cookie da sessão.
+  recebe o `index.html`, com `Cache-Control: no-cache`, para o navegador sempre pegar o build novo, inclusive a rota
+  com ponto no último trecho (`/usuarios/joao.silva`); um arquivo do build que não existe (extensão de arquivo estático,
+  como `.js`, `.css` ou `.woff2`) dá 404, sem o app no lugar. Os arquivos com hash no nome (também o hash base64url dos
+  chunks, com `-` e `_`) saem com `private, max-age=31536000, immutable`: o cache longo fica só no navegador, e um cache
+  compartilhado (CDN, proxy do ingress ou proxy corporativo) não pode entregá-los a quem não tem sessão. A casca do app é
+  igual para todo usuário com sessão: quem não tem o papel vê o "Acesso negado" pelo guard do app, e a barreira de
+  verdade é o repasse, que responde 403 aos dados. No dev, o Bff repassa ao `ng serve` o que não atende, sem o cookie da
+  sessão.
+- **Enquadramento:** o `index.html`, os arquivos do app (também os que vêm do `ng serve` no dev) e a `/erro` saem com
+  `Content-Security-Policy: frame-ancestors 'self'`: outro site, mesmo um subdomínio da empresa, não põe o app num
+  iframe para induzir cliques com a sessão do usuário.
 - **Autorização:** a `FallbackPolicy` exige usuário autenticado. A policy `HubAdmin` protege a tela do Swagger (sem
   sessão, vai para o login do Keycloak; sem o papel, para a `/acesso-negado` do app). A policy `HubAdminApi` protege o
-  repasse e o JSON do Swagger, e a `SessaoApi`, o `/bff/sessao`: **401 e 403 sem redirecionar**, só com o esquema de
-  cookie, porque quem chama é o app ou a tela do Swagger, não o navegador abrindo uma página. A escolha entre o status e
-  o redirecionamento vem da policy do endpoint que a rota achou, não do caminho escrito: barra no fim ou maiúsculas não
-  mudam a resposta.
+  repasse e o JSON do Swagger, e a `SessaoApi`, o `/bff/sessao` e o `/bff/...` que não existe (404 com sessão):
+  **401 e 403 sem redirecionar**, só com o esquema de cookie, porque quem chama é o app ou a tela do Swagger, não o
+  navegador abrindo uma página. A escolha entre o status e o redirecionamento vem da policy do endpoint que a rota
+  achou, não do caminho escrito: barra no fim ou maiúsculas não mudam a resposta.
 - **Repasse para a Api:** o YARP repassa só `/api/...` e `/swagger/{versao}/swagger.json`. O `ApiForwardingTransform`
   tira o `Cookie` e o `Authorization` vindos do navegador, exige o cabeçalho `X-CSRF: 1` e põe o
   `Authorization: Bearer` com o access token da sessão. O app põe o `X-CSRF: 1` em toda chamada a `/api/` e `/bff/`, e
@@ -263,7 +281,8 @@ token vai para o navegador, e o Bff fala com o Keycloak e com a Api ([ADR-0040](
 - **Logs:** a categoria `Yarp` fica em `Warning`, porque em `Information` o YARP registra o caminho repassado, com a query
   ([OBSERVABILIDADE.md](OBSERVABILIDADE.md#3-logs)). Token e cookie nunca vão para o log.
 - **Fica para a Fase 5:** chaves do Data Protection compartilhadas (várias instâncias e reinício do container),
-  cabeçalhos de segurança, HSTS e CSP do Bff (para o app e para a `/swagger`), o `AllowedHosts` e as redes do proxy do
+  cabeçalhos de segurança, HSTS e a CSP completa do Bff (para o app e para a `/swagger`, que ainda não tem o
+  `frame-ancestors`; hoje o app e a `/erro` só têm o `frame-ancestors 'self'`), o `AllowedHosts` e as redes do proxy do
   Bff, e o limite de requisições por IP no ingress, porque o login anônimo faz o Bff chamar o Keycloak.
 
 ## 10. Referências
