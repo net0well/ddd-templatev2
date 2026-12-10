@@ -8,8 +8,8 @@ namespace IntegrationHub.Application.Tests.Queries.Status.ObterStatus;
 
 public sealed class ObterStatusHandlerTests
 {
-    private readonly IInformacoesDaAplicacao _aplicacao = A.Fake<IInformacoesDaAplicacao>();
-    private readonly IVerificadorDeDependencias _dependencias = A.Fake<IVerificadorDeDependencias>();
+    private readonly IInformacoesAplicacao _aplicacao = A.Fake<IInformacoesAplicacao>();
+    private readonly IDependenciasService _dependencias = A.Fake<IDependenciasService>();
 
     [Fact]
     public async Task DeveMontarOStatusComAplicacaoDependenciasEConectores_QuandoPedirOStatus()

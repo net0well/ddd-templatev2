@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 
 namespace IntegrationHub.IntegrationTests.Api;
 
-public sealed class SwaggerTests(AppDeTeste app, Infraestrutura infraestrutura) : IClassFixture<AppDeTeste>
+public sealed class SwaggerTests(AppTeste app, Infraestrutura infraestrutura) : IClassFixture<AppTeste>
 {
     private const string Documento = "/swagger/v1/swagger.json";
     private const string Tela = "/swagger/index.html";
@@ -39,8 +39,8 @@ public sealed class SwaggerTests(AppDeTeste app, Infraestrutura infraestrutura) 
     public async Task DeveResponder404_QuandoOAmbienteNaoForDevelopment()
     {
         // Só existem Development e Production; outro nome de ambiente também não serve o Swagger.
-        await using var outroAmbiente = await AppDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Staging"));
-        var token = TokenDeTeste.Gerar("usuario-1", ["hub.admin"]);
+        await using var outroAmbiente = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Staging"));
+        var token = TokenTeste.Gerar("usuario-1", ["hub.admin"]);
 
         var respostas = new List<int>();
         foreach (var url in new[] { "/swagger", Tela, Documento })
@@ -52,8 +52,8 @@ public sealed class SwaggerTests(AppDeTeste app, Infraestrutura infraestrutura) 
     [Fact]
     public async Task DeveResponder404_QuandoOAmbienteForProduction()
     {
-        await using var producao = await AppDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
-        var token = TokenDeTeste.Gerar("usuario-1", ["hub.admin"]);
+        await using var producao = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
+        var token = TokenTeste.Gerar("usuario-1", ["hub.admin"]);
 
         var respostas = new List<int>();
         foreach (var url in new[] { "/swagger", Tela, Documento })

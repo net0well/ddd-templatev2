@@ -2,7 +2,7 @@ using IntegrationHub.Application.TransferObjects.Status;
 
 namespace IntegrationHub.Application.Abstractions;
 
-public interface IVerificadorDeDependencias
+public interface IDependenciasService
 {
     Task<IReadOnlyList<DependenciaDto>> VerificarAsync(CancellationToken cancellationToken);
 }

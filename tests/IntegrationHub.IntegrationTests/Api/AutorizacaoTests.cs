@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace IntegrationHub.IntegrationTests.Api;
 
-public sealed class AutorizacaoTests(AppDeTeste app, Infraestrutura infraestrutura) : IClassFixture<AppDeTeste>
+public sealed class AutorizacaoTests(AppTeste app, Infraestrutura infraestrutura) : IClassFixture<AppTeste>
 {
     private static readonly string[] RotasQuePodemSerAnonimas = ["/alive", "/health", "/swagger/v1/swagger.json", "/swagger/index.html"];
 
@@ -35,13 +35,13 @@ public sealed class AutorizacaoTests(AppDeTeste app, Infraestrutura infraestrutu
         var semOPapel = await app.Host.Scenario(cenario =>
         {
             cenario.Get.Url("/teste/politicas/hub-admin");
-            cenario.WithBearerToken(TokenDeTeste.Gerar("consulta.teste", ["crm.leitura"]));
+            cenario.WithBearerToken(TokenTeste.Gerar("consulta.teste", ["crm.leitura"]));
             cenario.StatusCodeShouldBe(403);
         });
         await app.Host.Scenario(cenario =>
         {
             cenario.Get.Url("/teste/politicas/hub-admin");
-            cenario.WithBearerToken(TokenDeTeste.Gerar("admin.teste", ["crm.leitura", "hub.admin"]));
+            cenario.WithBearerToken(TokenTeste.Gerar("admin.teste", ["crm.leitura", "hub.admin"]));
             cenario.StatusCodeShouldBe(204);
         });
 
@@ -95,12 +95,12 @@ public sealed class AutorizacaoTests(AppDeTeste app, Infraestrutura infraestrutu
         await app.Host.Scenario(cenario =>
         {
             cenario.Get.Url("/teste/sem-politica");
-            cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", []));
+            cenario.WithBearerToken(TokenTeste.Gerar("usuario-1", []));
             cenario.StatusCodeShouldBe(204);
         });
 
-        await using var homologacao = await AppDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Staging"));
-        await using var producao = await AppDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
+        await using var homologacao = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Staging"));
+        await using var producao = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
 
         var noDesenvolvimento = await StatusSemTokenAsync(app.Host);
         var naHomologacao = await StatusSemTokenAsync(homologacao);

@@ -271,7 +271,7 @@ IntegrationHub.Application/
 ├─ Abstractions/
 │  ├─ IContaQueries.cs · IContatoQueries.cs · IOportunidadeQueries.cs
 │  │  IExecucaoSincronizacaoQueries.cs · IAtualizacaoEmLoteQueries.cs · IExportacaoQueries.cs
-│  └─ IInformacoesDaAplicacao.cs · IVerificadorDeDependencias.cs   (do status; implementados na Api)
+│  └─ IInformacoesAplicacao.cs · IDependenciasService.cs   (do status; implementados na Api)
 ├─ Commands/
 │  ├─ Sincronizacoes/
 │  │  ├─ SincronizacaoCommands.cs                     (escolhe o Command de fila de cada objeto)
@@ -833,11 +833,11 @@ IntegrationHub.Api/
 │          ContasController · ContatosController · OportunidadesController
 │          LeadsController · CasosController · ProdutosController
 │          SincronizacoesController · AtualizacoesEmLoteController · ExportacoesController
-├─ Authorization/  Politicas · PoliticasDeLimite · KeycloakRolesClaimsTransformation
-├─ ErrorHandling/  ProblemDetailsExceptionHandler · ProblemDetailsDeAutorizacao · CodigosDeErro · TitulosDeErro
+├─ Authorization/  Politicas · RateLimitPolicies · KeycloakRolesClaimsTransformation
+├─ ErrorHandling/  ProblemDetailsExceptionHandler · AutorizacaoProblemDetails · CodigosErro · TitulosErro
 ├─ HealthChecks/   RabbitMqHealthCheck · KeycloakHealthCheck · Dependencias (nomes e tag)
-├─ Status/         InformacoesDaAplicacao · VerificadorDeDependencias
-├─ Swagger/        ConfigurarSwaggerPorVersao
+├─ Status/         InformacoesAplicacao · DependenciasService
+├─ Swagger/        ConfigureSwaggerOptions
 ├─ Properties/launchSettings.json   (porta 5000)
 ├─ appsettings.json · appsettings.Development.json
 ├─ DependencyInjection.cs
@@ -867,7 +867,7 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
 
     [HttpPatch("{idCrm}")]
     [Authorize(Policy = Politicas.CrmAtualizacao)]
-    [EnableRateLimiting(PoliticasDeLimite.Salesforce)]
+    [EnableRateLimiting(RateLimitPolicies.Salesforce)]
     [EndpointSummary("Atualiza uma conta direto no Salesforce")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Atualizar(string idCrm, [FromBody] CamposContaDto campos, CancellationToken cancellationToken)
@@ -878,7 +878,7 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
 
     [HttpPost("sincronizacoes")]
     [Authorize(Policy = Politicas.CrmSincronizacao)]
-    [EnableRateLimiting(PoliticasDeLimite.Salesforce)]
+    [EnableRateLimiting(RateLimitPolicies.Salesforce)]
     [EndpointSummary("Inicia a sincronização das contas com o Salesforce")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> Sincronizar([FromQuery] bool completa, CancellationToken cancellationToken)
@@ -889,7 +889,7 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
 
     [HttpPost("atualizacoes-em-lote")]
     [Authorize(Policy = Politicas.CrmAtualizacao)]
-    [EnableRateLimiting(PoliticasDeLimite.Salesforce)]
+    [EnableRateLimiting(RateLimitPolicies.Salesforce)]
     [EndpointSummary("Atualiza até 2.000 contas no Salesforce pelo sObject Collections")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public Task<IActionResult> AtualizarEmLote(
@@ -898,7 +898,7 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
 
     [HttpPost("atualizacoes-em-massa")]
     [Authorize(Policy = Politicas.CrmAtualizacao)]
-    [EnableRateLimiting(PoliticasDeLimite.Salesforce)]
+    [EnableRateLimiting(RateLimitPolicies.Salesforce)]
     [EndpointSummary("Atualiza até 10.000 contas no Salesforce pelo Bulk API 2.0")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public Task<IActionResult> AtualizarEmMassa(
@@ -934,7 +934,7 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
 - **Versão:** `[ApiVersion(1.0)]` e pasta `v1`.
 - **Toda action** tem `[Authorize(Policy = ...)]`, `[EndpointSummary]` e `ProducesResponseType`.
 - **Rotas que gastam cota do Salesforce** (consulta na hora, atualização, sincronismo) levam
-  `[EnableRateLimiting(PoliticasDeLimite.Salesforce)]`.
+  `[EnableRateLimiting(RateLimitPolicies.Salesforce)]`.
 - **Corpo da action:** só monta o Request e chama o mediator. Sem `try/catch` e sem `ModelState`.
 
 ## 12. Jobs

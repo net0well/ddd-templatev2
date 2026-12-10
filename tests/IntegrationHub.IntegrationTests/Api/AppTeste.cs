@@ -13,7 +13,7 @@ using Wolverine.Attributes;
 namespace IntegrationHub.IntegrationTests.Api;
 
 // Api completa pelo Alba, com os controllers só de teste de Api/Exemplos.
-public sealed class AppDeTeste(Infraestrutura infraestrutura) : IAsyncLifetime
+public sealed class AppTeste(Infraestrutura infraestrutura) : IAsyncLifetime
 {
     private IAlbaHost? _host;
 
@@ -33,12 +33,12 @@ public sealed class AppDeTeste(Infraestrutura infraestrutura) : IAsyncLifetime
             builder.UseSetting("ConnectionStrings:integrationhub-db", infraestrutura.ConnectionStringDoPostgres);
             builder.UseSetting("ConnectionStrings:rabbitmq", infraestrutura.ConnectionStringDoRabbitMq);
             builder.UseSetting("Autenticacao:Authority", infraestrutura.AuthorityDoKeycloak);
-            builder.UseSetting("Autenticacao:Audience", TokenDeTeste.Audience);
+            builder.UseSetting("Autenticacao:Audience", TokenTeste.Audience);
             builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", infraestrutura.EnderecoDoColetorDeTelemetria);
             builder.UseSetting("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf");
             builder.ConfigureTestServices(services =>
             {
-                services.AddControllers().AddApplicationPart(typeof(AppDeTeste).Assembly);
+                services.AddControllers().AddApplicationPart(typeof(AppTeste).Assembly);
 
                 // O Keycloak falso responde em HTTP também nos hosts de Staging e Production.
                 services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opcoes => opcoes.RequireHttpsMetadata = false);
@@ -47,8 +47,8 @@ public sealed class AppDeTeste(Infraestrutura infraestrutura) : IAsyncLifetime
                 services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opcoes =>
                 {
                     opcoes.ConfigurationManager = null;
-                    opcoes.TokenValidationParameters.ValidIssuer = TokenDeTeste.Emissor;
-                    opcoes.TokenValidationParameters.IssuerSigningKey = TokenDeTeste.Chave;
+                    opcoes.TokenValidationParameters.ValidIssuer = TokenTeste.Emissor;
+                    opcoes.TokenValidationParameters.IssuerSigningKey = TokenTeste.Chave;
                 });
             });
             configurar?.Invoke(builder);

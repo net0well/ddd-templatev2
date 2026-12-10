@@ -1,6 +1,6 @@
 namespace IntegrationHub.Application.Abstractions;
 
-public interface IInformacoesDaAplicacao
+public interface IInformacoesAplicacao
 {
     string Aplicacao { get; }
     string Ambiente { get; }

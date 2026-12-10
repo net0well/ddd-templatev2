@@ -11,13 +11,13 @@ using WireMock.Server;
 
 namespace IntegrationHub.IntegrationTests.Api;
 
-public sealed class StatusTests(AppDeTeste app, Infraestrutura infraestrutura) : IClassFixture<AppDeTeste>
+public sealed class StatusTests(AppTeste app, Infraestrutura infraestrutura) : IClassFixture<AppTeste>
 {
     private const string Url = "/api/v1/status";
     private const string SenhaErrada = "senha-errada-que-nao-pode-vazar";
     private const string PrefixoDosConectores = "IntegrationHub.Connectors.";
 
-    private static readonly Assembly AssemblyDaApi = typeof(InformacoesDaAplicacao).Assembly;
+    private static readonly Assembly AssemblyDaApi = typeof(InformacoesAplicacao).Assembly;
 
     [Fact]
     public async Task DeveAtenderNaVersao1_QuandoChamarApiV1Status()
@@ -49,7 +49,7 @@ public sealed class StatusTests(AppDeTeste app, Infraestrutura infraestrutura) :
     public async Task DeveMarcarErroSemMensagem_QuandoUmaDependenciaFalhar()
     {
         var connectionString = new UriBuilder(infraestrutura.ConnectionStringDoRabbitMq) { Password = SenhaErrada }.Uri.ToString();
-        await using var host = await AppDeTeste.IniciarAsync(infraestrutura, builder =>
+        await using var host = await AppTeste.IniciarAsync(infraestrutura, builder =>
             builder.UseSetting("ConnectionStrings:rabbitmq", connectionString));
 
         var resultado = await ChamarAsync(host, Url, ["hub.admin"], 200);
@@ -82,7 +82,7 @@ public sealed class StatusTests(AppDeTeste app, Infraestrutura infraestrutura) :
         var status = await resultado.ReadAsJsonAsync<JsonElement>();
         var versaoDoAssembly = AssemblyDaApi.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
         var dataDoBuild = AssemblyDaApi.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .Single(metadado => metadado.Key == InformacoesDaAplicacao.ChaveDaDataDaVersao).Value!;
+            .Single(metadado => metadado.Key == InformacoesAplicacao.ChaveDaDataDaVersao).Value!;
         var dataDaVersao = status.GetProperty("dataDaVersao").GetString()!;
         status.GetProperty("versao").GetString().ShouldBe(versaoDoAssembly);
         versaoDoAssembly.ShouldMatch(@"\+[0-9a-f]{40}$");
@@ -123,7 +123,7 @@ public sealed class StatusTests(AppDeTeste app, Infraestrutura infraestrutura) :
     {
         using var salesforce = WireMockServer.Start();
         salesforce.Given(Request.Create().UsingAnyMethod()).RespondWith(Response.Create().WithStatusCode(200));
-        await using var host = await AppDeTeste.IniciarAsync(infraestrutura, builder =>
+        await using var host = await AppTeste.IniciarAsync(infraestrutura, builder =>
         {
             builder.UseSetting("Conectores:Salesforce:UrlDoDominio", salesforce.Url);
             builder.UseSetting("Conectores:Salesforce:ClientId", "client-de-teste");
@@ -158,7 +158,7 @@ public sealed class StatusTests(AppDeTeste app, Infraestrutura infraestrutura) :
         host.Scenario(cenario =>
         {
             cenario.Get.Url(url);
-            cenario.WithBearerToken(TokenDeTeste.Gerar("admin.teste", papeis));
+            cenario.WithBearerToken(TokenTeste.Gerar("admin.teste", papeis));
             cenario.StatusCodeShouldBe(status);
         });
 }

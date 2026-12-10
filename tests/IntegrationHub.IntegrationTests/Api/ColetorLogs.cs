@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 namespace IntegrationHub.IntegrationTests.Api;
 
 // Guarda o texto de cada log Information ou acima: mensagem, propriedades, escopos e exceção.
-public sealed class ColetorDeLogs : ILoggerProvider, ISupportExternalScope
+public sealed class ColetorLogs : ILoggerProvider, ISupportExternalScope
 {
     private readonly ConcurrentQueue<string> _registros = new();
     private IExternalScopeProvider? _escopos;
@@ -19,7 +19,7 @@ public sealed class ColetorDeLogs : ILoggerProvider, ISupportExternalScope
     {
     }
 
-    private sealed class Logger(string categoria, ColetorDeLogs coletor) : ILogger
+    private sealed class Logger(string categoria, ColetorLogs coletor) : ILogger
     {
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull =>
             coletor._escopos?.Push(state);

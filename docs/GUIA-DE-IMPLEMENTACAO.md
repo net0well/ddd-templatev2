@@ -79,7 +79,7 @@ Exemplo: consultar **Campanhas** (`Campaign`).
 | 2 | Application | `TransferObjects/Campanhas/CampanhaDto.cs` | Só os campos que a tela precisa |
 | 3 | Application | `Queries/Campanhas/ListarCampanhas/`, `ObterCampanha/` | Handlers `[NonTransactional]`; validators com `PaginaDentroDoLimiteDoCrm` e `IdCrm()` |
 | 4 | Connector | `ExternalModels/`, `Mappers/`, `Adapters/SalesforceCampanhaAdapter.cs` | `Campos` constante; filtros fixos com `SoqlHelper`; `ORDER BY ..., Id`; `LIMIT`/`OFFSET` |
-| 5 | Api | `Controllers/v1/CampanhasController.cs` | `GET` com `crm.leitura` e `[EnableRateLimiting(PoliticasDeLimite.Salesforce)]` |
+| 5 | Api | `Controllers/v1/CampanhasController.cs` | `GET` com `crm.leitura` e `[EnableRateLimiting(RateLimitPolicies.Salesforce)]` |
 | 6 | Salesforce | Permission Set | Leitura no objeto e nos campos |
 | 7 | AppHost | Mapeamento do WireMock | `query` com `FROM Campaign` |
 

@@ -5,7 +5,7 @@ using Npgsql;
 
 namespace IntegrationHub.IntegrationTests.Api;
 
-public sealed class HealthTests(AppDeTeste app, Infraestrutura infraestrutura) : IClassFixture<AppDeTeste>
+public sealed class HealthTests(AppTeste app, Infraestrutura infraestrutura) : IClassFixture<AppTeste>
 {
     private const string SenhaErrada = "senha-errada-que-nao-pode-vazar";
 
@@ -51,7 +51,7 @@ public sealed class HealthTests(AppDeTeste app, Infraestrutura infraestrutura) :
 
     // PostgreSQL e RabbitMQ recusam a senha; o Keycloak falso não conhece o realm.
     private Task<IAlbaHost> IniciarComDependenciasForaAsync(params string[] fora) =>
-        AppDeTeste.IniciarAsync(infraestrutura, builder =>
+        AppTeste.IniciarAsync(infraestrutura, builder =>
         {
             if (fora.Contains(Dependencias.PostgreSql))
                 builder.UseSetting("ConnectionStrings:integrationhub-db",

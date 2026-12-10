@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 
 namespace IntegrationHub.IntegrationTests.Api;
 
-public sealed class ProblemDetailsTests(AppDeTeste app, Infraestrutura infraestrutura) : IClassFixture<AppDeTeste>
+public sealed class ProblemDetailsTests(AppTeste app, Infraestrutura infraestrutura) : IClassFixture<AppTeste>
 {
     private const string TraceIdW3C = "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$";
 
@@ -77,12 +77,12 @@ public sealed class ProblemDetailsTests(AppDeTeste app, Infraestrutura infraestr
     [Fact]
     public async Task DeveResponder500SemDetalhe_QuandoOutraExcecaoEscaparForaDoDev()
     {
-        await using var producao = await AppDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
+        await using var producao = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
 
         var resultado = await producao.Scenario(cenario =>
         {
             cenario.Get.Url("/teste/erros/Inesperado");
-            cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", []));
+            cenario.WithBearerToken(TokenTeste.Gerar("usuario-1", []));
             cenario.StatusCodeShouldBe(500);
         });
 
@@ -100,7 +100,7 @@ public sealed class ProblemDetailsTests(AppDeTeste app, Infraestrutura infraestr
     [Fact]
     public async Task DeveOmitirAMensagemInterna_QuandoOCorpoNaoPuderSerLidoForaDoDev()
     {
-        await using var producao = await AppDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
+        await using var producao = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
         string[] corposIlegiveis = ["{\"registros\":[{\"idCrm\":123}]}", "{\"registros\":\"x\"}"];
 
         foreach (var corpoIlegivel in corposIlegiveis)
@@ -108,7 +108,7 @@ public sealed class ProblemDetailsTests(AppDeTeste app, Infraestrutura infraestr
             var resultado = await producao.Scenario(cenario =>
             {
                 cenario.Post.Url("/teste/validacao");
-                cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", []));
+                cenario.WithBearerToken(TokenTeste.Gerar("usuario-1", []));
                 cenario.ConfigureHttpContext(contexto =>
                 {
                     contexto.Request.ContentType = "application/json";
@@ -137,13 +137,13 @@ public sealed class ProblemDetailsTests(AppDeTeste app, Infraestrutura infraestr
         var metodoNaoPermitido = await app.Host.Scenario(cenario =>
         {
             cenario.Post.Url("/teste/sem-politica");
-            cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", []));
+            cenario.WithBearerToken(TokenTeste.Gerar("usuario-1", []));
             cenario.StatusCodeShouldBe(405);
         });
         var formatoNaoAceito = await app.Host.Scenario(cenario =>
         {
             cenario.Post.Text("registros").ToUrl("/teste/validacao");
-            cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", []));
+            cenario.WithBearerToken(TokenTeste.Gerar("usuario-1", []));
             cenario.StatusCodeShouldBe(415);
         });
 
@@ -171,7 +171,7 @@ public sealed class ProblemDetailsTests(AppDeTeste app, Infraestrutura infraestr
         var resultado = await host.Scenario(cenario =>
         {
             cenario.Get.Url(url);
-            cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", []));
+            cenario.WithBearerToken(TokenTeste.Gerar("usuario-1", []));
             cenario.StatusCodeShouldBe(status);
             cenario.ContentTypeShouldBe("application/problem+json");
         });

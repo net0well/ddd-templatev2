@@ -3,7 +3,7 @@ using IntegrationHub.IntegrationTests.Api.Exemplos;
 
 namespace IntegrationHub.IntegrationTests.Api;
 
-public sealed class ValidacaoTests(AppDeTeste app) : IClassFixture<AppDeTeste>
+public sealed class ValidacaoTests(AppTeste app) : IClassFixture<AppTeste>
 {
     [Fact]
     public async Task DeveResponder400ComErrosEmCamelCase_QuandoOValidatorRecusar()
@@ -16,7 +16,7 @@ public sealed class ValidacaoTests(AppDeTeste app) : IClassFixture<AppDeTeste>
         var resultado = await app.Host.Scenario(cenario =>
         {
             cenario.Post.Json(request).ToUrl("/teste/validacao");
-            cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", []));
+            cenario.WithBearerToken(TokenTeste.Gerar("usuario-1", []));
             cenario.StatusCodeShouldBe(400);
         });
 

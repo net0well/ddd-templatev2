@@ -43,7 +43,7 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
   claims `role`.
 - **Policies:** as constantes ficam em `Api/Authorization/Politicas.cs` (`CrmLeitura`, `CrmAtualizacao`,
   `CrmSincronizacao`, `CrmExportacao`, `HubAdmin`); cada policy exige o papel de mesmo nome, e toda action declara a sua.
-- **401 e 403 com código:** o `ProblemDetailsDeAutorizacao` (`IAuthorizationMiddlewareResultHandler`) responde token
+- **401 e 403 com código:** o `AutorizacaoProblemDetails` (`IAuthorizationMiddlewareResultHandler`) responde token
   ausente ou inválido com 401 `comum.nao_autenticado` e papel faltando com 403 `comum.acesso_negado`, em ProblemDetails.
 - **Rotas novas nascem protegidas:** a `FallbackPolicy` exige usuário autenticado. As únicas rotas anônimas são:
   - `/alive` e `/health`, mapeadas com `AllowAnonymous()` e sem detalhes das dependências no corpo. O `/health` abre
@@ -66,7 +66,7 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
   inteira. Um cliente com defeito em laço não pode esgotá-la.
 - **Rate limit:**
   - limites em `Seguranca:RateLimit:PorUsuario` (`Limite`, `Reposicao`, `PeriodoReposicao`) e
-    `Seguranca:RateLimit:Salesforce` (`Limite`, `Janela`); nomes das políticas em `Api/Authorization/PoliticasDeLimite.cs`;
+    `Seguranca:RateLimit:Salesforce` (`Limite`, `Janela`); nomes das políticas em `Api/Authorization/RateLimitPolicies.cs`;
   - requisição recusada recebe 429 com ProblemDetails e `Retry-After`. O ASP.NET Core responde 503 por padrão, então
     `RejectionStatusCode = StatusCodes.Status429TooManyRequests` é obrigatório;
   - a partição é sempre pelo `sub` do token validado, nunca por um valor que o cliente escolhe;

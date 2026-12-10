@@ -6,13 +6,13 @@ using IntegrationHub.Application.Common.Lifetimes;
 namespace IntegrationHub.Api.Status;
 
 // A versão (com o commit) e a data da versão são gravadas no assembly da Api pelo build.
-public sealed class InformacoesDaAplicacao(IHostEnvironment ambiente) : IInformacoesDaAplicacao, IInjectSingleton
+public sealed class InformacoesAplicacao(IHostEnvironment ambiente) : IInformacoesAplicacao, IInjectSingleton
 {
     public const string ChaveDaDataDaVersao = "DataDaVersao";
 
     private const string PrefixoDosConectores = "IntegrationHub.Connectors.";
 
-    private static readonly Assembly AssemblyDaApi = typeof(InformacoesDaAplicacao).Assembly;
+    private static readonly Assembly AssemblyDaApi = typeof(InformacoesAplicacao).Assembly;
 
     public string Aplicacao => "IntegrationHub";
 

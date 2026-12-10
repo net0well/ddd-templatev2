@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace IntegrationHub.IntegrationTests.Api;
 
-public sealed class JsonTests(AppDeTeste app) : IClassFixture<AppDeTeste>
+public sealed class JsonTests(AppTeste app) : IClassFixture<AppTeste>
 {
     [Fact]
     public async Task DeveUsarCamelCaseEnumTextoENulo_QuandoSerializarUmaResposta()
@@ -10,7 +10,7 @@ public sealed class JsonTests(AppDeTeste app) : IClassFixture<AppDeTeste>
         var resultado = await app.Host.Scenario(cenario =>
         {
             cenario.Get.Url("/teste/json");
-            cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", []));
+            cenario.WithBearerToken(TokenTeste.Gerar("usuario-1", []));
             cenario.StatusCodeShouldBe(200);
         });
 

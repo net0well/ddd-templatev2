@@ -12,7 +12,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace IntegrationHub.IntegrationTests.Api;
 
-public sealed class AutenticacaoTests(AppDeTeste app, Infraestrutura infraestrutura) : IClassFixture<AppDeTeste>
+public sealed class AutenticacaoTests(AppTeste app, Infraestrutura infraestrutura) : IClassFixture<AppTeste>
 {
     [Fact]
     public async Task DeveSubirEResponder401_QuandoOKeycloakEstiverForaDoAr()
@@ -32,7 +32,7 @@ public sealed class AutenticacaoTests(AppDeTeste app, Infraestrutura infraestrut
         var comToken = await producao.Scenario(cenario =>
         {
             cenario.Get.Url("/api/v1/status");
-            cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", ["hub.admin"]));
+            cenario.WithBearerToken(TokenTeste.Gerar("usuario-1", ["hub.admin"]));
             cenario.StatusCodeShouldBe(401);
         });
 
@@ -52,7 +52,7 @@ public sealed class AutenticacaoTests(AppDeTeste app, Infraestrutura infraestrut
         opcoes.IncludeErrorDetails.ShouldBeFalse();
     }
 
-    // Host de produção sem os ajustes do AppDeTeste: valida o token pelo Keycloak de verdade, que aqui não responde.
+    // Host de produção sem os ajustes do AppTeste: valida o token pelo Keycloak de verdade, que aqui não responde.
     private async Task<IAlbaHost> IniciarSemAjustesDeTesteAsync() =>
         await AlbaHost.For<Program>(builder =>
         {
@@ -60,7 +60,7 @@ public sealed class AutenticacaoTests(AppDeTeste app, Infraestrutura infraestrut
             builder.UseSetting("ConnectionStrings:integrationhub-db", infraestrutura.ConnectionStringDoPostgres);
             builder.UseSetting("ConnectionStrings:rabbitmq", infraestrutura.ConnectionStringDoRabbitMq);
             builder.UseSetting("Autenticacao:Authority", "https://127.0.0.1:1/realms/integrationhub");
-            builder.UseSetting("Autenticacao:Audience", TokenDeTeste.Audience);
+            builder.UseSetting("Autenticacao:Audience", TokenTeste.Audience);
             builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", infraestrutura.EnderecoDoColetorDeTelemetria);
             builder.UseSetting("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf");
         });
@@ -68,8 +68,8 @@ public sealed class AutenticacaoTests(AppDeTeste app, Infraestrutura infraestrut
     [Fact]
     public async Task DeveOmitirOMotivoDaRecusa_QuandoOAmbienteNaoForDevelopment()
     {
-        await using var producao = await AppDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
-        var vencido = TokenDeTeste.Gerar("usuario-1", ["crm.leitura"], validade: TimeSpan.FromMinutes(-10));
+        await using var producao = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
+        var vencido = TokenTeste.Gerar("usuario-1", ["crm.leitura"], validade: TimeSpan.FromMinutes(-10));
 
         var noDesenvolvimento = await app.Host.Scenario(cenario =>
         {
@@ -94,15 +94,15 @@ public sealed class AutenticacaoTests(AppDeTeste app, Infraestrutura infraestrut
         var outraChave = new SymmetricSecurityKey("outra-chave-que-o-host-de-teste-nao-conhece-1234"u8.ToArray());
         string[] tokensRecusados =
         [
-            TokenDeTeste.Gerar("usuario-1", ["crm.leitura"], chave: outraChave),
-            TokenDeTeste.Gerar("usuario-1", ["crm.leitura"], validade: TimeSpan.FromMinutes(-10)),
-            TokenDeTeste.Gerar("usuario-1", ["crm.leitura"], audience: "outra-api")
+            TokenTeste.Gerar("usuario-1", ["crm.leitura"], chave: outraChave),
+            TokenTeste.Gerar("usuario-1", ["crm.leitura"], validade: TimeSpan.FromMinutes(-10)),
+            TokenTeste.Gerar("usuario-1", ["crm.leitura"], audience: "outra-api")
         ];
 
         var valido = await app.Host.Scenario(cenario =>
         {
             cenario.Get.Url("/teste/autenticado");
-            cenario.WithBearerToken(TokenDeTeste.Gerar("usuario-1", ["crm.leitura"]));
+            cenario.WithBearerToken(TokenTeste.Gerar("usuario-1", ["crm.leitura"]));
             cenario.StatusCodeShouldBe(200);
         });
         var recusados = new List<JsonElement>();

@@ -165,7 +165,7 @@ public static class DependencyInjection
 
     private static void AdicionarSwagger(IServiceCollection services)
     {
-        services.ConfigureOptions<ConfigurarSwaggerPorVersao>();
+        services.ConfigureOptions<ConfigureSwaggerOptions>();
         services.AddSwaggerGen(opcoes =>
         {
             opcoes.AddSecurityDefinition(EsquemaBearer, new OpenApiSecurityScheme
@@ -229,7 +229,7 @@ public static class DependencyInjection
         opcoes.OnRejected = ResponderLimiteExcedidoAsync;
 
         opcoes.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(contexto =>
-            RateLimitPartition.GetTokenBucketLimiter(Particao(PoliticasDeLimite.PorUsuario, contexto), _ => new TokenBucketRateLimiterOptions
+            RateLimitPartition.GetTokenBucketLimiter(Particao(RateLimitPolicies.PorUsuario, contexto), _ => new TokenBucketRateLimiterOptions
             {
                 TokenLimit = porUsuario.GetValue<int>("Limite"),
                 TokensPerPeriod = porUsuario.GetValue<int>("Reposicao"),
@@ -237,8 +237,8 @@ public static class DependencyInjection
                 QueueLimit = 0
             }));
 
-        opcoes.AddPolicy(PoliticasDeLimite.Salesforce, contexto =>
-            RateLimitPartition.GetFixedWindowLimiter(Particao(PoliticasDeLimite.Salesforce, contexto), _ => new FixedWindowRateLimiterOptions
+        opcoes.AddPolicy(RateLimitPolicies.Salesforce, contexto =>
+            RateLimitPartition.GetFixedWindowLimiter(Particao(RateLimitPolicies.Salesforce, contexto), _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = salesforce.GetValue<int>("Limite"),
                 Window = salesforce.GetValue<TimeSpan>("Janela"),
@@ -264,8 +264,8 @@ public static class DependencyInjection
             ProblemDetails = new ProblemDetails
             {
                 Status = StatusCodes.Status429TooManyRequests,
-                Title = TitulosDeErro.LimiteDeRequisicoesExcedido,
-                Extensions = { ["codigo"] = CodigosDeErro.LimiteDeRequisicoes }
+                Title = TitulosErro.LimiteDeRequisicoesExcedido,
+                Extensions = { ["codigo"] = CodigosErro.LimiteDeRequisicoes }
             }
         });
     }
@@ -278,8 +278,8 @@ public static class DependencyInjection
 
         if (!problema.Extensions.ContainsKey("codigo"))
         {
-            problema.Title = TitulosDeErro.DoStatus(status);
-            problema.Extensions["codigo"] = CodigosDeErro.DoStatus(status);
+            problema.Title = TitulosErro.DoStatus(status);
+            problema.Extensions["codigo"] = CodigosErro.DoStatus(status);
 
             // Corpo que não pôde ser lido: a mensagem do ASP.NET Core vem em inglês e cita tipos .NET.
             if (problema is HttpValidationProblemDetails validacao)

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 namespace IntegrationHub.Api.Status;
 
 // Usa os mesmos health checks do /health; a mensagem e a exceção de cada um ficam fora da resposta.
-public sealed class VerificadorDeDependencias(HealthCheckService healthChecks) : IVerificadorDeDependencias, IInjectScoped
+public sealed class DependenciasService(HealthCheckService healthChecks) : IDependenciasService, IInjectScoped
 {
     public async Task<IReadOnlyList<DependenciaDto>> VerificarAsync(CancellationToken cancellationToken)
     {

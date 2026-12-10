@@ -135,7 +135,7 @@ As decisões estão nos ADRs [0012](adr/0012-controllers-e-mediator.md), [0013](
 - **Mapeamento:** `MapSwagger` e `MapSwaggerUI` como endpoints, com `AllowAnonymous()` no `Development` e
   `RequireAuthorization(Politicas.HubAdmin)` no `Staging`.
 
-A configuração por versão fica em `Api/Swagger/ConfigurarSwaggerPorVersao.cs`, que lê as versões do
+A configuração por versão fica em `Api/Swagger/ConfigureSwaggerOptions.cs`, que lê as versões do
 `IApiVersionDescriptionProvider` e cria um documento para cada uma.
 
 ## 3. Paginação
@@ -374,7 +374,7 @@ Location: /api/v1/atualizacoes-em-lote/0193a5d0-1c2e-7f00-8b1a-55c0e2a9d311
 | Outro 4xx | Requisição inválida | `comum.requisicao_invalida` | Erro gerado pelo próprio ASP.NET Core sem exceção da aplicação (por exemplo 405 e 415) |
 
 - **Conversão única:** exceções pelo `ProblemDetailsExceptionHandler` (`IExceptionHandler`); 401 e 403 pelo
-  `ProblemDetailsDeAutorizacao`; 429 pelo `OnRejected` do rate limiter; os demais erros do ASP.NET Core (rota
+  `AutorizacaoProblemDetails`; 429 pelo `OnRejected` do rate limiter; os demais erros do ASP.NET Core (rota
   inexistente, corpo inválido) ganham título, `codigo` e `traceId` no `CustomizeProblemDetails`.
 - **Corpo que não pôde ser lido** (JSON inválido ou tipo errado): 400 `comum.validacao`, com a mensagem fixa "Valor ausente
   ou em formato inválido." em cada campo, nunca a mensagem do System.Text.Json (que cita tipos .NET).

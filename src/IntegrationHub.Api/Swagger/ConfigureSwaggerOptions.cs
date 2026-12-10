@@ -6,7 +6,7 @@ using Swashbuckle.AspNetCore.SwaggerGen;
 namespace IntegrationHub.Api.Swagger;
 
 // Um documento por versão declarada nos controllers (/swagger/v1/swagger.json, /swagger/v2/swagger.json...).
-public sealed class ConfigurarSwaggerPorVersao(IApiVersionDescriptionProvider versoes) : IConfigureOptions<SwaggerGenOptions>
+public sealed class ConfigureSwaggerOptions(IApiVersionDescriptionProvider versoes) : IConfigureOptions<SwaggerGenOptions>
 {
     public void Configure(SwaggerGenOptions options)
     {

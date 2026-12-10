@@ -39,13 +39,13 @@ public sealed class ExemplosController(IMessageBus bus) : ControllerBase
     public IActionResult SemPolitica() => NoContent();
 
     [HttpGet("salesforce")]
-    [EnableRateLimiting(PoliticasDeLimite.Salesforce)]
+    [EnableRateLimiting(RateLimitPolicies.Salesforce)]
     public IActionResult Salesforce() => NoContent();
 
     [HttpGet("json")]
     public RespostaExemplo Json() => new("Exemplo de resposta", ErroExemplo.RejeitadoPeloCrm, null);
 
     [HttpGet("requisicao")]
-    public DadosDaRequisicaoExemplo Requisicao() =>
+    public DadosRequisicaoExemplo Requisicao() =>
         new(Request.Scheme, HttpContext.Connection.RemoteIpAddress?.ToString());
 }

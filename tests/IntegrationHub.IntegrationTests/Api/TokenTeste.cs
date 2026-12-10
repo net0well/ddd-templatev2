@@ -5,7 +5,7 @@ using Microsoft.IdentityModel.Tokens;
 namespace IntegrationHub.IntegrationTests.Api;
 
 // Tokens no formato do Keycloak, assinados por uma chave que só o host de teste conhece.
-public static class TokenDeTeste
+public static class TokenTeste
 {
     public const string Emissor = "https://keycloak.teste/realms/integrationhub";
     public const string Audience = "integrationhub-api";

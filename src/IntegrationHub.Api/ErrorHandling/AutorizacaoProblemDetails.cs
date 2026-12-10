@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace IntegrationHub.Api.ErrorHandling;
 
 // Token ausente ou inválido vira 401 e papel faltando vira 403, os dois em ProblemDetails com código.
-public sealed class ProblemDetailsDeAutorizacao(IProblemDetailsService problemDetails)
+public sealed class AutorizacaoProblemDetails(IProblemDetailsService problemDetails)
     : IAuthorizationMiddlewareResultHandler, IInjectSingleton
 {
     private readonly AuthorizationMiddlewareResultHandler _padrao = new();
@@ -18,12 +18,12 @@ public sealed class ProblemDetailsDeAutorizacao(IProblemDetailsService problemDe
         if (authorizeResult.Challenged)
         {
             await context.ChallengeAsync();
-            await EscreverAsync(context, StatusCodes.Status401Unauthorized, TitulosDeErro.NaoAutenticado, CodigosDeErro.NaoAutenticado);
+            await EscreverAsync(context, StatusCodes.Status401Unauthorized, TitulosErro.NaoAutenticado, CodigosErro.NaoAutenticado);
         }
         else if (authorizeResult.Forbidden)
         {
             await context.ForbidAsync();
-            await EscreverAsync(context, StatusCodes.Status403Forbidden, TitulosDeErro.AcessoNegado, CodigosDeErro.AcessoNegado);
+            await EscreverAsync(context, StatusCodes.Status403Forbidden, TitulosErro.AcessoNegado, CodigosErro.AcessoNegado);
         }
         else
         {

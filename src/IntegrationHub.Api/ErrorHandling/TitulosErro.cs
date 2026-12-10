@@ -1,6 +1,6 @@
 namespace IntegrationHub.Api.ErrorHandling;
 
-public static class TitulosDeErro
+public static class TitulosErro
 {
     public const string DadosInvalidos = "Dados inválidos";
     public const string NaoAutenticado = "Não autenticado";

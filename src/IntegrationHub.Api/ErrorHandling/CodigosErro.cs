@@ -1,6 +1,6 @@
 namespace IntegrationHub.Api.ErrorHandling;
 
-public static class CodigosDeErro
+public static class CodigosErro
 {
     public const string Validacao = "comum.validacao";
     public const string NaoAutenticado = "comum.nao_autenticado";
