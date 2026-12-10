@@ -27,7 +27,7 @@ public sealed class TelemetriaTests(Infraestrutura infraestrutura)
                 envios.Enqueue((requisicao.Path, requisicao.BodyAsBytes ?? []));
                 return new ResponseMessage { StatusCode = 200 };
             }));
-        await using var host = await WebDeTeste.IniciarAsync(infraestrutura, builder =>
+        await using var host = await WebTeste.IniciarAsync(infraestrutura, builder =>
             builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", coletor.Url));
 
         await host.Scenario(cenario =>

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Http;
 
 namespace IntegrationHub.Web.Tests.Authentication;
 
-public sealed class RespostasDeAcessoTests
+public sealed class CookieRedirectEventsTests
 {
     private const string Login = "http://localhost/authentication/login?ReturnUrl=%2Fapi";
     private const string AcessoNegado = "http://localhost/acesso-negado?ReturnUrl=%2Fapi";
@@ -18,7 +18,7 @@ public sealed class RespostasDeAcessoTests
     {
         var contexto = Contexto(caminho, Login);
 
-        await RespostasDeAcesso.SemSessao(contexto);
+        await CookieRedirectEvents.SemSessao(contexto);
 
         contexto.Response.StatusCode.ShouldBe(401);
         contexto.Response.Headers.Location.ToString().ShouldBeEmpty();
@@ -31,7 +31,7 @@ public sealed class RespostasDeAcessoTests
     {
         var contexto = Contexto(caminho, AcessoNegado);
 
-        await RespostasDeAcesso.SemPermissao(contexto);
+        await CookieRedirectEvents.SemPermissao(contexto);
 
         contexto.Response.StatusCode.ShouldBe(403);
         contexto.Response.Headers.Location.ToString().ShouldBeEmpty();
@@ -47,8 +47,8 @@ public sealed class RespostasDeAcessoTests
         var semSessao = Contexto(caminho, Login);
         var semPermissao = Contexto(caminho, AcessoNegado);
 
-        await RespostasDeAcesso.SemSessao(semSessao);
-        await RespostasDeAcesso.SemPermissao(semPermissao);
+        await CookieRedirectEvents.SemSessao(semSessao);
+        await CookieRedirectEvents.SemPermissao(semPermissao);
 
         semSessao.Response.StatusCode.ShouldBe(302);
         semSessao.Response.Headers.Location.ToString().ShouldBe(Login);

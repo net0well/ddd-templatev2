@@ -2,12 +2,12 @@ using Microsoft.Net.Http.Headers;
 
 namespace IntegrationHub.Web.Tests.Authentication;
 
-public sealed class InicioTests(WebDeTeste web) : IClassFixture<WebDeTeste>
+public sealed class InicioTests(WebTeste web) : IClassFixture<WebTeste>
 {
     [Fact]
     public async Task DeveRedirecionarParaARest_QuandoAbrirARaiz()
     {
-        var sessao = SessaoDeTeste.Cookie(web.Host, "admin.teste", SessaoDeTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(web.Host, "admin.teste", SessaoTeste.SoHubAdmin);
 
         var semSessao = await web.Host.Scenario(cenario =>
         {

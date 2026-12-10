@@ -68,7 +68,7 @@ public sealed class ErroTests(Infraestrutura infraestrutura)
     }
 
     private Task<IAlbaHost> IniciarComOKeycloakForaAsync(string ambiente) =>
-        WebDeTeste.IniciarAsync(infraestrutura, builder =>
+        WebTeste.IniciarAsync(infraestrutura, builder =>
         {
             builder.UseEnvironment(ambiente);
             builder.UseSetting("Autenticacao:Authority", $"https://localhost:{PortaFechada()}/realms/integrationhub");

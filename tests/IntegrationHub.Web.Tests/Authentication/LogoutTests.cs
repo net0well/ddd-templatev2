@@ -8,12 +8,12 @@ using Microsoft.Net.Http.Headers;
 
 namespace IntegrationHub.Web.Tests.Authentication;
 
-public sealed class LogoutTests(Infraestrutura infraestrutura, WebDeTeste web) : IClassFixture<WebDeTeste>
+public sealed class LogoutTests(Infraestrutura infraestrutura, WebTeste web) : IClassFixture<WebTeste>
 {
     [Fact]
     public async Task DeveEncerrarOCookieEOKeycloak_QuandoUsarSair()
     {
-        var sessao = SessaoDeTeste.Cookie(web.Host, "admin.teste", SessaoDeTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(web.Host, "admin.teste", SessaoTeste.SoHubAdmin);
         var antiforgery = await AntiforgeryDaSessaoAsync(sessao);
 
         var saida = await web.Host.Scenario(cenario =>
@@ -31,7 +31,7 @@ public sealed class LogoutTests(Infraestrutura infraestrutura, WebDeTeste web) :
         });
 
         keycloak.GetLeftPart(UriPartial.Path).ShouldBe(infraestrutura.Keycloak.EnderecoDeLogout);
-        parametros["id_token_hint"].ToString().ShouldBe(SessaoDeTeste.IdToken);
+        parametros["id_token_hint"].ToString().ShouldBe(SessaoTeste.IdToken);
         parametros["post_logout_redirect_uri"].ToString().ShouldEndWith("/signout-callback-oidc");
         var cookieApagado = CookiesDaSessao(saida, sessao).ShouldHaveSingleItem();
         cookieApagado.Value.ToString().ShouldBeEmpty();
@@ -42,7 +42,7 @@ public sealed class LogoutTests(Infraestrutura infraestrutura, WebDeTeste web) :
     [Fact]
     public async Task DeveRecusarOSair_QuandoFaltarOTokenDeAntiforgery()
     {
-        var sessao = SessaoDeTeste.Cookie(web.Host, "admin.teste", SessaoDeTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(web.Host, "admin.teste", SessaoTeste.SoHubAdmin);
 
         var saida = await web.Host.Scenario(cenario =>
         {

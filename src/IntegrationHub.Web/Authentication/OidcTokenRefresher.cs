@@ -7,9 +7,9 @@ namespace IntegrationHub.Web.Authentication;
 
 // Pede tokens novos ao Keycloak com o refresh token (grant refresh_token), no endpoint de token do discovery e com o
 // client e o secret do OIDC. Devolve nulo quando o Keycloak recusa: a sessão dele acabou.
-public sealed class RenovadorDeTokens(IOptionsMonitor<OpenIdConnectOptions> opcoesDoOidc, TimeProvider relogio)
+public sealed class OidcTokenRefresher(IOptionsMonitor<OpenIdConnectOptions> opcoesDoOidc, TimeProvider relogio)
 {
-    public async Task<TokensRenovados?> RenovarAsync(string refreshToken, CancellationToken cancellationToken)
+    public async Task<OidcTokens?> RenovarAsync(string refreshToken, CancellationToken cancellationToken)
     {
         var opcoes = opcoesDoOidc.Get(OpenIdConnectDefaults.AuthenticationScheme);
         if (opcoes.ConfigurationManager is null)
@@ -30,6 +30,6 @@ public sealed class RenovadorDeTokens(IOptionsMonitor<OpenIdConnectOptions> opco
         var tokens = new OpenIdConnectMessage(await resposta.Content.ReadAsStringAsync(cancellationToken));
         var expiraEm = relogio.GetUtcNow().AddSeconds(int.Parse(tokens.ExpiresIn, CultureInfo.InvariantCulture));
 
-        return new TokensRenovados(tokens.AccessToken, tokens.RefreshToken, tokens.IdToken, expiraEm);
+        return new OidcTokens(tokens.AccessToken, tokens.RefreshToken, tokens.IdToken, expiraEm);
     }
 }

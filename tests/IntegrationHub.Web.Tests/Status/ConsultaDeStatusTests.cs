@@ -51,7 +51,7 @@ public sealed class ConsultaDeStatusTests(Infraestrutura infraestrutura)
         status.Dependencias.ShouldBe([new DependenciaDaApi("PostgreSQL", "Conectado", 12)]);
         segunda.Situacao.ShouldBe(SituacaoDaConsulta.Ok);
         segunda.VerificadoEm.ShouldBe(Agora.AddSeconds(30));
-        TokensRecebidosPelaApi(api).ShouldBe(["Bearer " + SessaoDeTeste.AccessToken, "Bearer " + SessaoDeTeste.AccessToken]);
+        TokensRecebidosPelaApi(api).ShouldBe(["Bearer " + SessaoTeste.AccessToken, "Bearer " + SessaoTeste.AccessToken]);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class ConsultaDeStatusTests(Infraestrutura infraestrutura)
         var resultado = await consulta.ConsultarAsync(TestContext.Current.CancellationToken);
 
         resultado.ShouldBe(new ResultadoDaConsulta(SituacaoDaConsulta.ApiIndisponivel, null, Agora));
-        TokensRecebidosPelaApi(api).ShouldBe(["Bearer " + SessaoDeTeste.AccessToken]);
+        TokensRecebidosPelaApi(api).ShouldBe(["Bearer " + SessaoTeste.AccessToken]);
     }
 
     [Fact]
@@ -95,8 +95,8 @@ public sealed class ConsultaDeStatusTests(Infraestrutura infraestrutura)
         inicio.Situacao.ShouldBe(SituacaoDaConsulta.Ok);
         semKeycloak.ShouldBe(new ResultadoDaConsulta(SituacaoDaConsulta.ApiIndisponivel, null, Agora.AddMinutes(5)));
         comKeycloakDeVolta.Situacao.ShouldBe(SituacaoDaConsulta.Ok);
-        TokensRecebidosPelaApi(api).ShouldBe(["Bearer " + SessaoDeTeste.AccessToken, "Bearer access-token-novo"]);
-        keycloak.ChamadasAoToken().ShouldHaveSingleItem()["refresh_token"].ShouldBe(SessaoDeTeste.RefreshToken);
+        TokensRecebidosPelaApi(api).ShouldBe(["Bearer " + SessaoTeste.AccessToken, "Bearer access-token-novo"]);
+        keycloak.ChamadasAoToken().ShouldHaveSingleItem()["refresh_token"].ShouldBe(SessaoTeste.RefreshToken);
     }
 
     [Fact]
@@ -117,8 +117,8 @@ public sealed class ConsultaDeStatusTests(Infraestrutura infraestrutura)
 
         comTokenValido.Situacao.ShouldBe(SituacaoDaConsulta.Ok);
         naRecusa.ShouldBe(new ResultadoDaConsulta(SituacaoDaConsulta.SessaoEncerrada, null, Agora.AddMinutes(5)));
-        TokensRecebidosPelaApi(api).ShouldBe(["Bearer " + SessaoDeTeste.AccessToken]);
-        keycloak.ChamadasAoToken().ShouldHaveSingleItem()["refresh_token"].ShouldBe(SessaoDeTeste.RefreshToken);
+        TokensRecebidosPelaApi(api).ShouldBe(["Bearer " + SessaoTeste.AccessToken]);
+        keycloak.ChamadasAoToken().ShouldHaveSingleItem()["refresh_token"].ShouldBe(SessaoTeste.RefreshToken);
     }
 
     [Fact]
@@ -155,19 +155,19 @@ public sealed class ConsultaDeStatusTests(Infraestrutura infraestrutura)
     }
 
     private Task<IAlbaHost> IniciarAsync(KeycloakFalso keycloak, WireMockServer api, TimeProvider relogio) =>
-        WebDeTeste.IniciarAsync(infraestrutura, builder =>
+        WebTeste.IniciarAsync(infraestrutura, builder =>
         {
             builder.UseSetting("Autenticacao:Authority", keycloak.Authority);
             builder.UseSetting("Api:UrlBase", api.Url);
             builder.ConfigureTestServices(servicos => servicos.AddSingleton(relogio));
         });
 
-    // Põe a requisição que abre o circuito no IHttpContextAccessor do Web (o TokensDoCircuito copia a sessão dela na
+    // Põe a requisição que abre o circuito no IHttpContextAccessor do Web (o CircuitTokenStore copia a sessão dela na
     // primeira consulta) e pega a consulta do escopo do circuito.
     private static IConsultaDeStatus ConsultaDoCircuito(IAlbaHost host, AsyncServiceScope escopo)
     {
         var contexto = new DefaultHttpContext { RequestServices = escopo.ServiceProvider };
-        contexto.Request.Headers.Cookie = SessaoDeTeste.Cookie(host, "admin.teste", SessaoDeTeste.SoHubAdmin);
+        contexto.Request.Headers.Cookie = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
         host.Services.GetRequiredService<IHttpContextAccessor>().HttpContext = contexto;
 
         return escopo.ServiceProvider.GetRequiredService<IConsultaDeStatus>();

@@ -110,10 +110,10 @@ public static class DependencyInjection
                 opcoes.Cookie.SameSite = SameSiteMode.Lax;
                 opcoes.LoginPath = "/authentication/login";
                 opcoes.AccessDeniedPath = PaginaDeAcessoNegado;
-                opcoes.Events.OnRedirectToLogin = RespostasDeAcesso.SemSessao;
-                opcoes.Events.OnRedirectToAccessDenied = RespostasDeAcesso.SemPermissao;
+                opcoes.Events.OnRedirectToLogin = CookieRedirectEvents.SemSessao;
+                opcoes.Events.OnRedirectToAccessDenied = CookieRedirectEvents.SemPermissao;
                 opcoes.Events.OnValidatePrincipal = contexto =>
-                    contexto.HttpContext.RequestServices.GetRequiredService<ValidadorDaSessao>().ValidarAsync(contexto);
+                    contexto.HttpContext.RequestServices.GetRequiredService<CookieOidcRefresher>().ValidarAsync(contexto);
             })
             .AddOpenIdConnect(opcoes =>
             {
@@ -125,11 +125,11 @@ public static class DependencyInjection
                 // Renovação travada não segura a consulta da /rest além do limite usado para a Api.
                 opcoes.BackchannelTimeout = TimeSpan.FromSeconds(10);
                 opcoes.TokenValidationParameters.NameClaimType = "preferred_username";
-                opcoes.TokenValidationParameters.RoleClaimType = PapeisDoKeycloak.ClaimDoPapel;
+                opcoes.TokenValidationParameters.RoleClaimType = KeycloakRolesClaims.ClaimDoPapel;
                 opcoes.Events.OnTokenValidated = contexto =>
                 {
                     if (contexto.Principal?.Identity is ClaimsIdentity identidade)
-                        PapeisDoKeycloak.Adicionar(identidade);
+                        KeycloakRolesClaims.Adicionar(identidade);
 
                     return Task.CompletedTask;
                 };
@@ -144,10 +144,10 @@ public static class DependencyInjection
                 opcoes.ClientSecret = autenticacao.Value.ClientSecret;
             });
 
-        builder.Services.AddSingleton<RenovadorDeTokens>();
-        builder.Services.AddSingleton<ValidadorDaSessao>();
+        builder.Services.AddSingleton<OidcTokenRefresher>();
+        builder.Services.AddSingleton<CookieOidcRefresher>();
         builder.Services.AddHttpContextAccessor();
-        builder.Services.AddScoped<TokensDoCircuito>();
+        builder.Services.AddScoped<CircuitTokenStore>();
 
         builder.Services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())

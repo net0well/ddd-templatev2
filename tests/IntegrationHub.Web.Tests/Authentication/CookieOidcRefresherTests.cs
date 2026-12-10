@@ -9,7 +9,7 @@ using Microsoft.Net.Http.Headers;
 
 namespace IntegrationHub.Web.Tests.Authentication;
 
-public sealed class ValidadorDaSessaoTests(Infraestrutura infraestrutura)
+public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
 {
     private static readonly DateTimeOffset Agora = new(2026, 1, 15, 12, 0, 0, TimeSpan.Zero);
 
@@ -18,9 +18,9 @@ public sealed class ValidadorDaSessaoTests(Infraestrutura infraestrutura)
     {
         using var keycloak = new KeycloakFalso();
         keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
-        await using var host = await WebDeTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
-        var quaseVencida = SessaoDeTeste.Cookie(host, "admin.teste", SessaoDeTeste.SoHubAdmin, TimeSpan.FromSeconds(59), "refresh-token-atual");
-        var vencida = SessaoDeTeste.Cookie(host, "admin.teste", SessaoDeTeste.SoHubAdmin, TimeSpan.FromSeconds(-10), "refresh-token-vencido");
+        await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
+        var quaseVencida = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin, TimeSpan.FromSeconds(59), "refresh-token-atual");
+        var vencida = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin, TimeSpan.FromSeconds(-10), "refresh-token-vencido");
 
         var comQuaseVencida = await AbrirARestAsync(host, quaseVencida, 200);
         var comVencida = await AbrirARestAsync(host, vencida, 200);
@@ -43,8 +43,8 @@ public sealed class ValidadorDaSessaoTests(Infraestrutura infraestrutura)
     {
         using var keycloak = new KeycloakFalso();
         keycloak.RecusarOToken();
-        await using var host = await WebDeTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
-        var sessao = SessaoDeTeste.Cookie(host, "admin.teste", SessaoDeTeste.SoHubAdmin, TimeSpan.FromSeconds(30), "refresh-token-recusado");
+        await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin, TimeSpan.FromSeconds(30), "refresh-token-recusado");
 
         var resultado = await AbrirARestAsync(host, sessao, 302);
 
@@ -60,9 +60,9 @@ public sealed class ValidadorDaSessaoTests(Infraestrutura infraestrutura)
     {
         using var keycloak = new KeycloakFalso();
         keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
-        await using var host = await WebDeTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
-        var noLimite = SessaoDeTeste.Cookie(host, "admin.teste", SessaoDeTeste.SoHubAdmin, TimeSpan.FromSeconds(60), "refresh-token-atual");
-        var longe = SessaoDeTeste.Cookie(host, "admin.teste", SessaoDeTeste.SoHubAdmin, TimeSpan.FromMinutes(5), "refresh-token-atual");
+        await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
+        var noLimite = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin, TimeSpan.FromSeconds(60), "refresh-token-atual");
+        var longe = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin, TimeSpan.FromMinutes(5), "refresh-token-atual");
 
         var comNoLimite = await AbrirARestAsync(host, noLimite, 200);
         var comLonge = await AbrirARestAsync(host, longe, 200);

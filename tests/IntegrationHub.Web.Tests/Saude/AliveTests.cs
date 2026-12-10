@@ -1,6 +1,6 @@
 namespace IntegrationHub.Web.Tests.Saude;
 
-public sealed class AliveTests(WebDeTeste web) : IClassFixture<WebDeTeste>
+public sealed class AliveTests(WebTeste web) : IClassFixture<WebTeste>
 {
     [Fact]
     public async Task DeveResponderHealthy_QuandoChamarOAliveSemLogin()

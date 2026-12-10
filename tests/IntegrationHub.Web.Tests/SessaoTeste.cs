@@ -10,7 +10,7 @@ namespace IntegrationHub.Web.Tests;
 
 // Cookie de sessão igual ao que o Web grava depois do login, cifrado pelo próprio host: a requisição com ele passa
 // pelo handler de cookie de verdade. O vencimento do access token conta a partir do relógio do host.
-public static class SessaoDeTeste
+public static class SessaoTeste
 {
     public const string AccessToken = "access-token-de-teste";
     public const string RefreshToken = "refresh-token-de-teste";

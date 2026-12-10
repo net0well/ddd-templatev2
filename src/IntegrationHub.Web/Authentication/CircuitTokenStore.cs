@@ -6,7 +6,7 @@ namespace IntegrationHub.Web.Authentication;
 
 // Um por circuito (scoped). Copia os tokens da sessão do HttpContext uma única vez, no início do circuito, porque o que
 // se lê dele depois não se atualiza; daí em diante renova em memória. Nulo quando o Keycloak recusa: a sessão acabou.
-public sealed class TokensDoCircuito(IHttpContextAccessor acessoAoHttp, RenovadorDeTokens renovador, TimeProvider relogio)
+public sealed class CircuitTokenStore(IHttpContextAccessor acessoAoHttp, OidcTokenRefresher renovador, TimeProvider relogio)
 {
     private static readonly TimeSpan JanelaDeRenovacao = TimeSpan.FromSeconds(60);
 

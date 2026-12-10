@@ -9,7 +9,7 @@ using Microsoft.Net.Http.Headers;
 
 namespace IntegrationHub.Web.Tests.Authentication;
 
-public sealed class LoginTests(Infraestrutura infraestrutura, WebDeTeste web) : IClassFixture<WebDeTeste>
+public sealed class LoginTests(Infraestrutura infraestrutura, WebTeste web) : IClassFixture<WebTeste>
 {
     [Fact]
     public async Task DeveRedirecionarParaOKeycloakComPkce_QuandoAbrirUmaPaginaSemSessao()
@@ -38,7 +38,7 @@ public sealed class LoginTests(Infraestrutura infraestrutura, WebDeTeste web) : 
         using var keycloak = new KeycloakFalso();
         await using var host = await IniciarAsync(keycloak);
 
-        var login = await EntrarAsync(host, keycloak, "admin.teste", SessaoDeTeste.SoHubAdmin);
+        var login = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.SoHubAdmin);
 
         var sessao = CookiesDaSessao(host, login);
         sessao.ShouldNotBeEmpty();
@@ -50,7 +50,7 @@ public sealed class LoginTests(Infraestrutura infraestrutura, WebDeTeste web) : 
     {
         using var keycloak = new KeycloakFalso();
         await using var host = await IniciarAsync(keycloak);
-        var login = await EntrarAsync(host, keycloak, "admin.teste", SessaoDeTeste.SoHubAdmin);
+        var login = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.SoHubAdmin);
 
         var pagina = await host.Scenario(cenario =>
         {
@@ -100,13 +100,13 @@ public sealed class LoginTests(Infraestrutura infraestrutura, WebDeTeste web) : 
     [Fact]
     public async Task DeveExigirHttpsNosMetadados_QuandoNaoForDevelopment()
     {
-        await using var producaoComHttp = await WebDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
-        await using var producaoComHttps = await WebDeTeste.IniciarAsync(infraestrutura, builder =>
+        await using var producaoComHttp = await WebTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
+        await using var producaoComHttps = await WebTeste.IniciarAsync(infraestrutura, builder =>
         {
             builder.UseEnvironment("Production");
             builder.UseSetting("Autenticacao:Authority", "https://keycloak.exemplo.com/realms/integrationhub");
         });
-        await using var desenvolvimento = await WebDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Development"));
+        await using var desenvolvimento = await WebTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Development"));
 
         var falhaNaProducao = Should.Throw<InvalidOperationException>(() => OpcoesDoOidc(producaoComHttp));
 
@@ -129,7 +129,7 @@ public sealed class LoginTests(Infraestrutura infraestrutura, WebDeTeste web) : 
     }
 
     private Task<IAlbaHost> IniciarAsync(KeycloakFalso keycloak) =>
-        WebDeTeste.IniciarAsync(infraestrutura, builder => builder.UseSetting("Autenticacao:Authority", keycloak.Authority));
+        WebTeste.IniciarAsync(infraestrutura, builder => builder.UseSetting("Autenticacao:Authority", keycloak.Authority));
 
     // Faz o caminho do navegador: abre a página, vai ao Keycloak e volta ao /signin-oidc com o code e os cookies do desafio.
     private static async Task<IScenarioResult> EntrarAsync(IAlbaHost host, KeycloakFalso keycloak, string usuario, string[] papeis)

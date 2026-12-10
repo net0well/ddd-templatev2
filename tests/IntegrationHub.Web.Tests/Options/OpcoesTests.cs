@@ -42,8 +42,8 @@ public sealed class OpcoesTests(Infraestrutura infraestrutura)
     [Fact]
     public async Task DeveTerOPainelDoAspire_QuandoForDevelopment()
     {
-        await using var desenvolvimento = await WebDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Development"));
-        await using var producao = await WebDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
+        await using var desenvolvimento = await WebTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Development"));
+        await using var producao = await WebTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
 
         var linksDoDesenvolvimento = Opcoes<ObservabilidadeOptions>(desenvolvimento).Links;
         var linksDaProducao = Opcoes<ObservabilidadeOptions>(producao).Links;
@@ -80,7 +80,7 @@ public sealed class OpcoesTests(Infraestrutura infraestrutura)
     }
 
     private Task<IAlbaHost> IniciarAsync(params (string Chave, string Valor)[] configuracao) =>
-        WebDeTeste.IniciarAsync(infraestrutura, builder =>
+        WebTeste.IniciarAsync(infraestrutura, builder =>
         {
             foreach (var (chave, valor) in configuracao)
                 builder.UseSetting(chave, valor);

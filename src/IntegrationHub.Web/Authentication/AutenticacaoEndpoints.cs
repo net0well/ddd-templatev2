@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 
 namespace IntegrationHub.Web.Authentication;
 
-public static class EndpointsDeAutenticacao
+public static class AutenticacaoEndpoints
 {
     private const string PaginaInicial = "/rest";
 

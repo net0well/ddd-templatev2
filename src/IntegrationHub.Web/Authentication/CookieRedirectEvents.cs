@@ -5,7 +5,7 @@ namespace IntegrationHub.Web.Authentication;
 
 // As chamadas repassadas para a Api (feitas pela tela do Swagger) recebem 401 e 403 como status; redirecionar para
 // o login ou para a página de acesso negado só serve ao navegador abrindo uma página.
-public static class RespostasDeAcesso
+public static class CookieRedirectEvents
 {
     public static Task SemSessao(RedirectContext<CookieAuthenticationOptions> contexto) =>
         Responder(contexto, StatusCodes.Status401Unauthorized);

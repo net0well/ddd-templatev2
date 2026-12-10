@@ -222,12 +222,12 @@ public sealed class RestPaginaTests : BunitContext
         html.ShouldContain("1.0.0+0de3ba1");
         html.ShouldContain("PostgreSQL");
         html.ShouldContain("\"type\":\"server\"");
-        html.ShouldNotContain(SessaoDeTeste.AccessToken);
-        html.ShouldNotContain(SessaoDeTeste.RefreshToken);
-        html.ShouldNotContain(SessaoDeTeste.IdToken);
+        html.ShouldNotContain(SessaoTeste.AccessToken);
+        html.ShouldNotContain(SessaoTeste.RefreshToken);
+        html.ShouldNotContain(SessaoTeste.IdToken);
         // O token foi usado, mas só entre o Web e a Api.
         api.LogEntries.ShouldHaveSingleItem().RequestMessage.ShouldNotBeNull().Headers!["Authorization"]
-            .ShouldBe(["Bearer " + SessaoDeTeste.AccessToken]);
+            .ShouldBe(["Bearer " + SessaoTeste.AccessToken]);
     }
 
     [Fact]
@@ -288,8 +288,8 @@ public sealed class RestPaginaTests : BunitContext
     // GET /rest como o navegador, com o cookie da sessão de teste; a página responde 200 mesmo com a Api fora.
     private async Task<string> RestNoHostAsync(string urlDaApi)
     {
-        await using var host = await WebDeTeste.IniciarAsync(_infraestrutura, builder => builder.UseSetting("Api:UrlBase", urlDaApi));
-        var sessao = SessaoDeTeste.Cookie(host, "admin.teste", SessaoDeTeste.SoHubAdmin);
+        await using var host = await WebTeste.IniciarAsync(_infraestrutura, builder => builder.UseSetting("Api:UrlBase", urlDaApi));
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
 
         var resultado = await host.Scenario(cenario =>
         {

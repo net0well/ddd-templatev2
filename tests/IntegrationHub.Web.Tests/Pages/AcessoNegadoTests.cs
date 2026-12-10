@@ -4,12 +4,12 @@ using Microsoft.Net.Http.Headers;
 
 namespace IntegrationHub.Web.Tests.Pages;
 
-public sealed class AcessoNegadoTests(Infraestrutura infraestrutura, WebDeTeste web) : IClassFixture<WebDeTeste>
+public sealed class AcessoNegadoTests(Infraestrutura infraestrutura, WebTeste web) : IClassFixture<WebTeste>
 {
     [Fact]
     public async Task DeveResponder403ComAPaginaAcessoNegado_QuandoOUsuarioNaoTiverHubAdmin()
     {
-        var sessao = SessaoDeTeste.Cookie(web.Host, "consulta.teste", SessaoDeTeste.SemHubAdmin);
+        var sessao = SessaoTeste.Cookie(web.Host, "consulta.teste", SessaoTeste.SemHubAdmin);
 
         var rest = await web.Host.Scenario(cenario =>
         {

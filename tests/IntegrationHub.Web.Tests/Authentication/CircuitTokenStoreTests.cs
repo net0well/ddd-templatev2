@@ -8,7 +8,7 @@ namespace IntegrationHub.Web.Tests.Authentication;
 
 // A sessão chega ao circuito com o access token vencendo em 5 min, como depois da validação do cookie na requisição
 // que abre o circuito; o relógio do teste anda depois da primeira leitura.
-public sealed class TokensDoCircuitoTests(Infraestrutura infraestrutura)
+public sealed class CircuitTokenStoreTests(Infraestrutura infraestrutura)
 {
     private static readonly DateTimeOffset Agora = new(2026, 1, 15, 12, 0, 0, TimeSpan.Zero);
 
@@ -17,9 +17,9 @@ public sealed class TokensDoCircuitoTests(Infraestrutura infraestrutura)
     {
         using var keycloak = new KeycloakFalso();
         var relogio = new FakeTimeProvider(Agora);
-        await using var host = await WebDeTeste.IniciarAsync(infraestrutura, keycloak, relogio);
+        await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, relogio);
         await using var escopo = host.Services.CreateAsyncScope();
-        var tokens = new TokensDoCircuito(AcessoAoHttp(host, escopo), Renovador(host), relogio);
+        var tokens = new CircuitTokenStore(AcessoAoHttp(host, escopo), Renovador(host), relogio);
         var cancelamento = TestContext.Current.CancellationToken;
 
         var doInicio = await tokens.ObterAccessTokenAsync(cancelamento);
@@ -30,10 +30,10 @@ public sealed class TokensDoCircuitoTests(Infraestrutura infraestrutura)
         relogio.Advance(TimeSpan.FromMinutes(6));
         var vencido = await tokens.ObterAccessTokenAsync(cancelamento);
 
-        doInicio.ShouldBe(SessaoDeTeste.AccessToken);
+        doInicio.ShouldBe(SessaoTeste.AccessToken);
         quaseVencido.ShouldBe("access-token-novo");
         vencido.ShouldBe("access-token-seguinte");
-        keycloak.ChamadasAoToken().Select(corpo => corpo["refresh_token"]).ShouldBe([SessaoDeTeste.RefreshToken, "refresh-token-novo"]);
+        keycloak.ChamadasAoToken().Select(corpo => corpo["refresh_token"]).ShouldBe([SessaoTeste.RefreshToken, "refresh-token-novo"]);
     }
 
     [Fact]
@@ -42,9 +42,9 @@ public sealed class TokensDoCircuitoTests(Infraestrutura infraestrutura)
         using var keycloak = new KeycloakFalso();
         keycloak.RecusarOToken();
         var relogio = new FakeTimeProvider(Agora);
-        await using var host = await WebDeTeste.IniciarAsync(infraestrutura, keycloak, relogio);
+        await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, relogio);
         await using var escopo = host.Services.CreateAsyncScope();
-        var tokens = new TokensDoCircuito(AcessoAoHttp(host, escopo), Renovador(host), relogio);
+        var tokens = new CircuitTokenStore(AcessoAoHttp(host, escopo), Renovador(host), relogio);
         var cancelamento = TestContext.Current.CancellationToken;
 
         var doInicio = await tokens.ObterAccessTokenAsync(cancelamento);
@@ -53,10 +53,10 @@ public sealed class TokensDoCircuitoTests(Infraestrutura infraestrutura)
         keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
         var depoisDaRecusa = await tokens.ObterAccessTokenAsync(cancelamento);
 
-        doInicio.ShouldBe(SessaoDeTeste.AccessToken);
+        doInicio.ShouldBe(SessaoTeste.AccessToken);
         naRecusa.ShouldBeNull();
         depoisDaRecusa.ShouldBeNull();
-        keycloak.ChamadasAoToken().ShouldHaveSingleItem()["refresh_token"].ShouldBe(SessaoDeTeste.RefreshToken);
+        keycloak.ChamadasAoToken().ShouldHaveSingleItem()["refresh_token"].ShouldBe(SessaoTeste.RefreshToken);
     }
 
     [Fact]
@@ -65,11 +65,11 @@ public sealed class TokensDoCircuitoTests(Infraestrutura infraestrutura)
         using var keycloak = new KeycloakFalso();
         keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
         var relogio = new FakeTimeProvider(Agora);
-        await using var host = await WebDeTeste.IniciarAsync(infraestrutura, keycloak, relogio);
+        await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, relogio);
         await using var escopo = host.Services.CreateAsyncScope();
         await using var escopoDeOutraRequisicao = host.Services.CreateAsyncScope();
         var acessoAoHttp = AcessoAoHttp(host, escopo);
-        var tokens = new TokensDoCircuito(acessoAoHttp, Renovador(host), relogio);
+        var tokens = new CircuitTokenStore(acessoAoHttp, Renovador(host), relogio);
         var cancelamento = TestContext.Current.CancellationToken;
 
         var doInicio = await tokens.ObterAccessTokenAsync(cancelamento);
@@ -79,10 +79,10 @@ public sealed class TokensDoCircuitoTests(Infraestrutura infraestrutura)
         relogio.Advance(TimeSpan.FromMinutes(5));
         var renovado = await tokens.ObterAccessTokenAsync(cancelamento);
 
-        doInicio.ShouldBe(SessaoDeTeste.AccessToken);
-        semOHttpContext.ShouldBe(SessaoDeTeste.AccessToken);
+        doInicio.ShouldBe(SessaoTeste.AccessToken);
+        semOHttpContext.ShouldBe(SessaoTeste.AccessToken);
         renovado.ShouldBe("access-token-novo");
-        keycloak.ChamadasAoToken().ShouldHaveSingleItem()["refresh_token"].ShouldBe(SessaoDeTeste.RefreshToken);
+        keycloak.ChamadasAoToken().ShouldHaveSingleItem()["refresh_token"].ShouldBe(SessaoTeste.RefreshToken);
     }
 
     [Fact]
@@ -91,9 +91,9 @@ public sealed class TokensDoCircuitoTests(Infraestrutura infraestrutura)
         using var keycloak = new KeycloakFalso();
         keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
         var relogio = new FakeTimeProvider(Agora);
-        await using var host = await WebDeTeste.IniciarAsync(infraestrutura, keycloak, relogio);
+        await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, relogio);
         await using var escopo = host.Services.CreateAsyncScope();
-        var tokens = new TokensDoCircuito(AcessoAoHttp(host, escopo), Renovador(host), relogio);
+        var tokens = new CircuitTokenStore(AcessoAoHttp(host, escopo), Renovador(host), relogio);
         var cancelamento = TestContext.Current.CancellationToken;
         await tokens.ObterAccessTokenAsync(cancelamento);
         relogio.Advance(TimeSpan.FromMinutes(5));
@@ -110,9 +110,9 @@ public sealed class TokensDoCircuitoTests(Infraestrutura infraestrutura)
         using var keycloak = new KeycloakFalso();
         keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300, atraso: TimeSpan.FromSeconds(5));
         var relogio = new FakeTimeProvider(Agora);
-        await using var host = await WebDeTeste.IniciarAsync(infraestrutura, keycloak, relogio);
+        await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, relogio);
         await using var escopo = host.Services.CreateAsyncScope();
-        var tokens = new TokensDoCircuito(AcessoAoHttp(host, escopo), Renovador(host), relogio);
+        var tokens = new CircuitTokenStore(AcessoAoHttp(host, escopo), Renovador(host), relogio);
         using var circuito = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         await tokens.ObterAccessTokenAsync(circuito.Token);
         relogio.Advance(TimeSpan.FromMinutes(5));
@@ -127,16 +127,16 @@ public sealed class TokensDoCircuitoTests(Infraestrutura infraestrutura)
     }
 
     private static HttpContextAccessor AcessoAoHttp(IAlbaHost host, AsyncServiceScope escopo) =>
-        new() { HttpContext = ContextoDaSessao(host, escopo, SessaoDeTeste.RefreshToken) };
+        new() { HttpContext = ContextoDaSessao(host, escopo, SessaoTeste.RefreshToken) };
 
     // A requisição que abre o circuito: chega com o cookie da sessão e passa pelo handler de cookie do Web.
     private static DefaultHttpContext ContextoDaSessao(IAlbaHost host, AsyncServiceScope escopo, string refreshToken)
     {
         var contexto = new DefaultHttpContext { RequestServices = escopo.ServiceProvider };
-        contexto.Request.Headers.Cookie = SessaoDeTeste.Cookie(host, "admin.teste", SessaoDeTeste.SoHubAdmin, TimeSpan.FromMinutes(5), refreshToken);
+        contexto.Request.Headers.Cookie = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin, TimeSpan.FromMinutes(5), refreshToken);
 
         return contexto;
     }
 
-    private static RenovadorDeTokens Renovador(IAlbaHost host) => host.Services.GetRequiredService<RenovadorDeTokens>();
+    private static OidcTokenRefresher Renovador(IAlbaHost host) => host.Services.GetRequiredService<OidcTokenRefresher>();
 }

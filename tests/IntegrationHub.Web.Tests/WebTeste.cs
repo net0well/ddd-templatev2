@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace IntegrationHub.Web.Tests;
 
 // Web completo pelo Alba, sem Docker, com a configuração obrigatória; cada teste pode trocá-la antes da subida.
-public sealed class WebDeTeste(Infraestrutura infraestrutura) : IAsyncLifetime
+public sealed class WebTeste(Infraestrutura infraestrutura) : IAsyncLifetime
 {
     private IAlbaHost? _host;
 

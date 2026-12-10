@@ -23,7 +23,7 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
             builder.UseSetting("Swagger:Versoes:1", "v2");
         });
         using var cliente = host.Server.CreateClient();
-        var admin = SessaoDeTeste.Cookie(host, "admin.teste", SessaoDeTeste.SoHubAdmin);
+        var admin = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
 
         using var link = await EnviarAsync(cliente, "/swagger", admin);
         using var tela = await EnviarAsync(cliente, "/swagger/index.html", admin);
@@ -32,7 +32,7 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
         var script = await configuracao.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         // O navegador busca cada documento com o X-CSRF que o interceptor põe.
         using var documento = await EnviarAsync(cliente, "/swagger/v2/swagger.json", admin, csrf: "1");
-        using var semPapel = await EnviarAsync(cliente, "/swagger/index.html", SessaoDeTeste.Cookie(host, "consulta.teste", SessaoDeTeste.SemHubAdmin));
+        using var semPapel = await EnviarAsync(cliente, "/swagger/index.html", SessaoTeste.Cookie(host, "consulta.teste", SessaoTeste.SemHubAdmin));
 
         // O link do menu (/swagger) leva à tela.
         link.StatusCode.ShouldBe(HttpStatusCode.MovedPermanently);
@@ -51,9 +51,9 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
         (await documento.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("\"version\":\"v2\"");
         var leitura = api.Chamadas.ShouldHaveSingleItem();
         leitura.Path.ShouldBe("/swagger/v2/swagger.json");
-        leitura.Headers!["Authorization"].ShouldBe(["Bearer " + SessaoDeTeste.AccessToken]);
+        leitura.Headers!["Authorization"].ShouldBe(["Bearer " + SessaoTeste.AccessToken]);
         // A tela não leva nenhum token da sessão ao navegador.
-        foreach (var token in new[] { SessaoDeTeste.AccessToken, SessaoDeTeste.RefreshToken, SessaoDeTeste.IdToken })
+        foreach (var token in new[] { SessaoTeste.AccessToken, SessaoTeste.RefreshToken, SessaoTeste.IdToken })
         {
             html.ShouldNotContain(token);
             script.ShouldNotContain(token);
@@ -70,7 +70,7 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
         using var api = new ApiFalsa(200, "{}");
         await using var host = await IniciarAsync("Production", api.Url);
         using var cliente = host.Server.CreateClient();
-        var admin = SessaoDeTeste.Cookie(host, "admin.teste", SessaoDeTeste.SoHubAdmin);
+        var admin = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
         string[] caminhos = ["/swagger", "/swagger/index.html", "/swagger/index.js", "/swagger/v1/swagger.json", "/api/v1/status", "/api/v1/contas?pagina=1"];
 
         var respostas = new List<(string Caminho, HttpStatusCode Status)>();
@@ -85,7 +85,7 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
     }
 
     private Task<IAlbaHost> IniciarAsync(string ambiente, string urlDaApi, Action<IWebHostBuilder>? configurar = null) =>
-        WebDeTeste.IniciarAsync(infraestrutura, builder =>
+        WebTeste.IniciarAsync(infraestrutura, builder =>
         {
             builder.UseEnvironment(ambiente);
             builder.UseSetting("Autenticacao:Authority", KeycloakComHttps);

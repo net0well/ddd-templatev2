@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace IntegrationHub.Web.Authentication;
 
 // O Keycloak manda os papéis do realm em realm_access.roles; as policies procuram uma claim role por papel.
-public static class PapeisDoKeycloak
+public static class KeycloakRolesClaims
 {
     public const string ClaimDoPapel = "role";
 

@@ -17,12 +17,12 @@ public sealed class LogsTests(Infraestrutura infraestrutura)
         const string TokenDoNavegador = "token-falso-do-navegador";
         var logs = new LogsDeTeste();
         using var api = new ApiFalsa(200, """{"total":1}""");
-        await using var host = await WebDeTeste.IniciarAsync(infraestrutura, builder =>
+        await using var host = await WebTeste.IniciarAsync(infraestrutura, builder =>
         {
             builder.UseSetting("Api:UrlBase", api.Url);
             builder.ConfigureTestServices(servicos => servicos.AddSingleton<ILoggerProvider>(logs));
         });
-        var sessao = SessaoDeTeste.Cookie(host, "admin.teste", SessaoDeTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
         using var cliente = host.Server.CreateClient();
         using var requisicao = new HttpRequestMessage(HttpMethod.Get, CaminhoComQuery);
         requisicao.Headers.Add(HeaderNames.Cookie, sessao);
@@ -33,11 +33,11 @@ public sealed class LogsTests(Infraestrutura infraestrutura)
 
         // A chamada foi repassada: há o que o log poderia ter registrado.
         resposta.StatusCode.ShouldBe(HttpStatusCode.OK);
-        api.Chamadas.ShouldHaveSingleItem().Headers!["Authorization"].ShouldBe(["Bearer " + SessaoDeTeste.AccessToken]);
+        api.Chamadas.ShouldHaveSingleItem().Headers!["Authorization"].ShouldBe(["Bearer " + SessaoTeste.AccessToken]);
         var visiveis = logs.Registros.Where(registro => registro.Nivel >= LogLevel.Information).Select(registro => registro.Texto).ToList();
         string[] proibidos =
         [
-            SessaoDeTeste.AccessToken, SessaoDeTeste.RefreshToken, SessaoDeTeste.IdToken, TokenDoNavegador, sessao.Split('=', 2)[1],
+            SessaoTeste.AccessToken, SessaoTeste.RefreshToken, SessaoTeste.IdToken, TokenDoNavegador, sessao.Split('=', 2)[1],
             "/api/v1/contas?", "maria.silva", "Maria%20Silva", "Maria Silva",
         ];
         foreach (var proibido in proibidos)

@@ -135,7 +135,7 @@ public sealed class ClienteDaApiTests(Infraestrutura infraestrutura)
     }
 
     private Task<IAlbaHost> IniciarAsync(WireMockServer api) =>
-        WebDeTeste.IniciarAsync(infraestrutura, builder => builder.UseSetting("Api:UrlBase", api.Url));
+        WebTeste.IniciarAsync(infraestrutura, builder => builder.UseSetting("Api:UrlBase", api.Url));
 
     private static void Responder(WireMockServer api, int status, string corpo, TimeSpan? atraso = null)
     {

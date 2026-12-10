@@ -6,7 +6,7 @@ namespace IntegrationHub.Web.Authentication;
 
 // A cada requisição com sessão: faltando menos de 60 s para o access token vencer, renova e regrava o cookie com os
 // tokens novos (os papéis valem a partir do próximo login). Se o Keycloak recusar, a sessão local acaba.
-public sealed class ValidadorDaSessao(RenovadorDeTokens renovador, TimeProvider relogio)
+public sealed class CookieOidcRefresher(OidcTokenRefresher renovador, TimeProvider relogio)
 {
     private static readonly TimeSpan JanelaDeRenovacao = TimeSpan.FromSeconds(60);
 
