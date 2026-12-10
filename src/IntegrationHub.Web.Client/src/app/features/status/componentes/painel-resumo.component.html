@@ -1,0 +1,22 @@
+<section class="painel">
+  <h2 class="painel-titulo">Resumo</h2>
+  <div class="painel-corpo resumo">
+    <dl class="campos">
+      <div><dt>Aplicação</dt><dd>{{ painel().aplicacao }}</dd></div>
+      <div><dt>Ambiente</dt><dd>{{ painel().ambiente }}</dd></div>
+      <div><dt>Versão</dt><dd class="mono" [attr.title]="painel().versaoCompleta">{{ painel().versao }}</dd></div>
+      <div><dt>Data da versão</dt><dd>{{ painel().dataDaVersao }}</dd></div>
+      <div><dt>Conectores</dt><dd>{{ painel().conectores }}</dd></div>
+    </dl>
+    <dl class="campos">
+      <div>
+        <dt>Situação geral</dt>
+        <dd><span class="situacao" [class]="classeDaSituacao()">{{ painel().textoDaSituacaoGeral }}</span></dd>
+      </div>
+      <div><dt>Dependências</dt><dd>{{ painel().dependenciasConectadas }}</dd></div>
+      <div><dt>Disponibilidade na sessão</dt><dd>{{ historico().disponibilidadeGeral }}</dd></div>
+      <div><dt>Tempo médio de resposta</dt><dd>{{ historico().tempoMedio }}</dd></div>
+      <div><dt>Verificações na sessão</dt><dd>{{ historico().verificacoesNaSessao }}</dd></div>
+    </dl>
+  </div>
+</section>

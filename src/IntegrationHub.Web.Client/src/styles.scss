@@ -100,3 +100,67 @@ body {
   color: var(--ih-texto);
   font: var(--mat-sys-body-medium);
 }
+
+// Painéis das páginas: quadro com título e corpo, usado pelas telas de todas as áreas.
+.painel {
+  min-width: 0;
+  margin-bottom: 16px;
+  border: 1px solid var(--ih-borda);
+  border-radius: var(--ih-raio);
+  background: var(--ih-superficie);
+}
+
+.painel-titulo {
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--ih-borda);
+  background: color-mix(in srgb, var(--ih-texto) 3%, var(--ih-superficie));
+  color: var(--ih-texto);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.painel-corpo {
+  padding: 14px 16px;
+}
+
+.vazio {
+  margin: 0;
+  padding: 16px;
+  color: var(--ih-texto-secundario);
+}
+
+// Situação em texto, com um ponto da cor dela antes: a cor nunca diz a situação sozinha.
+.situacao {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+
+  &::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+}
+
+.situacao-ok {
+  color: var(--ih-sucesso);
+}
+
+.situacao-atencao {
+  color: var(--ih-atencao);
+}
+
+.situacao-erro {
+  color: var(--ih-erro);
+}
+
+.mono,
+code {
+  font-family: var(--ih-fonte-mono);
+  font-size: 0.82rem;
+}
