@@ -6,9 +6,11 @@ namespace IntegrationHub.Web.Authentication;
 
 // Um por circuito (scoped). Copia os tokens da sessão do HttpContext uma única vez, no início do circuito, porque o que
 // se lê dele depois não se atualiza; daí em diante renova em memória. Nulo quando o Keycloak recusa: a sessão acabou.
+// Com o Keycloak indisponível, devolve o token que tem (a Api recusa o vencido) e tenta renovar na chamada seguinte.
 public sealed class CircuitTokenStore(IHttpContextAccessor acessoAoHttp, OidcTokenRefresher renovador, TimeProvider relogio)
 {
     private static readonly TimeSpan JanelaDeRenovacao = TimeSpan.FromSeconds(60);
+    private static readonly ResultadoRenovacao SemRefreshToken = new(SituacaoRenovacao.Recusada, null);
 
     // Sem Dispose: o circuito pode terminar com uma renovação esperando o Keycloak, e o Release dela viria depois.
     private readonly SemaphoreSlim _umaChamadaPorVez = new(1, 1);
@@ -54,8 +56,11 @@ public sealed class CircuitTokenStore(IHttpContextAccessor acessoAoHttp, OidcTok
 
     private async Task RenovarAsync(CancellationToken cancellationToken)
     {
-        var tokens = _refreshToken is null ? null : await renovador.RenovarAsync(_refreshToken, cancellationToken);
-        if (tokens is null)
+        var renovacao = _refreshToken is null ? SemRefreshToken : await renovador.RenovarAsync(_refreshToken, cancellationToken);
+        if (renovacao.Situacao == SituacaoRenovacao.Indisponivel)
+            return;
+
+        if (renovacao.Tokens is not { } tokens)
         {
             _accessToken = null;
             _refreshToken = null;

@@ -56,6 +56,35 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
     }
 
     [Fact]
+    public async Task DeveManterASessao_QuandoOKeycloakResponderErroDeServidor()
+    {
+        using var keycloak = new KeycloakFalso();
+        keycloak.ResponderAoTokenComStatus(503);
+        await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin, TimeSpan.FromSeconds(30), "refresh-token-atual");
+
+        var comErroDeServidor = await AbrirARestAsync(host, sessao, 200);
+        keycloak.ResponderAoTokenComStatus(401);
+        var comRecusa401 = await AbrirARestAsync(host, sessao, 302);
+        keycloak.RecusarOToken();
+        var comRecusa400 = await AbrirARestAsync(host, sessao, 302);
+
+        // Sem renovar e sem apagar: o cookie da sessão nem volta na resposta, e o usuário segue com os papéis.
+        CookieDaSessao(host, comErroDeServidor).ShouldBeNull();
+        comErroDeServidor.Context.User.Identity?.Name.ShouldBe("admin.teste");
+        comErroDeServidor.Context.User.IsInRole("hub.admin").ShouldBeTrue();
+        foreach (var recusa in new[] { comRecusa401, comRecusa400 })
+        {
+            new Uri(recusa.Context.Response.Headers.Location.ToString()).GetLeftPart(UriPartial.Path).ShouldBe(keycloak.EnderecoDeAutorizacao);
+            var cookieApagado = CookieDaSessao(host, recusa).ShouldNotBeNull();
+            cookieApagado.Value.ToString().ShouldBeEmpty();
+            cookieApagado.Expires.ShouldNotBeNull().ShouldBeLessThan(Agora);
+        }
+        keycloak.ChamadasAoToken().ShouldNotBeEmpty();
+        keycloak.ChamadasAoToken().ShouldAllBe(corpo => corpo["refresh_token"] == "refresh-token-atual");
+    }
+
+    [Fact]
     public async Task DeveManterOTokenSemChamarOKeycloak_QuandoFaltarem60SegundosOuMais()
     {
         using var keycloak = new KeycloakFalso();

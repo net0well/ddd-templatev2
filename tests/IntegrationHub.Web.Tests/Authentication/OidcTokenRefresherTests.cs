@@ -15,10 +15,11 @@ public sealed class OidcTokenRefresherTests(Infraestrutura infraestrutura)
         keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
         await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
 
-        var tokens = await host.Services.GetRequiredService<OidcTokenRefresher>()
+        var renovacao = await host.Services.GetRequiredService<OidcTokenRefresher>()
             .RenovarAsync("refresh-token-atual", TestContext.Current.CancellationToken);
 
-        tokens.ShouldBe(new OidcTokens("access-token-novo", "refresh-token-novo", "id-token-novo", Agora.AddSeconds(300)));
+        renovacao.ShouldBe(new ResultadoRenovacao(
+            SituacaoRenovacao.Renovada, new OidcTokens("access-token-novo", "refresh-token-novo", "id-token-novo", Agora.AddSeconds(300))));
     }
 
     [Fact]
@@ -28,10 +29,10 @@ public sealed class OidcTokenRefresherTests(Infraestrutura infraestrutura)
         keycloak.RecusarOToken();
         await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
 
-        var tokens = await host.Services.GetRequiredService<OidcTokenRefresher>()
+        var renovacao = await host.Services.GetRequiredService<OidcTokenRefresher>()
             .RenovarAsync("refresh-token-vencido", TestContext.Current.CancellationToken);
 
-        tokens.ShouldBeNull();
+        renovacao.ShouldBe(new ResultadoRenovacao(SituacaoRenovacao.Recusada, null));
         keycloak.ChamadasAoToken().ShouldHaveSingleItem()["refresh_token"].ShouldBe("refresh-token-vencido");
     }
 

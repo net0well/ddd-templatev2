@@ -68,6 +68,12 @@ public sealed class KeycloakFalso : IDisposable
             .WithGuid(MapeamentoDoToken)
             .RespondWith(Json(400, new { error = "invalid_grant", error_description = "Token is not active" }));
 
+    // Endpoint de token respondendo só o status pedido (401 de client recusado, 503 do Keycloak com problema).
+    public void ResponderAoTokenComStatus(int status) =>
+        _servidor.Given(Request.Create().WithPath(CaminhoDoToken).UsingPost())
+            .WithGuid(MapeamentoDoToken)
+            .RespondWith(Json(status, new { error = "erro_de_teste" }));
+
     // Corpo de cada chamada ao endpoint de token, já separado em campos do formulário.
     public List<Dictionary<string, string>> ChamadasAoToken() =>
         _servidor.LogEntries

@@ -154,6 +154,42 @@ public sealed class StatusServiceTests(Infraestrutura infraestrutura)
         keycloak.ChamadasAoToken().ShouldHaveSingleItem()["refresh_token"].ShouldBe("refresh-token-novo");
     }
 
+    [Fact]
+    public async Task DeveManterASessao_QuandoOKeycloakResponderErroDeServidorNaRenovacao()
+    {
+        using var keycloak = new KeycloakFalso();
+        keycloak.ResponderAoTokenComStatus(503);
+        using var api = ApiFalsa(200, RespostaDaApi);
+        var relogio = new FakeTimeProvider(Agora);
+        await using var host = await IniciarAsync(keycloak, api, relogio);
+        await using var escopo = host.Services.CreateAsyncScope();
+        var consulta = ConsultaDoCircuito(host, escopo);
+        var cancelamento = TestContext.Current.CancellationToken;
+
+        var comTokenValido = await consulta.ConsultarAsync(cancelamento);
+        // Como a Api de verdade: depois de vencer, o access token da sessão recebe 401; o renovado recebe o status.
+        api.ResetMappings();
+        api.Given(Request.Create().WithPath("/api/v1/status").UsingGet()).AtPriority(1)
+            .RespondWith(Response.Create().WithStatusCode(401));
+        api.Given(Request.Create().WithPath("/api/v1/status").UsingGet().WithHeader("Authorization", "Bearer access-token-novo")).AtPriority(0)
+            .RespondWith(Response.Create().WithStatusCode(200).WithHeader("Content-Type", "application/json").WithBody(RespostaDaApi));
+        relogio.Advance(TimeSpan.FromMinutes(5));
+        var comErroNoKeycloak = await consulta.ConsultarAsync(cancelamento);
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
+        relogio.Advance(TimeSpan.FromSeconds(30));
+        var comKeycloakDeVolta = await consulta.ConsultarAsync(cancelamento);
+
+        comTokenValido.Situacao.ShouldBe(SituacaoConsulta.Ok);
+        comErroNoKeycloak.ShouldBe(new ResultadoConsulta(SituacaoConsulta.ApiIndisponivel, null, Agora.AddMinutes(5)));
+        comKeycloakDeVolta.Situacao.ShouldBe(SituacaoConsulta.Ok);
+        comKeycloakDeVolta.VerificadoEm.ShouldBe(Agora.AddMinutes(5).AddSeconds(30));
+        comKeycloakDeVolta.Status.ShouldNotBeNull().Aplicacao.ShouldBe("IntegrationHub");
+        // A sessão continuou: no 503 o circuito ficou com o token que tinha e renovou depois com o mesmo refresh token.
+        TokensRecebidosPelaApi(api).ShouldBe(
+            ["Bearer " + SessaoTeste.AccessToken, "Bearer " + SessaoTeste.AccessToken, "Bearer access-token-novo"]);
+        keycloak.ChamadasAoToken().Select(corpo => corpo["refresh_token"]).ShouldBe([SessaoTeste.RefreshToken, SessaoTeste.RefreshToken]);
+    }
+
     private Task<IAlbaHost> IniciarAsync(KeycloakFalso keycloak, WireMockServer api, TimeProvider relogio) =>
         WebTeste.IniciarAsync(infraestrutura, builder =>
         {
