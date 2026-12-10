@@ -22,6 +22,11 @@ public sealed class ConsultaDeStatus(TokensDoCircuito tokens, ClienteDaApi clien
         {
             return Resultado(SituacaoDaConsulta.ApiIndisponivel, null);
         }
+        catch (InvalidOperationException excecao) when (CausadaPelaRede(excecao))
+        {
+            // Sem o discovery do Keycloak ainda lido (Web reiniciado depois do login), a falha de rede vem embrulhada.
+            return Resultado(SituacaoDaConsulta.ApiIndisponivel, null);
+        }
 
         if (accessToken is null)
             return Resultado(SituacaoDaConsulta.SessaoEncerrada, null);
@@ -31,6 +36,17 @@ public sealed class ConsultaDeStatus(TokensDoCircuito tokens, ClienteDaApi clien
         return status is null
             ? Resultado(SituacaoDaConsulta.ApiIndisponivel, null)
             : Resultado(SituacaoDaConsulta.Ok, status);
+    }
+
+    private static bool CausadaPelaRede(Exception excecao)
+    {
+        for (var causa = excecao.InnerException; causa is not null; causa = causa.InnerException)
+        {
+            if (causa is HttpRequestException)
+                return true;
+        }
+
+        return false;
     }
 
     private ResultadoDaConsulta Resultado(SituacaoDaConsulta situacao, StatusDaApi? status) =>

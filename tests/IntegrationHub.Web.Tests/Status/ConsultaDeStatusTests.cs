@@ -71,6 +71,35 @@ public sealed class ConsultaDeStatusTests(Infraestrutura infraestrutura)
     }
 
     [Fact]
+    public async Task DeveDevolverApiIndisponivelSemEncerrarASessao_QuandoOKeycloakEstiverForaAntesDeOWebLerODiscovery()
+    {
+        using var keycloak = new KeycloakFalso();
+        using var api = ApiFalsa(200, RespostaDaApi);
+        var relogio = new FakeTimeProvider(Agora);
+        await using var host = await IniciarAsync(keycloak, api, relogio);
+        await using var escopo = host.Services.CreateAsyncScope();
+        var consulta = ConsultaDoCircuito(host, escopo);
+        var cancelamento = TestContext.Current.CancellationToken;
+
+        // O Web reiniciou depois do login: o circuito começa com o cookie válido, sem precisar do Keycloak, e o endereço
+        // de token dele ainda não foi lido quando o Keycloak cai.
+        var inicio = await consulta.ConsultarAsync(cancelamento);
+        keycloak.Desligar();
+        relogio.Advance(TimeSpan.FromMinutes(5));
+        var semKeycloak = await consulta.ConsultarAsync(cancelamento);
+        keycloak.Religar();
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
+        relogio.Advance(TimeSpan.FromSeconds(30));
+        var comKeycloakDeVolta = await consulta.ConsultarAsync(cancelamento);
+
+        inicio.Situacao.ShouldBe(SituacaoDaConsulta.Ok);
+        semKeycloak.ShouldBe(new ResultadoDaConsulta(SituacaoDaConsulta.ApiIndisponivel, null, Agora.AddMinutes(5)));
+        comKeycloakDeVolta.Situacao.ShouldBe(SituacaoDaConsulta.Ok);
+        TokensRecebidosPelaApi(api).ShouldBe(["Bearer " + SessaoDeTeste.AccessToken, "Bearer access-token-novo"]);
+        keycloak.ChamadasAoToken().ShouldHaveSingleItem()["refresh_token"].ShouldBe(SessaoDeTeste.RefreshToken);
+    }
+
+    [Fact]
     public async Task DeveDevolverSessaoEncerradaSemChamarAApi_QuandoOKeycloakRecusarARenovacao()
     {
         using var keycloak = new KeycloakFalso();
