@@ -2,6 +2,7 @@ using System.Security.Claims;
 using IntegrationHub.Web.Authentication;
 using IntegrationHub.Web.Components;
 using IntegrationHub.Web.Options;
+using IntegrationHub.Web.Status;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
@@ -32,6 +33,7 @@ public static class DependencyInjection
 
         builder.Services.AddSingleton(TimeProvider.System);
         AdicionarAutenticacao(builder);
+        AdicionarStatus(builder);
         builder.Services.AddRazorComponents().AddInteractiveServerComponents();
         builder.Services.AddHealthChecks();
 
@@ -136,6 +138,14 @@ public static class DependencyInjection
                 .AddAuthenticationSchemes(CookieAuthenticationDefaults.AuthenticationScheme)
                 .RequireRole(Politicas.PapelHubAdmin));
     }
+
+    // A Api que não responde em 10 s conta como indisponível naquela consulta.
+    private static void AdicionarStatus(WebApplicationBuilder builder) =>
+        builder.Services.AddHttpClient<ClienteDaApi>((servicos, http) =>
+        {
+            http.BaseAddress = new Uri(servicos.GetRequiredService<IOptions<ApiOptions>>().Value.UrlBase);
+            http.Timeout = TimeSpan.FromSeconds(10);
+        });
 
     // Configuração inválida impede a subida; a mensagem de cada erro nomeia a chave.
     private static void AdicionarOpcoes<TOpcoes>(WebApplicationBuilder builder, string secao) where TOpcoes : class =>
