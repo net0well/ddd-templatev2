@@ -175,21 +175,22 @@ Web acrescentados na página de status (10/12/2026):
 | `Swashbuckle.AspNetCore.SwaggerUI` (só a tela, no Web) | 11.0.1 | MIT |
 | `MudBlazor` (componentes do Web) | 9.15.0 | MIT |
 | `Yarp.ReverseProxy` (repasse do Swagger no Web) | 2.3.0 (publica até `net8.0` e roda no .NET 10) | MIT |
-| `Microsoft.AspNetCore.Authentication.OpenIdConnect` (login do Web) | 10.0.15 | MIT |
+| `Microsoft.AspNetCore.Authentication.OpenIdConnect` (login do Web) | 10.0.16 | MIT |
 | `Asp.Versioning.Mvc`, `Asp.Versioning.Mvc.ApiExplorer` | 10.2.1 | MIT |
 | `Scrutor` | 7.0.0 | MIT |
 | `FluentValidation` | 12.2.0 | Apache 2.0 |
 | `CsvHelper` | 34.1.0 (a 34 reescreveu a configuração; exemplos da 33 não compilam) | MS-PL / Apache 2.0 |
-| `Microsoft.EntityFrameworkCore`, `.Design` | 10.0.15 | MIT |
+| `Microsoft.EntityFrameworkCore`, `.Design` | 10.0.16 | MIT |
 | `Npgsql.EntityFrameworkCore.PostgreSQL`, `Npgsql.OpenTelemetry` | 10.0.4 | PostgreSQL |
 | `EFCore.NamingConventions` | 10.0.1 | Apache 2.0 |
-| `Microsoft.AspNetCore.Authentication.JwtBearer`, `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore` | 10.0.15 | MIT |
-| `Microsoft.Extensions.Options.ConfigurationExtensions`, `Microsoft.Extensions.Options.DataAnnotations` | 10.0.15 | MIT |
+| `Microsoft.AspNetCore.Authentication.JwtBearer`, `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore` | 10.0.16 | MIT |
+| `Microsoft.Extensions.Options.ConfigurationExtensions`, `Microsoft.Extensions.Options.DataAnnotations` | 10.0.16 | MIT |
 | `Microsoft.Extensions.Http.Resilience`, `Microsoft.Extensions.Caching.Hybrid` | 10.x (entram com o conector, na Fase 2) | MIT |
 | `Polly.Core` (a Api trata o `ExecutionRejectedException`) | 8.9.1 | BSD-3 |
 | `RabbitMQ.Client` (health check da Api) | 7.2.2 | Apache 2.0 / MPL 2.0 |
 | `Microsoft.CodeAnalysis.BannedApiAnalyzers` | 5.6.0 | MIT |
-| `Microsoft.Extensions.Hosting`, `Microsoft.Extensions.DependencyInjection` | 10.0.15 | MIT |
+| `Microsoft.Extensions.Hosting`, `Microsoft.Extensions.DependencyInjection` | 10.0.16 | MIT |
+| `Microsoft.Bcl.Cryptography` (Api e Web) e `Microsoft.Extensions.Validation` (testes do Web e de arquitetura), referenciados só para fixar a versão corrigida das dependências do IdentityModel e do bUnit | 10.0.16 | MIT |
 | `Microsoft.CodeAnalysis.CSharp` (só nos testes de arquitetura) | 5.12.0 | MIT |
 | `Microsoft.CodeAnalysis`, `Microsoft.CodeAnalysis.Scripting` (só nos testes de arquitetura e de integração, para alinhar o Roslyn acima do 5.0.0 que o `WolverineFx.RuntimeCompilation` fixa) | 5.12.0 | MIT |
 | `OpenTelemetry.Extensions.Hosting`, `.Exporter.OpenTelemetryProtocol` e as instrumentações de ASP.NET Core, HttpClient e runtime | 1.21.0 | Apache 2.0 |
@@ -202,7 +203,7 @@ Web acrescentados na página de status (10/12/2026):
 | `Testcontainers.PostgreSql`, `Testcontainers.RabbitMq` | 4.17.0 | MIT |
 | `Alba` | 9.0.0 | Apache 2.0 |
 | `WireMock.Net` | 2.36.0 | Apache 2.0 |
-| `Microsoft.AspNetCore.Mvc.Testing` (testes de integração e do Web, com o Alba) | 10.0.15 | MIT |
+| `Microsoft.AspNetCore.Mvc.Testing` (testes de integração e do Web, com o Alba) | 10.0.16 | MIT |
 | `bunit` (componentes do Web) | 2.15.2 | MIT |
 | `TngTech.ArchUnitNET` (+ `.xUnitV3`) | 0.13.5 (fora por enquanto; [ADR-0037](adr/0037-testes-de-arquitetura-proprios.md)) | Apache 2.0 |
 
