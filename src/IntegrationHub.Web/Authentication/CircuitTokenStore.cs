@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
@@ -6,7 +7,9 @@ namespace IntegrationHub.Web.Authentication;
 
 // Um por circuito (scoped). Copia os tokens da sessão do HttpContext uma única vez, no início do circuito, porque o que
 // se lê dele depois não se atualiza; daí em diante renova em memória. Nulo quando o Keycloak recusa: a sessão acabou.
-// Com o Keycloak indisponível, devolve o token que tem (a Api recusa o vencido) e tenta renovar na chamada seguinte.
+// Nulo também quando os papéis do id token renovado diferem dos da sessão: o circuito ficou com os papéis do começo, e
+// o login novo traz os atuais. Com o Keycloak indisponível, devolve o token que tem (a Api recusa o vencido) e tenta
+// renovar na chamada seguinte.
 public sealed class CircuitTokenStore(IHttpContextAccessor acessoAoHttp, OidcTokenRefresher renovador, TimeProvider relogio)
 {
     private static readonly TimeSpan JanelaDeRenovacao = TimeSpan.FromSeconds(60);
@@ -18,6 +21,7 @@ public sealed class CircuitTokenStore(IHttpContextAccessor acessoAoHttp, OidcTok
     private string? _accessToken;
     private string? _refreshToken;
     private DateTimeOffset _venceEm;
+    private HashSet<string> _papeis = [];
 
     public async Task<string?> ObterAccessTokenAsync(CancellationToken cancellationToken)
     {
@@ -52,6 +56,7 @@ public sealed class CircuitTokenStore(IHttpContextAccessor acessoAoHttp, OidcTok
         _accessToken = sessao.Properties.GetTokenValue("access_token");
         _refreshToken = sessao.Properties.GetTokenValue("refresh_token");
         _venceEm = venceEm is null ? DateTimeOffset.MaxValue : DateTimeOffset.Parse(venceEm, CultureInfo.InvariantCulture);
+        _papeis = Papeis(sessao.Principal.Claims);
     }
 
     private async Task RenovarAsync(CancellationToken cancellationToken)
@@ -60,7 +65,7 @@ public sealed class CircuitTokenStore(IHttpContextAccessor acessoAoHttp, OidcTok
         if (renovacao.Situacao == SituacaoRenovacao.Indisponivel)
             return;
 
-        if (renovacao.Tokens is not { } tokens)
+        if (renovacao is not { Tokens: { } tokens, Identidade: { } identidade } || !_papeis.SetEquals(Papeis(identidade.Claims)))
         {
             _accessToken = null;
             _refreshToken = null;
@@ -71,4 +76,7 @@ public sealed class CircuitTokenStore(IHttpContextAccessor acessoAoHttp, OidcTok
         _refreshToken = tokens.RefreshToken ?? _refreshToken;
         _venceEm = tokens.ExpiraEm;
     }
+
+    private static HashSet<string> Papeis(IEnumerable<Claim> claims) =>
+        claims.Where(claim => claim.Type == KeycloakRolesClaims.ClaimDoPapel).Select(claim => claim.Value).ToHashSet();
 }

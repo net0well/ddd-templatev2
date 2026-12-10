@@ -190,6 +190,34 @@ public sealed class StatusServiceTests(Infraestrutura infraestrutura)
         keycloak.ChamadasAoToken().Select(corpo => corpo["refresh_token"]).ShouldBe([SessaoTeste.RefreshToken, SessaoTeste.RefreshToken]);
     }
 
+    [Fact]
+    public async Task DeveEncerrarASessao_QuandoOsPapeisMudaremNaRenovacaoDoCircuito()
+    {
+        using var keycloak = new KeycloakFalso();
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
+        using var api = ApiFalsa(200, RespostaDaApi);
+        var relogio = new FakeTimeProvider(Agora);
+        await using var host = await IniciarAsync(keycloak, api, relogio);
+        await using var escopo = host.Services.CreateAsyncScope();
+        var consulta = ConsultaDoCircuito(host, escopo);
+        var cancelamento = TestContext.Current.CancellationToken;
+
+        // O circuito começou com hub.admin: a renovação com os mesmos papéis segue; sem o papel, a sessão do circuito acaba.
+        relogio.Advance(TimeSpan.FromMinutes(5));
+        var comOsMesmosPapeis = await consulta.ConsultarAsync(cancelamento);
+        keycloak.ResponderAoToken("access-token-seguinte", "refresh-token-seguinte", keycloak.CriarIdToken("admin.teste", SessaoTeste.SemHubAdmin), 300);
+        relogio.Advance(TimeSpan.FromMinutes(5));
+        var comOutrosPapeis = await consulta.ConsultarAsync(cancelamento);
+
+        comOsMesmosPapeis.Situacao.ShouldBe(SituacaoConsulta.Ok);
+        comOsMesmosPapeis.VerificadoEm.ShouldBe(Agora.AddMinutes(5));
+        comOsMesmosPapeis.Status.ShouldNotBeNull().Aplicacao.ShouldBe("IntegrationHub");
+        comOutrosPapeis.ShouldBe(new ResultadoConsulta(SituacaoConsulta.SessaoEncerrada, null, Agora.AddMinutes(10)));
+        // O token renovado com os papéis trocados não chega à Api.
+        TokensRecebidosPelaApi(api).ShouldBe(["Bearer access-token-novo"]);
+        keycloak.ChamadasAoToken().Select(corpo => corpo["refresh_token"]).ShouldBe([SessaoTeste.RefreshToken, "refresh-token-novo"]);
+    }
+
     private Task<IAlbaHost> IniciarAsync(KeycloakFalso keycloak, WireMockServer api, TimeProvider relogio) =>
         WebTeste.IniciarAsync(infraestrutura, builder =>
         {
