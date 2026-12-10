@@ -150,7 +150,12 @@ Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`,
       real, org e usuário de integração de produção, retenção (logs, DLQ,
       histórico do Hangfire, execuções, lotes e exportações).
 - [ ] Web em produção: chaves do Data Protection compartilhadas (várias instâncias e reinício do container), cabeçalhos
-      de segurança, HSTS e CSP, e o client `integrationhub-web` no Keycloak de produção com o secret no cofre.
+      de segurança, HSTS e CSP (cobrindo também a tela do Swagger em `/swagger`), `AllowedHosts` com o domínio do Web, as
+      redes do ingress em `Seguranca:ProxyConfiavel:Redes`, limite de requisições por IP no ingress para o Web (o login
+      anônimo faz o Web chamar o Keycloak) e o client `integrationhub-web` no Keycloak de produção com o secret no cofre.
+- [ ] Realm de produção, no mínimo: proteção contra força bruta, política de senha e tempos de sessão revisados, sem os
+      usuários de teste. O "Revoke Refresh Token" fica desligado: o cookie e o circuito do Web renovam com o mesmo
+      refresh token, e com ele ligado a sessão cairia.
 - [ ] Revisão de segurança e de dados pessoais.
 
 ## Definição de pronto (qualquer tarefa)

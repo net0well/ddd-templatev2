@@ -232,10 +232,12 @@ O `IntegrationHub.Web.Tests` roda sem Docker: o Keycloak e a Api são falsos, no
   secret e `Api:UrlBase`) e um coletor OTLP falso, subido uma vez para todos os testes (`Infraestrutura`, fixture do
   assembly).
 - **Keycloak falso** (`KeycloakFalso`): discovery, chaves de assinatura e endpoint de token do realm. O teste de
-  renovação sobe o seu e decide a resposta do endpoint de token (sucesso ou recusa).
+  renovação sobe o seu e decide a resposta do endpoint de token (sucesso, recusa ou erro de servidor).
 - **Sessão de teste** (`SessaoTeste`): cookie igual ao que o Web grava depois do login, cifrado pelo próprio host, com o
   usuário, os papéis e os tokens; a requisição com ele passa pelo handler de cookie de verdade.
 - **Api falsa:** WireMock para o `GET /api/v1/status` e para as chamadas repassadas, com contagem das chamadas recebidas.
+  Fora do `Development` o Web só sobe com o Keycloak e a Api em `https`: o teste de `Production` do repasse usa a Api
+  falsa em `https` e um repasse de teste que aceita o certificado autoassinado dela (`ForwarderHttpClientFactoryTeste`).
 - **Componentes com bUnit:** layout, menu, tema, aviso de reconexão, painéis e a página `/rest`, com o JavaScript em modo
   solto e os serviços do MudBlazor (`Tela.Preparar`). O `FakeTimeProvider` substitui o relógio para o intervalo da
   `/rest` e para o vencimento do token, sem esperar 30 s nem 5 min.

@@ -52,7 +52,8 @@ Não referencia nenhum projeto de `src/`: fala com a Api só por HTTP e registra
 ```
 IntegrationHub.Web/
 ├─ Authentication/   AutenticacaoEndpoints · Politicas · KeycloakRolesClaims · CookieRedirectEvents
-│                    OidcTokenRefresher · OidcTokens · CookieOidcRefresher · CircuitTokenStore
+│                    OidcTokenRefresher · OidcTokens · ResultadoRenovacao · SituacaoRenovacao
+│                    CookieOidcRefresher · CircuitTokenStore
 ├─ Components/
 │  ├─ App.razor · Routes.razor · _Imports.razor
 │  ├─ Layout/        MainLayout · MenuLateral · SeloAmbiente · ErroLayout · ReconnectModal

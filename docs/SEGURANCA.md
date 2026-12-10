@@ -27,10 +27,11 @@ abaixo. As rotas dos papéis `crm.*` chegam com as Fases 2 a 4 ([PADROES-API.md]
 | `hub.admin` | Ver o status da aplicação e das dependências, a tela do Swagger do Web (em `Development` e `Production`) e o painel do Hangfire (Fase 4). Não dá acesso aos dados do CRM ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) | Api: `GET /api/v1/status` e, em `Production`, o JSON do Swagger. Web: `/rest`, `/swagger`, `/swagger/{versao}/swagger.json` e o repasse `/api/...`; `/hangfire` na Fase 4 |
 
 **Rotas sem papel:**
-- só com sessão (qualquer usuário autenticado): no Web, `/acesso-negado`, a página "Página não encontrada" e o
-  `POST /authentication/logout`;
+- só com sessão (qualquer usuário autenticado), cada uma com a própria regra de acesso: no Web, `/acesso-negado`, a
+  página "Página não encontrada" (`[Authorize]`) e o `POST /authentication/logout` (`RequireAuthorization`);
 - anônimas: na Api, `/alive`, `/health` e o Swagger (tela e JSON) do `Development`; no Web, `/alive`, `/` (redireciona para a `/rest`),
-  `/authentication/login`, `/erro` e os arquivos estáticos.
+  `/authentication/login`, `/erro`, os arquivos estáticos e os retornos do OIDC (`/signin-oidc`,
+  `/signout-callback-oidc` e `/signout-oidc`), tratados pelo próprio handler do OIDC.
 
 **Rota nova ou alterada** (Api ou página do Web): declara a policy do papel que exige (nunca só a `FallbackPolicy`),
 cria o papel no realm do dev quando ele é novo, ganha a linha nesta tabela e tem teste de 401 e 403
@@ -179,14 +180,28 @@ O `IntegrationHub.Web` é um BFF: o navegador guarda só o cookie de sessão, e 
 ([ADR-0038](adr/0038-projeto-web-administrativo.md)).
 
 - **Login:** OIDC (authorization code + PKCE S256) com o client confidencial `integrationhub-web`, sem `offline_access`,
-  `MapInboundClaims = false` e nome pelo `preferred_username`. Fora do `Development`, os metadados do Keycloak só por
-  HTTPS (`RequireHttpsMetadata`). `GET /authentication/login` só aceita `returnUrl` do próprio Web.
+  `MapInboundClaims = false` e nome pelo `preferred_username`. Quando o Keycloak anuncia o endpoint de PAR (pushed
+  authorization request), o handler passa por ele: os parâmetros do login vão do Web direto ao Keycloak, e o navegador
+  só leva o `request_uri`. Fora do `Development`, os metadados do Keycloak só por HTTPS (`RequireHttpsMetadata`).
+  `GET /authentication/login` só aceita `returnUrl` do próprio Web.
+- **HTTPS fora do dev:** fora do `Development`, `Autenticacao:Authority` e `Api:UrlBase` têm de ser `https`; com
+  `http`, o Web não sobe e o erro nomeia a chave. Assim o secret do client e o token do usuário nunca trafegam sem
+  cifra.
+- **Atrás do ingress:** como na Api ([seção 3](#3-rate-limit-e-cors)), o `UseForwardedHeaders` é o primeiro middleware
+  do Web e só aceita `X-Forwarded-For` e `X-Forwarded-Proto` das redes de `Seguranca:ProxyConfiavel:Redes`; sem rede
+  configurada, os cabeçalhos são ignorados. Com o TLS terminando no ingress, é isso que faz o login montar o
+  `redirect_uri` em `https`.
 - **Sessão:** cookie `HttpOnly`, `Secure` e `SameSite=Lax`. Access, refresh e id token ficam dentro do cookie cifrado
   pelo Data Protection e na memória do circuito; nunca vão para a página, para as mensagens do SignalR nem para a resposta
   repassada.
   - **Renovação:** faltando menos de 60 s para o access token vencer, o Web pede tokens novos com o refresh token: o
     `CookieOidcRefresher` nas requisições HTTP (regrava o cookie) e o `CircuitTokenStore` no circuito da `/rest`. Se o
-    Keycloak recusar, a sessão local acaba e o navegador volta ao login. Os papéis valem a partir do próximo login.
+    Keycloak recusar (400 ou 401), a sessão local acaba e o navegador volta ao login. Se ele estiver indisponível (erro
+    de servidor ou sem resposta), a sessão continua: o cookie fica como está, a `/rest` mostra a Api indisponível
+    naquela verificação, e a renovação é tentada de novo na próxima. Os papéis valem a partir do próximo login.
+  - **Mesmo refresh token:** o cookie e o circuito renovam com o mesmo refresh token, cada um por conta própria. Isso
+    funciona porque o "Revoke Refresh Token" do Keycloak fica desligado (o padrão); se o realm de produção ligar essa
+    rotação, quem renovar depois recebe `invalid_grant` e a sessão cai.
   - **Duração:** a da sessão do Keycloak (30 min ociosa e 10 h no máximo, no padrão do realm). A `/rest` aberta renova o
     token sozinha, então uma aba esquecida fica logada até o máximo.
   - **Sair:** `POST /authentication/logout`, com antiforgery; encerra o cookie e a sessão do Keycloak (`id_token_hint`) e
@@ -194,7 +209,8 @@ O `IntegrationHub.Web` é um BFF: o navegador guarda só o cookie de sessão, e 
 - **Autorização:** a `FallbackPolicy` exige usuário autenticado. A policy `HubAdmin` protege as páginas (sem sessão, vai
   para o login do Keycloak; sem o papel, para a `/acesso-negado`, que responde **403**). A policy `HubAdminApi` protege o
   repasse e o JSON do Swagger: **401 e 403 sem redirecionar**, só com o esquema de cookie, porque quem chama é a tela do
-  Swagger, não o navegador abrindo uma página.
+  Swagger, não o navegador abrindo uma página. A escolha entre o status e o redirecionamento vem da policy do endpoint
+  que a rota achou, não do caminho escrito: barra no fim ou maiúsculas não mudam a resposta.
 - **Repasse para a Api:** o YARP repassa só `/api/...` e `/swagger/{versao}/swagger.json`. O
   `ApiForwardingTransform` tira o `Cookie` e o `Authorization` vindos do navegador, exige o cabeçalho `X-CSRF: 1`
   (posto pela tela do Swagger; um site de fora não consegue mandá-lo junto com o cookie) e põe o `Authorization: Bearer`
@@ -214,7 +230,8 @@ O `IntegrationHub.Web` é um BFF: o navegador guarda só o cookie de sessão, e 
 - **Logs:** a categoria `Yarp` fica em `Warning`, porque em `Information` o YARP registra o caminho repassado, com a query
   ([OBSERVABILIDADE.md](OBSERVABILIDADE.md#3-logs)). Token e cookie nunca vão para o log.
 - **Fica para a Fase 5:** chaves do Data Protection compartilhadas (várias instâncias e reinício do container),
-  cabeçalhos de segurança, HSTS e CSP do Web.
+  cabeçalhos de segurança, HSTS e CSP do Web (inclusive na `/swagger`), o `AllowedHosts` e as redes do proxy do Web, e o
+  limite de requisições por IP no ingress, porque o login anônimo faz o Web chamar o Keycloak.
 
 ## 10. Referências
 
