@@ -12,7 +12,7 @@ O Hangfire cuida **só do trabalho por horário** (recorrente ou agendado). O tr
 | Processo | Papel no Hangfire |
 |---|---|
 | `IntegrationHub.Jobs` | **Servidor**: executa os jobs e registra os recorrentes na subida |
-| `IntegrationHub.Web` | **Painel** em `/hangfire`, com login pelo Keycloak e o papel `hub.admin` ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)). Não executa jobs |
+| `IntegrationHub.Web` | **Painel** em `/hangfire`, com login pelo Keycloak e o papel `hub.admin`, na Fase 4 ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md), [ADR-0038](adr/0038-projeto-web-administrativo.md)). Não executa jobs |
 
 Os dois usam o mesmo armazenamento: o PostgreSQL da aplicação, no schema `hangfire` (Hangfire.PostgreSql). As tabelas
 são criadas pela própria biblioteca.
@@ -115,8 +115,10 @@ builder.Services.AddHangfireServer(opcoes => opcoes.WorkerCount = 5);
   a opção e aplicar o script da biblioteca ([ROADMAP.md](ROADMAP.md#decisões-em-aberto)).
 - **Atraso:** a fila do Hangfire é consultada a cada 15 s (padrão), o que não afeta jobs por horário.
 
-**Web (só o painel):** o projeto Web registra o mesmo `AddArmazenamentoHangfire`, sem `AddHangfireServer`, e mapeia o
-painel. O código entra com o projeto Web ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)).
+**Web (só o painel, Fase 4):** o projeto Web usa o mesmo armazenamento (schema `hangfire`), sem `AddHangfireServer`, e
+mapeia o painel. Como o Web não referencia nenhum projeto de `src/` ([ADR-0038](adr/0038-projeto-web-administrativo.md)),
+a forma de registrar esse armazenamento no Web (sem o `AddArmazenamentoHangfire` do `Infrastructure`, ou com um ADR que
+mude a regra) é decidida na Fase 4 ([ROADMAP.md](ROADMAP.md#decisões-em-aberto)).
 
 ## 6. Painel no projeto Web
 

@@ -52,7 +52,7 @@ Vem logo depois da base da Fase 1, numa funcionalidade própria
 - [ ] `IntegrationHub.Web` (Blazor) no AppHost, com login OIDC pelo Keycloak (client `integrationhub-web`) e o papel
       `hub.admin`.
 - [ ] Página `/rest` com os dados do `GET /api/v1/status` e o link do Swagger fora de produção.
-- [ ] Tela do Swagger servida pelo Web, chamando o JSON da Api com o token do usuário; a tela sai da Api no `Staging`.
+- [ ] Tela do Swagger servida pelo Web, chamando o JSON da Api com o token do usuário.
 - [ ] Lugar do painel do Hangfire preparado para a Fase 4 (armazenamento sem servidor de jobs, usuário de banco restrito
       ao schema `hangfire`).
 
@@ -124,7 +124,8 @@ Vem logo depois da base da Fase 1, numa funcionalidade própria
 | Contato excluído no Salesforce: apagar os dados pessoais ao marcar, ou remover a linha depois de um prazo (LGPD) | Antes da Fase 3 |
 | Sincronização completa também agendada (por exemplo, semanal) ou só manual | Depois da Fase 3, olhando o custo de API |
 | Tabelas do Wolverine e do Hangfire em produção: criadas na subida (exige permissão de DDL) ou por script aplicado pelo pipeline | Fase 5 |
-| Org Salesforce de homologação e de produção, e quem administra o usuário de integração | Antes da Fase 5 |
+| Org Salesforce de produção e quem administra o usuário de integração | Antes da Fase 5 |
+| Como o Web registra o armazenamento do Hangfire sem referenciar o `Infrastructure` (o Web não referencia nenhum projeto de `src/`) | Fase 4, antes do painel |
 | Plataforma de deploy (containers, Kubernetes, nuvem) | Fase 5 |
 | RabbitMQ em produção: gerenciado (CloudAMQP, Amazon MQ), Kubernetes (Cluster Operator) ou VMs; cluster de 3 nós ou nó único | Fase 5, junto com o deploy |
 | Grafana auto-hospedado ou Grafana Cloud | Fase 5 |

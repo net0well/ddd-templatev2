@@ -970,12 +970,14 @@ O job é fino como um controller: só chama o mediator, e a regra fica no `Appli
 ```
 Api/Program.cs  ─► Api/DependencyInjection.cs  ─┬─► Application · Persistence · Infrastructure · Connectors.Salesforce
 Jobs/Program.cs ─► Jobs/DependencyInjection.cs ─┘
+Web/Program.cs  ─► Web/DependencyInjection.cs       (sem referência a outro projeto)
 ```
 
 | Projeto | O que registra |
 |---|---|
 | `Api` | Telemetria, health checks, autenticação, policies, rate limit, CORS, proxy confiável, controllers, ProblemDetails, versionamento, Swagger, Wolverine (sem consumir filas) e as camadas de baixo. O painel do Hangfire fica no projeto Web ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) |
 | `Jobs` | Telemetria, servidor do Hangfire e jobs recorrentes, Wolverine (consumindo as filas) e as camadas de baixo |
+| `Web` | Telemetria, options validadas na subida, login (OIDC e cookie) com a renovação do token, policies, Razor Components interativos, MudBlazor, `HttpClient` do status, `/alive` e, só no `Development`, a tela do Swagger e o repasse do YARP. Registra os serviços um a um, sem as interfaces `IInject*`, porque não referencia o `Application` ([ADR-0038](adr/0038-projeto-web-administrativo.md)) |
 | `Application` | Options (`SincronismoOptions`, `AtualizacoesEmLoteOptions`, `ExportacoesOptions`), idioma pt-BR do FluentValidation e `AddInjectableServices` do próprio assembly |
 | `Persistence` | `IntegrationHubDbContext` (integrado ao Wolverine) e `AddInjectableServices` |
 | `Infrastructure` | `ConfigurarWolverineComum` (validação, descoberta dos handlers e, a partir da Fase 3, persistência, RabbitMQ, filas e políticas de erro), armazenamento do Hangfire e `AddInjectableServices` (gerador de CSV) |

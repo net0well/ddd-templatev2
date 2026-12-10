@@ -93,13 +93,18 @@ As decisões estão nos ADRs [0012](adr/0012-controllers-e-mediator.md), [0013](
     { "nome": "PostgreSQL", "situacao": "Conectado", "tempoDeRespostaEmMs": 3 },
     { "nome": "RabbitMQ", "situacao": "Erro", "tempoDeRespostaEmMs": 3001 },
     { "nome": "Keycloak", "situacao": "Conectado", "tempoDeRespostaEmMs": 11 }
-  ]
+  ],
+  "conectores": [ "Salesforce" ]
 }
 ```
 
 - **Status:** `versao` é a versão informacional do assembly da Api, com o commit; `dataDaVersao` é a data e hora UTC do
   build. Dependência com falha vira `Erro` e o endpoint continua respondendo 200, sem mensagem de exceção nem connection
-  string. A lista cresce a cada fase (o Salesforce entra com o conector).
+  string.
+- **Conectores:** `conectores` lista os conectores ligados à Api: os assemblies `IntegrationHub.Connectors.<Nome>` que
+  ela referencia, sem o prefixo e em ordem alfabética. Conector novo entra sozinho, sem cadastro. Os conectores **não têm
+  health check**: o Salesforce não entra em `dependencias` nem no `/health`, para não gastar cota de API a cada
+  verificação ([ADR-0038](adr/0038-projeto-web-administrativo.md)).
 - **Health checks:** os mesmos do status, com 3 s de limite no RabbitMQ e no Keycloak; o corpo nunca traz nome de
   dependência nem erro.
 
@@ -122,18 +127,20 @@ As decisões estão nos ADRs [0012](adr/0012-controllers-e-mediator.md), [0013](
 - **Erros documentados:** sucessos por `ProducesResponseType` em cada action; erros comuns (400, 401, 403, 404, 409, 422,
   429, 500, 503) como `ProblemDetails`, declarados uma vez no `ApiControllerBase`.
 - **Fora do Swagger:** health checks e o painel do Hangfire (que fica no projeto Web).
-- **Por ambiente** ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)):
+- **Por ambiente** ([ADR-0038](adr/0038-projeto-web-administrativo.md)): o Swagger existe **só no `Development`**.
 
-  | Ambiente | Tela `/swagger` | JSON `/swagger/v1/swagger.json` |
+  | Ambiente | Api: tela `/swagger` e JSON `/swagger/v1/swagger.json` | Web: tela `/swagger` |
   |---|---|---|
-  | `Development` | Sem login | Sem login |
-  | `Staging` | Não existe (vai para o projeto Web) | Só com token do papel `hub.admin` |
+  | `Development` | Sem login | Login pelo Keycloak e papel `hub.admin`; o JSON e o "Try it out" chegam à Api pelo repasse do Web, com o token do usuário |
   | `Production` | Não existe | Não existe |
 
-  Com a `FallbackPolicy`, rota que não existe responde 401 sem token e 404 com token; por isso o `/swagger` do `Staging`
-  e de `Production` dá 401 para quem não mandou token.
-- **Mapeamento:** `MapSwagger` e `MapSwaggerUI` como endpoints, com `AllowAnonymous()` no `Development` e
-  `RequireAuthorization(Politicas.HubAdmin)` no `Staging`.
+  Com a `FallbackPolicy`, rota que não existe responde 401 sem token e 404 com token; por isso o `/swagger` da Api em
+  `Production` dá 401 para quem não mandou token.
+- **Mapeamento na Api:** `MapSwagger` e `MapSwaggerUI` como endpoints, com `AllowAnonymous()`, só no `Development`.
+- **Tela no Web** (`IntegrationHub.Web`): `MapSwaggerUI` com uma entrada por versão da chave `Swagger:Versoes` do Web (hoje `["v1"]`; versão
+  nova da Api entra também nessa chave) e um interceptor que põe o cabeçalho `X-CSRF: 1` em toda chamada. O JSON
+  (`/swagger/{versao}/swagger.json`) e as chamadas (`/api/...`) passam pelo repasse do Web, que troca o cookie pelo
+  `Bearer` do usuário; dispensa o "Authorize" ([SEGURANCA.md](SEGURANCA.md#9-projeto-web)).
 
 A configuração por versão fica em `Api/Swagger/ConfigureSwaggerOptions.cs`, que lê as versões do
 `IApiVersionDescriptionProvider` e cria um documento para cada uma.

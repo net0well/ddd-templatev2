@@ -1,6 +1,6 @@
 # ADR-0035: Página de status e acesso administrativo
 
-- **Status:** Aceita
+- **Status:** Aceita; o Swagger por ambiente foi substituído pelo [ADR-0038](0038-projeto-web-administrativo.md) (sem `Staging`: só no `Development`, na Api e no projeto Web), que também complementa o projeto Web (Interactive Server, client confidencial, repasse do Swagger, painel do Hangfire na Fase 4) e troca o Salesforce nas dependências do status pela lista de conectores, sem health check
 - **Data:** 2026-12-09
 
 ## Contexto

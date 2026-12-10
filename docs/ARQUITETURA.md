@@ -44,9 +44,9 @@ todo trabalho assíncrono é um comando numa fila com nome próprio ([ADR-0005](
 
 | Processo | Faz | Não faz |
 |---|---|---|
-| `IntegrationHub.Api` | HTTP, Swagger (fora de produção), health checks, status, consultas (locais e na hora), atualização imediata, pedidos de sincronismo, lote e exportação | Consumir filas, executar jobs |
+| `IntegrationHub.Api` | HTTP, Swagger (só no `Development`), health checks, status, consultas (locais e na hora), atualização imediata, pedidos de sincronismo, lote e exportação | Consumir filas, executar jobs |
 | `IntegrationHub.Jobs` | Consome as filas, executa os jobs, sincroniza, envia lotes ao Salesforce e gera exportações | Atender HTTP |
-| `IntegrationHub.Web` (funcionalidade própria, [ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) | Página `/rest`, tela do Swagger e painel do Hangfire, com login pelo Keycloak e o papel `hub.admin` | Regras de negócio, filas e jobs |
+| `IntegrationHub.Web` ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md), [ADR-0038](adr/0038-projeto-web-administrativo.md)) | Interface administrativa em Blazor Interactive Server: página `/rest` (status que se atualiza sozinho), tela do Swagger só no `Development` (o "Try it out" chega à Api pelo Web, com o token do usuário) e, na Fase 4, o painel do Hangfire; login pelo Keycloak e papel `hub.admin` | Regras de negócio, filas e jobs |
 
 - **Sem gateway:** segurança, rate limit e CORS ficam na Api ([ADR-0016](adr/0016-sem-gateway.md)).
 - **Token do Salesforce** em cache em cada processo ([ADR-0029](adr/0029-cache-do-token-do-salesforce.md)).
@@ -85,6 +85,9 @@ Jobs ────┤        ▲
          ├──► Infrastructure   (Wolverine + RabbitMQ, armazenamento do Hangfire, gerador de CSV)
          └──► Connectors.Salesforce ──► Application
 ```
+
+O `Web` fica fora do diagrama: não referencia nenhum projeto e fala com a Api só por HTTP
+([ADR-0038](adr/0038-projeto-web-administrativo.md)).
 
 O `SharedKernel` guarda os tipos-base sem dependência (`Entity`, `IBusinessRule` e as exceções de domínio); o que é
 compartilhado e precisa de pacote fica no `Application/Common`

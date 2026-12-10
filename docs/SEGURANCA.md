@@ -1,25 +1,45 @@
 # Segurança
 
 Sem gateway: autenticação, autorização, rate limit e CORS ficam na Api ([ADR-0015](adr/0015-keycloak-oidc.md),
-[ADR-0016](adr/0016-sem-gateway.md)).
+[ADR-0016](adr/0016-sem-gateway.md)). O projeto Web tem login próprio pelo Keycloak e chama a Api com o token do usuário
+([seção 9](#9-projeto-web), [ADR-0038](adr/0038-projeto-web-administrativo.md)).
 
 ## 1. Keycloak
 
 | Item | Valor no dev |
 |---|---|
-| Realm | `integrationhub`, importado de `src/IntegrationHub.AppHost/Realms/integrationhub-realm.json` |
-| Clients | `integrationhub-web` (público, PKCE) · `integrationhub-api` (audience) · `integrationhub-dev` (só dev, Direct Access Grants) |
-| Usuários de teste | `consulta.teste` (só `crm.leitura`) e `admin.teste` (todos os papéis), com nome, sobrenome e e-mail fictícios. A senha vem do parâmetro secreto `keycloak-senha-usuarios-teste` do AppHost (User Secrets), chega ao Keycloak pela variável `SENHA_USUARIOS_TESTE` e é usada no realm como `${SENHA_USUARIOS_TESTE}`; nenhuma senha fica no arquivo versionado |
+| Realm | `integrationhub`, importado de `src/IntegrationHub.AppHost/Realms/integrationhub-realm.json`, com o nome exibido "IntegrationHub" e o login em pt-BR (tela padrão do Keycloak) |
+| Clients | `integrationhub-web` (confidencial, PKCE S256, sem Direct Access Grants, redirect e post-logout só para `https://localhost:7110`) · `integrationhub-api` (audience) · `integrationhub-dev` (só dev, Direct Access Grants) |
+| Secret do `integrationhub-web` | Parâmetro secreto `keycloak-segredo-client-web` do AppHost (User Secrets), que chega ao Keycloak pela variável `SEGREDO_CLIENT_WEB` (usada no realm como `${SEGREDO_CLIENT_WEB}`) e ao Web como `Autenticacao:ClientSecret`; nunca no arquivo do realm nem no `appsettings*.json` |
+| Usuários de teste | `consulta.teste` (só `crm.leitura`) e `admin.teste` (todos os papéis), com nome, sobrenome e e-mail fictícios, só no realm do dev (nunca em produção). A senha vem do parâmetro secreto `keycloak-senha-usuarios-teste` do AppHost (User Secrets), chega ao Keycloak pela variável `SENHA_USUARIOS_TESTE` e é usada no realm como `${SENHA_USUARIOS_TESTE}`; nenhuma senha fica no arquivo versionado |
 | Audience | *Client scope* `integrationhub-api-audience` com Audience Mapper incluindo `integrationhub-api` no token |
-| Client scopes do realm | `basic` (`sub`), `roles` (`realm_access.roles`), `profile` (só `preferred_username`) e o de audiência. Declarar `clientScopes` no arquivo do realm faz o Keycloak não criar os escopos padrão, por isso os usados estão no arquivo |
+| Client scopes do realm | `basic` (`sub`), `roles` (`realm_access.roles`, no access token e no id token, que é de onde o Web lê os papéis), `profile` (só `preferred_username`) e o de audiência. Declarar `clientScopes` no arquivo do realm faz o Keycloak não criar os escopos padrão, por isso os usados estão no arquivo |
 
-| Papel | Permite |
-|---|---|
-| `crm.leitura` | Consultar contas, contatos, oportunidades, leads, casos e produtos (inclui dados pessoais de contatos e leads) |
-| `crm.atualizacao` | Atualizar registros no Salesforce (imediata e em lote) e acompanhar os lotes |
-| `crm.sincronizacao` | Disparar sincronismos (incremental e completa) e acompanhar as execuções |
-| `crm.exportacao` | Gerar e baixar exportações em CSV (cópia em massa de dados, inclusive pessoais) |
-| `hub.admin` | Ver o status da aplicação e das dependências (`GET /api/v1/status`), o Swagger fora do dev e o painel do Hangfire no projeto Web. Não dá acesso aos dados do CRM ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) |
+**Papéis e rotas.** A tabela diz o que cada papel permite e em quais rotas; as rotas que não pedem papel estão logo
+abaixo. As rotas dos papéis `crm.*` chegam com as Fases 2 a 4 ([PADROES-API.md](PADROES-API.md#endpoints-da-v1)).
+
+| Papel | Permite | Rotas |
+|---|---|---|
+| `crm.leitura` | Consultar contas, contatos, oportunidades, leads, casos e produtos (inclui dados pessoais de contatos e leads) | Api: `GET /api/v1/leads`, `casos` e `produtos` (Fase 2); `GET /api/v1/contas`, `contatos` e `oportunidades` (Fase 3) |
+| `crm.atualizacao` | Atualizar registros no Salesforce (imediata e em lote) e acompanhar os lotes | Api: `PATCH /api/v1/<objeto>/{idCrm}` (Fase 2); `POST /api/v1/<objeto>/atualizacoes-em-lote` e `/atualizacoes-em-massa` e `GET /api/v1/atualizacoes-em-lote` (Fase 4) |
+| `crm.sincronizacao` | Disparar sincronismos (incremental e completa) e acompanhar as execuções | Api: `POST /api/v1/<objeto>/sincronizacoes` e `GET /api/v1/sincronizacoes` (Fase 3) |
+| `crm.exportacao` | Gerar e baixar exportações em CSV (cópia em massa de dados, inclusive pessoais) | Api: `POST /api/v1/<objeto>/exportacoes` e `GET /api/v1/exportacoes` (Fase 4) |
+| `hub.admin` | Ver o status da aplicação e das dependências, a tela do Swagger do Web (só no `Development`) e o painel do Hangfire (Fase 4). Não dá acesso aos dados do CRM ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) | Api: `GET /api/v1/status`. Web: `/rest`; no `Development`, `/swagger`, `/swagger/{versao}/swagger.json` e o repasse `/api/...`; `/hangfire` na Fase 4 |
+
+**Rotas sem papel:**
+- só com sessão (qualquer usuário autenticado): no Web, `/acesso-negado`, a página "Página não encontrada" e o
+  `POST /authentication/logout`;
+- anônimas: na Api, `/alive`, `/health` e o Swagger (tela e JSON) do `Development`; no Web, `/alive`, `/` (redireciona para a `/rest`),
+  `/authentication/login`, `/erro` e os arquivos estáticos.
+
+**Rota nova ou alterada** (Api ou página do Web): declara a policy do papel que exige (nunca só a `FallbackPolicy`),
+cria o papel no realm do dev quando ele é novo, ganha a linha nesta tabela e tem teste de 401 e 403
+([checklist](GUIA-DE-IMPLEMENTACAO.md#12-checklist-de-revisão)).
+
+**Simplificação planejada:** na funcionalidade de gestão de usuários ([ROADMAP.md](ROADMAP.md)), os papéis passam a ser
+só dois: `hub.admin` (tudo: status, Swagger, Hangfire, usuários e as operações que alteram dados) e `hub.analista` (só
+leitura: a `/rest`, os dados de integração e a exportação de relatórios, sem alterar nada). Os papéis `crm.*` deixam de
+existir, e a tabela acima é refeita com os dois.
 
 ## 2. Validação do token e autorização
 
@@ -47,10 +67,10 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
   ausente ou inválido com 401 `comum.nao_autenticado` e papel faltando com 403 `comum.acesso_negado`, em ProblemDetails.
 - **Rotas novas nascem protegidas:** a `FallbackPolicy` exige usuário autenticado. As únicas rotas anônimas são:
   - `/alive` e `/health`, mapeadas com `AllowAnonymous()` e sem detalhes das dependências no corpo. O `/health` abre
-    conexão com o RabbitMQ, chama o Keycloak e consulta o banco a cada chamada, e fica fora do rate limit: em homologação e
-    produção, o ingress libera o `/health` só para a rede interna (sondas da plataforma); o `/alive`, que não toca nas
+    conexão com o RabbitMQ, chama o Keycloak e consulta o banco a cada chamada, e fica fora do rate limit: em produção,
+    o ingress libera o `/health` só para a rede interna (sondas da plataforma); o `/alive`, que não toca nas
     dependências, pode ficar público;
-  - o Swagger (tela e JSON), **só no `Development`**. No `Staging` só o JSON existe, com o papel `hub.admin`; em `Production`, nada.
+  - o Swagger (tela e JSON), **só no `Development`**; em `Production`, nada.
 - **Configuração:** `Autenticacao:Authority` (URL do realm) e `Autenticacao:Audience` (`integrationhub-api`). No dev, o
   AppHost passa as duas para a Api.
 - **Quem pediu:** a `AtualizacaoEmLote` guarda o `sub` do usuário (só o ID, sem nome nem e-mail).
@@ -101,8 +121,9 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 ## 5. Painel do Hangfire
 
-- **Onde:** `/hangfire`, no projeto Web (`IntegrationHub.Web`), que chega com a página de status
-  ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)). A Api não serve o painel.
+- **Onde:** `/hangfire`, no projeto Web (`IntegrationHub.Web`), na Fase 4
+  ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md), [ADR-0038](adr/0038-projeto-web-administrativo.md)).
+  A Api não serve o painel; até lá, o item "Hangfire" do menu do Web fica como "em breve".
 - **Acesso:** login OIDC pelo Keycloak e papel `hub.admin`. Sem senha própria do painel.
 - **Banco:** o Web só lê e opera o armazenamento do Hangfire (sem servidor de jobs), com um usuário de banco restrito ao
   schema `hangfire`.
@@ -132,8 +153,8 @@ mas não são gravados.
 - **HTTPS:** obrigatório fora do dev. O TLS termina no load balancer ou ingress.
 - **Cabeçalhos de segurança:** `X-Content-Type-Options: nosniff`, `Referrer-Policy` e HSTS fora do dev (entram no
   endurecimento de produção, na Fase 5).
-- **Host:** o `appsettings.json` versionado deixa `AllowedHosts` em `*`; em homologação e produção, a configuração do
-  ambiente define o domínio real da Api.
+- **Host:** o `appsettings.json` versionado deixa `AllowedHosts` em `*`; em produção, a configuração do ambiente define
+  o domínio real da Api e do Web.
 - **Conexões internas:** RabbitMQ e PostgreSQL com usuário próprio da aplicação e TLS em produção.
 - **Salesforce:** sempre HTTPS, pelo domínio próprio da org (`https://<meu-dominio>.my.salesforce.com`).
 
@@ -144,14 +165,50 @@ mas não são gravados.
 | Desenvolvimento | User Secrets e parâmetros do Aspire |
 | Demais ambientes | Cofre de segredos da plataforma, lido como provedor de configuração |
 
-Connection strings, `Conectores:Salesforce:ClientId` e `Conectores:Salesforce:ClientSecret` **nunca** vão para
-`appsettings*.json`, para o banco ou para o log. Se o projeto Web usar um client confidencial, o secret dele segue a
-mesma regra.
+Connection strings, `Conectores:Salesforce:ClientId`, `Conectores:Salesforce:ClientSecret` e o secret do client do Web
+(`Autenticacao:ClientSecret`) **nunca** vão para `appsettings*.json`, para o banco ou para o log. No dev, o secret do
+Web é o parâmetro `keycloak-segredo-client-web` do AppHost ([seção 1](#1-keycloak)).
 
 Os User Secrets **não são criptografados** (ficam num arquivo do perfil do usuário) e só são lidos no ambiente
 `Development`: servem para o dev, nunca para servidor.
 
-## 9. Referências
+## 9. Projeto Web
+
+O `IntegrationHub.Web` é um BFF: o navegador guarda só o cookie de sessão, e o Web fala com o Keycloak e com a Api
+([ADR-0038](adr/0038-projeto-web-administrativo.md)).
+
+- **Login:** OIDC (authorization code + PKCE S256) com o client confidencial `integrationhub-web`, sem `offline_access`,
+  `MapInboundClaims = false` e nome pelo `preferred_username`. Fora do `Development`, os metadados do Keycloak só por
+  HTTPS (`RequireHttpsMetadata`). `GET /authentication/login` só aceita `returnUrl` do próprio Web.
+- **Sessão:** cookie `HttpOnly`, `Secure` e `SameSite=Lax`. Access, refresh e id token ficam dentro do cookie cifrado
+  pelo Data Protection e na memória do circuito; nunca vão para a página, para as mensagens do SignalR nem para a resposta
+  repassada.
+  - **Renovação:** faltando menos de 60 s para o access token vencer, o Web pede tokens novos com o refresh token: o
+    `CookieOidcRefresher` nas requisições HTTP (regrava o cookie) e o `CircuitTokenStore` no circuito da `/rest`. Se o
+    Keycloak recusar, a sessão local acaba e o navegador volta ao login. Os papéis valem a partir do próximo login.
+  - **Duração:** a da sessão do Keycloak (30 min ociosa e 10 h no máximo, no padrão do realm). A `/rest` aberta renova o
+    token sozinha, então uma aba esquecida fica logada até o máximo.
+  - **Sair:** `POST /authentication/logout`, com antiforgery; encerra o cookie e a sessão do Keycloak (`id_token_hint`) e
+    volta para o login.
+- **Autorização:** a `FallbackPolicy` exige usuário autenticado. A policy `HubAdmin` protege as páginas (sem sessão, vai
+  para o login do Keycloak; sem o papel, para a `/acesso-negado`, que responde **403**). A policy `HubAdminApi` protege o
+  repasse e o JSON do Swagger: **401 e 403 sem redirecionar**, só com o esquema de cookie, porque quem chama é a tela do
+  Swagger, não o navegador abrindo uma página.
+- **Repasse para a Api (só no `Development`):** o YARP repassa só `/api/...` e `/swagger/{versao}/swagger.json`. O
+  `ApiForwardingTransform` tira o `Cookie` e o `Authorization` vindos do navegador, exige o cabeçalho `X-CSRF: 1`
+  (posto pela tela do Swagger; um site de fora não consegue mandá-lo junto com o cookie) e põe o `Authorization: Bearer`
+  com o access token da sessão. Sem o cabeçalho, 403 sem chamar a Api. A Api continua validando o token e aplicando as
+  próprias policies e o rate limit.
+- **Swagger:** a tela e o repasse só existem no `Development`; em `Production`, `/swagger` e `/api/...` não existem no Web.
+- **Erros:** fora do `Development`, erro não tratado vai para a `/erro`, com o código de rastreio (`traceId`) e sem pilha
+  nem mensagem interna; com o Keycloak fora do ar, o Web sobe (`/alive`) e o login cai nessa página. Na `/rest`, a Api
+  que falha vira um aviso, sem detalhe da falha.
+- **Logs:** a categoria `Yarp` fica em `Warning`, porque em `Information` o YARP registra o caminho repassado, com a query
+  ([OBSERVABILIDADE.md](OBSERVABILIDADE.md#3-logs)). Token e cookie nunca vão para o log.
+- **Fica para a Fase 5:** chaves do Data Protection compartilhadas (várias instâncias e reinício do container),
+  cabeçalhos de segurança, HSTS e CSP do Web.
+
+## 10. Referências
 
 | Tema | Link oficial |
 |---|---|
@@ -162,6 +219,8 @@ Os User Secrets **não são criptografados** (ficam num arquivo do perfil do usu
 | Proxy e load balancer | [Configure ASP.NET Core to work with proxy servers](https://learn.microsoft.com/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0), [KnownNetworks obsoleto](https://learn.microsoft.com/aspnet/core/breaking-changes/10/ipnetwork-knownnetworks-obsolete?view=aspnetcore-10.0) |
 | User Secrets | [Safe storage of app secrets in development](https://learn.microsoft.com/aspnet/core/security/app-secrets?view=aspnetcore-10.0) |
 | Health checks | [Health checks in ASP.NET Core](https://learn.microsoft.com/aspnet/core/host-and-deploy/health-checks?view=aspnetcore-10.0) |
+| Blazor com OIDC (BFF) | [Secure a Blazor Web App with OIDC](https://learn.microsoft.com/aspnet/core/blazor/security/blazor-web-app-with-oidc?view=aspnetcore-10.0&pivots=bff-pattern), [Additional security scenarios](https://learn.microsoft.com/aspnet/core/blazor/security/additional-scenarios?view=aspnetcore-10.0) |
+| YARP | [Direct forwarding](https://learn.microsoft.com/aspnet/core/fundamentals/servers/yarp/direct-forwarding?view=aspnetcore-10.0), [Transforms](https://learn.microsoft.com/aspnet/core/fundamentals/servers/yarp/transforms?view=aspnetcore-10.0) |
 | Keycloak | [Server Administration Guide](https://www.keycloak.org/docs/latest/server_admin/index.html) (realms, clients, client scopes, [audience](https://www.keycloak.org/docs/latest/server_admin/index.html#audience-support)), [OIDC endpoints](https://www.keycloak.org/securing-apps/oidc-layers) |
 | Salesforce: client credentials e External Client Apps | [Client Credentials Flow](https://help.salesforce.com/s/articleView?id=xcloud.remoteaccess_oauth_client_credentials_flow.htm&type=5), [External Client Apps](https://help.salesforce.com/s/articleView?id=xcloud.external_client_apps.htm&type=5) |
 | Salesforce: usuário de integração | [Salesforce Integration User](https://help.salesforce.com/s/articleView?id=platform.integration_user.htm&type=5) |

@@ -1,9 +1,9 @@
 # Testes
 
 Bibliotecas: **xUnit v3**, **FakeItEasy** e **Shouldly** ([ADR-0026](adr/0026-bibliotecas-de-teste.md)). Integração
-com **Testcontainers** (PostgreSQL e RabbitMQ) e **Alba**. O Salesforce é simulado com **WireMock.Net**. Arquitetura
-verificada por testes próprios (leitura dos `.csproj`, reflexão e Roslyn), sem ArchUnitNET
-([ADR-0037](adr/0037-testes-de-arquitetura-proprios.md)).
+com **Testcontainers** (PostgreSQL e RabbitMQ) e **Alba**. O Salesforce é simulado com **WireMock.Net**. Os componentes
+do projeto Web são testados com **bUnit** ([seção 9](#9-projeto-web)). Arquitetura verificada por testes próprios
+(leitura dos `.csproj`, reflexão e Roslyn), sem ArchUnitNET ([ADR-0037](adr/0037-testes-de-arquitetura-proprios.md)).
 
 **Testes automáticos nunca chamam o Salesforce de verdade:** não gastam cota, não dependem de internet e não alteram
 dados de uma org.
@@ -16,7 +16,8 @@ dados de uma org.
 | Domínio | `IntegrationHub.Domain.Tests` | `AplicarDoCrm` de cada cópia local; transições e regras da `ExecucaoSincronizacao` e da `AtualizacaoEmLote` |
 | Aplicação | `IntegrationHub.Application.Tests` | Cada handler (sucesso, conflito, não encontrado, ignorado) e cada validator |
 | Conector | `IntegrationHub.Connectors.Tests` | Token em cache, SOQL gerado e escapado, leitura incremental, Bulk API e CSV, com WireMock |
-| Integração | `IntegrationHub.IntegrationTests` | Endpoint → banco → fila → Jobs → Salesforce simulado → banco; ProblemDetails; autenticação, policies, rate limit, CORS, proxy, health checks e status |
+| Integração | `IntegrationHub.IntegrationTests` | Endpoint → banco → fila → Jobs → Salesforce simulado → banco; ProblemDetails; autenticação, policies, rate limit, CORS, proxy, health checks, status (com os conectores) e o realm do dev |
+| Web | `IntegrationHub.Web.Tests` | Regras de tela em C# (painel e histórico do status, rótulos do ambiente, options), componentes com bUnit e o pipeline HTTP do `IntegrationHub.Web` com Alba (login, sair, 401 e 403, repasse, Swagger, `/alive`, erro), com o Keycloak e a Api falsos |
 | Arquitetura | `IntegrationHub.ArchitectureTests` | Dependências entre projetos e regras de organização |
 
 Sem meta numérica de cobertura. O critério é cada regra, handler e adapter ter teste.
@@ -209,7 +210,7 @@ dotnet test
 dotnet test --project tests/IntegrationHub.Application.Tests --filter-method "*Sincroniza*"
 ```
 
-Os testes de integração precisam do Docker em execução.
+Os testes de integração precisam do Docker em execução; os do Web, não.
 
 - **xUnit v3:** os projetos de teste são executáveis (`OutputType Exe`), só com o pacote `xunit.v3` e usings globais de
   `Xunit` e `Shouldly` no `.csproj`.
@@ -223,7 +224,32 @@ Os testes de integração precisam do Docker em execução.
 - **Testcontainers:** fixe a tag da imagem no builder, igual à usada no AppHost (por exemplo
   `new PostgreSqlBuilder("postgres:18.6")`; a lista está em [ESTRUTURA-SOLUCAO.md](ESTRUTURA-SOLUCAO.md#5-aspire)).
 
-## 9. Referências
+## 9. Projeto Web
+
+O `IntegrationHub.Web.Tests` roda sem Docker: o Keycloak e a Api são falsos, no WireMock.
+
+- **Host do Web com Alba** (`WebTeste`): o Web inteiro, com a configuração obrigatória de teste (Authority, client,
+  secret e `Api:UrlBase`) e um coletor OTLP falso, subido uma vez para todos os testes (`Infraestrutura`, fixture do
+  assembly).
+- **Keycloak falso** (`KeycloakFalso`): discovery, chaves de assinatura e endpoint de token do realm. O teste de
+  renovação sobe o seu e decide a resposta do endpoint de token (sucesso ou recusa).
+- **Sessão de teste** (`SessaoTeste`): cookie igual ao que o Web grava depois do login, cifrado pelo próprio host, com o
+  usuário, os papéis e os tokens; a requisição com ele passa pelo handler de cookie de verdade.
+- **Api falsa:** WireMock para o `GET /api/v1/status` e para as chamadas repassadas, com contagem das chamadas recebidas.
+- **Componentes com bUnit:** layout, menu, tema, aviso de reconexão, painéis e a página `/rest`, com o JavaScript em modo
+  solto e os serviços do MudBlazor (`Tela.Preparar`). O `FakeTimeProvider` substitui o relógio para o intervalo da
+  `/rest` e para o vencimento do token, sem esperar 30 s nem 5 min.
+- **Casos mínimos de toda rota do Web:** caminho feliz, sem sessão (login do Keycloak na página; 401 no repasse), sem o
+  papel (403), sem `X-CSRF` no repasse (403 sem chamar a Api), Api fora do ar (aviso na `/rest`; 502 no repasse) e
+  `Production` (404 do Swagger e do repasse). Os logs em `Information` não trazem token, cookie nem o caminho repassado.
+- **Realm:** os testes de integração leem o arquivo do realm e conferem o client confidencial do Web, os escopos, os
+  papéis no id token e o idioma pt-BR.
+- **Teste pelo navegador:** tela ou rota nova do Web também é testada com o Aspire rodando e o Keycloak de verdade: login
+  do `admin.teste` (chega à `/rest`) e do `consulta.teste` (vê "Acesso negado"), a `/rest` com uma dependência parada, o
+  Swagger com o "Try it out", o "Sair" e as larguras de 375 a 1920 px, sem rolagem horizontal. Os scripts ficam fora do
+  repositório e nunca guardam senha ou token.
+
+## 10. Referências
 
 | Tema | Link oficial |
 |---|---|
@@ -235,4 +261,5 @@ Os testes de integração precisam do Docker em execução.
 | Wolverine nos testes | [Testing (tracked sessions)](https://wolverinefx.net/guide/testing.html) |
 | Testcontainers | [PostgreSQL](https://dotnet.testcontainers.org/modules/postgres/), [RabbitMQ](https://dotnet.testcontainers.org/modules/rabbitmq/) |
 | WireMock.Net | [WireMock.Net](https://wiremock.org/dotnet/) |
+| bUnit | [bUnit](https://bunit.dev/) |
 | ArchUnitNET | [ArchUnitNET](https://archunitnet.readthedocs.io/en/latest/) |

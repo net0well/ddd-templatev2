@@ -7,9 +7,11 @@ Logs, traces e métricas com **OpenTelemetry**, enviados por **OTLP** para **Gra
 
 ```
 IntegrationHub.Api ──┐                       ┌─► Loki        (logs)    ─┐
-                     ├─ OTLP ─► OpenTelemetry ├─► Tempo       (traces)  ─┼─► Grafana (uma tela)
-IntegrationHub.Jobs ─┘          Collector     └─► Prometheus  (métricas) ─┘
+IntegrationHub.Jobs ─┼─ OTLP ─► OpenTelemetry ├─► Tempo       (traces)  ─┼─► Grafana (uma tela)
+IntegrationHub.Web ──┘          Collector     └─► Prometheus  (métricas) ─┘
 ```
+
+Cada processo se identifica pelo nome do serviço: `integrationhub-api`, `integrationhub-jobs` e `integrationhub-web`.
 
 | Peça | Papel |
 |---|---|
@@ -47,8 +49,13 @@ um único trace: endpoint ou job → fila → páginas lidas no Salesforce → g
 | `/health` | PostgreSQL (`AddDbContextCheck`), RabbitMQ (abre e fecha uma conexão) e Keycloak (configuração OpenID do realm), com 3 s de limite no RabbitMQ e no Keycloak | 200 `Healthy` ou 503 `Unhealthy`, sem nome de dependência nem erro |
 
 O `GET /api/v1/status` (papel `hub.admin`) usa os mesmos checks e mostra a situação e o tempo de cada dependência
-([PADROES-API.md](PADROES-API.md#endpoints-da-v1)). A plataforma de deploy usa o `/alive` e o `/health`; em homologação e produção, o `/health` só
-responde para a rede interna ([SEGURANCA.md](SEGURANCA.md#2-validação-do-token-e-autorização)).
+([PADROES-API.md](PADROES-API.md#endpoints-da-v1)). A plataforma de deploy usa o `/alive` e o `/health`; em produção, o
+`/health` só responde para a rede interna ([SEGURANCA.md](SEGURANCA.md#2-validação-do-token-e-autorização)). Os
+conectores não têm health check (o Salesforce não entra no `/health` nem nas dependências do status), para não gastar
+cota de API; o status só lista os conectores instalados.
+
+O `IntegrationHub.Web` tem só o `/alive` (anônimo, sem checar nada). A situação da Api e das dependências aparece na
+página `/rest`, que consulta o `GET /api/v1/status` a cada 30 s com o token de quem está logado.
 
 **Query string mascarada:** as instrumentações de ASP.NET Core e HttpClient mascaram os valores da query string por
 padrão. O SOQL vai na URL e pode ter nomes e e-mails, então **essa máscara não é desligada**.
@@ -75,6 +82,8 @@ logger.LogInformation(
 - **Dados pessoais:** nunca nos logs. Só IDs, totais e status; nunca SOQL com valores, CSV ou corpo de resposta.
 - **Ruído:** `Microsoft.*` e `System.*` ficam em `Warning` no `appsettings.json` (só o `Microsoft.Hosting.Lifetime` fica em
   `Information`). Sem isso, o EF Core registra o SQL de cada health check em `Information`.
+- **YARP no Web:** a categoria `Yarp` fica em `Warning`, num filtro do `DependencyInjection.cs` do Web. Em `Information`,
+  o YARP registra o caminho de cada chamada repassada pela tela do Swagger, com a query, que pode trazer dado pessoal.
 - **`traceId`:** vai em todo log automaticamente.
 
 ## 4. Métricas da aplicação
@@ -146,7 +155,8 @@ builder.Logging.AddOpenTelemetry(logs =>
 ```
 
 - **Onde fica:** no `DependencyInjection.cs` da Api; o Jobs tem o mesmo, com o serviço `integrationhub-jobs` e as fontes
-  do Hangfire.
+  do Hangfire. O Web registra o serviço `integrationhub-web`, só com as instrumentações de ASP.NET Core, HttpClient e
+  runtime (sem banco nem Wolverine), os logs pelo OpenTelemetry e o filtro `Yarp` em `Warning`.
 - **Destino:** o endpoint OTLP vem da variável padrão `OTEL_EXPORTER_OTLP_ENDPOINT`, que o Aspire preenche. Sem ela,
   o exportador tenta `localhost:4317` e o processo demora a parar por causa das novas tentativas; nos testes, a variável
   aponta para um coletor simulado.
@@ -158,7 +168,11 @@ builder.Logging.AddOpenTelemetry(logs =>
 | Ambiente | Destino |
 |---|---|
 | Desenvolvimento | Dashboard do Aspire (padrão) e, opcionalmente, o container `grafana/otel-lgtm` (Collector, Loki, Tempo, Prometheus e Grafana numa imagem, feita para dev e teste) para montar e testar os painéis |
-| Homologação e produção | Collector + Loki + Tempo + Prometheus + Grafana auto-hospedados, ou a mesma pilha no Grafana Cloud. A aplicação não muda: só o endpoint OTLP |
+| Produção | Collector + Loki + Tempo + Prometheus + Grafana auto-hospedados, ou a mesma pilha no Grafana Cloud. A aplicação não muda: só o endpoint OTLP |
+
+**Links no Web:** o menu do Web mostra os links de `Observabilidade:Links` (lista de `Nome` e `Url` absoluta `http` ou
+`https`, validada na subida), abertos em nova aba. No `Development`, o `appsettings.Development.json` traz o "Painel do
+Aspire"; em produção, a configuração do ambiente aponta para o Grafana.
 
 **Retenção sugerida:** logs por 30 dias, traces por 7 dias e métricas por 90 dias. A definição final fica para a Fase 5.
 

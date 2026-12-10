@@ -15,12 +15,12 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0005](0005-sem-eventos-somente-comandos.md) | Sem eventos: somente comandos | Aceita |
 | [0006](0006-rabbitmq-filas-de-comando.md) | RabbitMQ com uma fila por comando | Aceita |
 | [0007](0007-transacao-e-outbox-do-wolverine.md) | Transação e outbox automáticos do Wolverine, sem `IUnitOfWork` | Aceita |
-| [0008](0008-hangfire-para-trabalho-por-horario.md) | Hangfire só para trabalho por horário | Aceita (painel substituído pelo 0035) |
+| [0008](0008-hangfire-para-trabalho-por-horario.md) | Hangfire só para trabalho por horário | Aceita (painel substituído pelo 0035; Fase 4 pelo 0038) |
 | [0009](0009-postgresql-ef-core-projeto-persistence.md) | PostgreSQL + EF Core, `DbContext` único no projeto Persistence | Aceita |
 | [0010](0010-repository-por-entidade.md) | Repositório por entidade, sem repositório genérico | Aceita |
 | [0011](0011-leitura-com-query-services.md) | Leitura com query services | Aceita |
 | [0012](0012-controllers-e-mediator.md) | Controllers + mediator | Aceita |
-| [0013](0013-swagger-e-versionamento.md) | Swagger e versionamento de API | Aceita (disponibilidade do Swagger substituída pelo 0035) |
+| [0013](0013-swagger-e-versionamento.md) | Swagger e versionamento de API | Aceita (disponibilidade do Swagger substituída pelos 0035 e 0038) |
 | [0014](0014-problemdetails-excecoes-tipadas.md) | ProblemDetails e exceções tipadas | Aceita |
 | [0015](0015-keycloak-oidc.md) | Keycloak como provedor de identidade | Aceita (complementada pelo 0035) |
 | [0016](0016-sem-gateway.md) | Sem gateway | Aceita |
@@ -42,9 +42,10 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0032](0032-aspire-17-ambiente-local.md) | Aspire 17 para o ambiente local | Aceita |
 | [0033](0033-wolverinefx-6-67.md) | WolverineFx 6.67 | Aceita |
 | [0034](0034-nao-processados-de-job-bulk-abortado.md) | Não processados de job Bulk abortado calculados pelo hub (substitui um trecho do ADR-0021) | Aceita |
-| [0035](0035-pagina-de-status-e-acesso-administrativo.md) | Página de status, papel `hub.admin`, Swagger por ambiente e projeto Web administrativo | Aceita |
+| [0035](0035-pagina-de-status-e-acesso-administrativo.md) | Página de status, papel `hub.admin`, Swagger por ambiente e projeto Web administrativo | Aceita (Swagger por ambiente substituído e projeto Web complementado pelo 0038) |
 | [0036](0036-sharedkernel-e-organizacao-de-pastas.md) | SharedKernel com a base do domínio e nada solto na raiz dos projetos | Aceita |
 | [0037](0037-testes-de-arquitetura-proprios.md) | Testes de arquitetura próprios, sem ArchUnitNET | Aceita |
+| [0038](0038-projeto-web-administrativo.md) | Projeto Web: Blazor Interactive Server com MudBlazor, client confidencial, Swagger só no `Development` com repasse para a Api e conectores sem health check | Aceita |
 | [0039](0039-regras-de-nomes.md) | Regras de nomes: papel técnico como sufixo em inglês, peça genérica em inglês e compostos sem "de/da/do" | Aceita |
 
 ## Modelo
