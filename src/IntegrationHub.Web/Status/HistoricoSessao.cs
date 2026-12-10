@@ -16,6 +16,9 @@ public sealed class HistoricoSessao
 
     public int Quantidade => _verificacoes.Count;
 
+    // Alguma verificação guardada teve resposta da Api; sem nenhuma, o gráfico e o histórico não têm o que mostrar.
+    public bool ApiRespondeu => Respondidas.Any();
+
     // Na ordem em que cada uma apareceu pela primeira vez.
     public IReadOnlyList<string> Dependencias
     {

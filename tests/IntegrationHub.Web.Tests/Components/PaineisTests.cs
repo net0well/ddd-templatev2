@@ -171,11 +171,45 @@ public sealed class PaineisTests : BunitContext
         var grafico = Render<GraficoTempoResposta>(parametros => parametros
             .Add(componente => componente.Historico, historico)
             .Add(componente => componente.Janela, status.JanelaDoHistorico));
-        grafico.WaitForAssertion(() => grafico.FindAll(".mud-charts-gridlines-yaxis path").ShouldNotBeEmpty());
 
+        // Sem resposta nenhuma, o aviso fica no lugar do gráfico (nem a grade aparece).
+        Texto(grafico.Find(".vazio")).ShouldBe("Sem dados: a Api ainda não respondeu nesta aba.");
+        grafico.FindAll(".mud-charts-gridlines-yaxis path").ShouldBeEmpty();
         grafico.Find(".painel-titulo").TextContent.ShouldBe("Tempo de resposta (ms) · últimos 30 min desta aba");
         grafico.FindAll(".mud-chart-legend-item").ShouldBeEmpty();
         grafico.FindAll(".mud-charts-line-series path").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void DeveMostrarSemDados_QuandoAApiNaoTiverRespondidoNestaAba()
+    {
+        const string SemDados = "Sem dados: a Api ainda não respondeu nesta aba.";
+        var (status, semResposta) = Sessao(ApiSemResposta(0), ApiSemResposta(1));
+        var (_, comUmaResposta) = Sessao(Respondida(0, Conectada("PostgreSQL", 12)), ApiSemResposta(1));
+        JSInterop.Setup<ElementSize>("mudObserveElementSize", _ => true).SetResult(new ElementSize { Width = 700, Height = 300 });
+
+        var grafico = Render<GraficoTempoResposta>(parametros => parametros
+            .Add(componente => componente.Historico, semResposta)
+            .Add(componente => componente.Janela, status.JanelaDoHistorico));
+        var historico = Render<HistoricoVerificacoes>(parametros => parametros
+            .Add(componente => componente.Historico, semResposta)
+            .Add(componente => componente.Janela, status.JanelaDoHistorico));
+        var historicoComResposta = Render<HistoricoVerificacoes>(parametros => parametros
+            .Add(componente => componente.Historico, comUmaResposta)
+            .Add(componente => componente.Janela, status.JanelaDoHistorico));
+
+        grafico.Find(".painel-titulo").TextContent.ShouldBe("Tempo de resposta (ms) · últimos 30 min desta aba");
+        Texto(grafico.Find(".vazio")).ShouldBe(SemDados);
+        grafico.FindAll(".mud-chart").ShouldBeEmpty();
+        grafico.FindAll("svg").ShouldBeEmpty();
+        historico.Find(".painel-titulo").TextContent.ShouldBe("Histórico das verificações · últimos 30 min desta aba");
+        Texto(historico.Find(".vazio")).ShouldBe(SemDados);
+        historico.FindAll(".historico-linha").ShouldBeEmpty();
+        historico.FindAll(".historico-eixo").ShouldBeEmpty();
+        // Basta uma resposta guardada para o histórico voltar às células e ao eixo.
+        historicoComResposta.FindAll(".vazio").ShouldBeEmpty();
+        historicoComResposta.FindAll(".historico-linha .celula").Select(celula => celula.ClassList.Last()).ShouldBe(["celula-ok", "celula-sem"]);
+        historicoComResposta.FindAll(".historico-eixo span").Select(Texto).ShouldBe(["agora"]);
     }
 
     [Fact]

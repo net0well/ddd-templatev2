@@ -2,31 +2,38 @@
 
 <section class="painel mt-4">
     <h2 class="painel-titulo">Histórico das verificações · @Janela desta aba</h2>
-    <div class="painel-corpo historico">
-        @foreach (var dependencia in Historico.Dependencias)
-        {
-            <div class="historico-linha">
-                <span class="historico-nome">@dependencia</span>
-                <span class="historico-celulas">
-                    @foreach (var celula in Historico.Celulas(dependencia))
-                    {
-                        <span class="celula @Classe(celula)"></span>
-                    }
-                </span>
-            </div>
-        }
-        <div class="historico-eixo">
-            @foreach (var marca in Historico.MarcasDoEixo)
+    @if (Historico.ApiRespondeu)
+    {
+        <div class="painel-corpo historico">
+            @foreach (var dependencia in Historico.Dependencias)
             {
-                <span style="grid-column: @(marca.Posicao + 1)">@marca.Texto</span>
+                <div class="historico-linha">
+                    <span class="historico-nome">@dependencia</span>
+                    <span class="historico-celulas">
+                        @foreach (var celula in Historico.Celulas(dependencia))
+                        {
+                            <span class="celula @Classe(celula)"></span>
+                        }
+                    </span>
+                </div>
             }
+            <div class="historico-eixo">
+                @foreach (var marca in Historico.MarcasDoEixo)
+                {
+                    <span style="grid-column: @(marca.Posicao + 1)">@marca.Texto</span>
+                }
+            </div>
+            <div class="historico-legenda">
+                <span><span class="celula celula-ok"></span> Conectado</span>
+                <span><span class="celula celula-erro"></span> Erro</span>
+                <span><span class="celula celula-sem"></span> Api sem resposta</span>
+            </div>
         </div>
-        <div class="historico-legenda">
-            <span><span class="celula celula-ok"></span> Conectado</span>
-            <span><span class="celula celula-erro"></span> Erro</span>
-            <span><span class="celula celula-sem"></span> Api sem resposta</span>
-        </div>
-    </div>
+    }
+    else
+    {
+        <p class="vazio">Sem dados: a Api ainda não respondeu nesta aba.</p>
+    }
 </section>
 
 @code {

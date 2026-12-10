@@ -2,10 +2,17 @@
 
 <section class="painel">
     <h2 class="painel-titulo">Tempo de resposta (ms) · @Janela desta aba</h2>
-    <div class="painel-corpo grafico">
-        <MudChart T="double" ChartType="ChartType.Line" ChartSeries="_series" ChartLabels="_rotulos" ChartOptions="_opcoes"
-                  Width="100%" Height="240px" MatchBoundsToSize="true" />
-    </div>
+    @if (Historico.ApiRespondeu)
+    {
+        <div class="painel-corpo grafico">
+            <MudChart T="double" ChartType="ChartType.Line" ChartSeries="_series" ChartLabels="_rotulos" ChartOptions="_opcoes"
+                      Width="100%" Height="240px" MatchBoundsToSize="true" />
+        </div>
+    }
+    else
+    {
+        <p class="vazio">Sem dados: a Api ainda não respondeu nesta aba.</p>
+    }
 </section>
 
 @code {
