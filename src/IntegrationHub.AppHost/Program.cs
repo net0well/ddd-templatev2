@@ -37,7 +37,7 @@ var api = builder.AddDotnetProject("integrationhub-api", "../IntegrationHub.Api/
     .WithExternalHttpEndpoints();
 
 // A porta https fixa (7110) vem do launchSettings do Web: é a que o realm aceita na volta do login e da saída.
-builder.AddDotnetProject("integrationhub-web", "../IntegrationHub.Web/IntegrationHub.Web.csproj")
+var web = builder.AddDotnetProject("integrationhub-web", "../IntegrationHub.Web/IntegrationHub.Web.csproj")
     .WaitFor(keycloak)
     .WaitFor(api)
     .WithEnvironment("Autenticacao__Authority", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/integrationhub"))
@@ -45,6 +45,14 @@ builder.AddDotnetProject("integrationhub-web", "../IntegrationHub.Web/Integratio
     .WithEnvironment("Autenticacao__ClientSecret", segredoClientWeb)
     .WithEnvironment("Api__UrlBase", api.GetEndpoint("http"))
     .WithExternalHttpEndpoints();
+
+// O link "Painel do Aspire" do Web já entra no painel: é a URL de login com o token que o Aspire gerou nesta subida. Ele
+// só aparece dentro do Web, depois do login; fora dele, o painel continua pedindo o token.
+var urlPainel = builder.Configuration["ASPNETCORE_URLS"]?.Split(';')
+    .FirstOrDefault(url => url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+if (urlPainel is not null && builder.Configuration["AppHost:BrowserToken"] is { Length: > 0 } tokenPainel)
+    web.WithEnvironment("Observabilidade__Links__0__Nome", "Painel do Aspire")
+        .WithEnvironment("Observabilidade__Links__0__Url", $"{urlPainel.TrimEnd('/')}/login?t={Uri.EscapeDataString(tokenPainel)}");
 
 var jobs = builder.AddDotnetProject("integrationhub-jobs", "../IntegrationHub.Jobs/IntegrationHub.Jobs.csproj")
     .WithReference(banco).WaitFor(banco)

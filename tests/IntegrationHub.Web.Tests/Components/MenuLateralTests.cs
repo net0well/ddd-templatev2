@@ -80,6 +80,19 @@ public sealed class MenuLateralTests : BunitContext
     }
 
     [Fact]
+    public void DeveAbrirOPainelDoAspireJaAutenticado_QuandoOLinkTrouxerOToken()
+    {
+        Tela.Preparar(this, "Development", ("Painel do Aspire", "https://localhost:17044/login?t=token-de-teste"));
+
+        var menu = Render<MenuLateral>();
+
+        var painel = Link(menu, "Painel do Aspire");
+        painel.GetAttribute("href").ShouldBe("https://localhost:17044/login?t=token-de-teste");
+        painel.GetAttribute("target").ShouldBe("_blank");
+        painel.GetAttribute("rel").ShouldBe("noopener noreferrer");
+    }
+
+    [Fact]
     public void DeveOmitirOsLinksDeObservabilidade_QuandoNaoHouverLinks()
     {
         Tela.Preparar(this, "Development");
