@@ -182,7 +182,7 @@ public static class DependencyInjection
         });
     }
 
-    // Tela e JSON sem login só no Development; no Staging só o JSON, com o papel hub.admin; em Production, nada.
+    // Tela e JSON sem login só no Development; fora dele, nada.
     private static void MapearSwagger(WebApplication app)
     {
         if (app.Environment.IsDevelopment())
@@ -194,10 +194,6 @@ public static class DependencyInjection
                         opcoes.SwaggerEndpoint($"/swagger/{versao.GroupName}/swagger.json", versao.GroupName);
                 })
                 .AllowAnonymous();
-        }
-        else if (app.Environment.IsStaging())
-        {
-            app.MapSwagger().RequireAuthorization(Politicas.HubAdmin);
         }
     }
 

@@ -36,24 +36,17 @@ public sealed class SwaggerTests(AppDeTeste app, Infraestrutura infraestrutura) 
     }
 
     [Fact]
-    public async Task DeveExigirLoginNoJsonESemTela_QuandoOAmbienteForStaging()
+    public async Task DeveResponder404_QuandoOAmbienteNaoForDevelopment()
     {
-        await using var homologacao = await AppDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Staging"));
+        // Só existem Development e Production; outro nome de ambiente também não serve o Swagger.
+        await using var outroAmbiente = await AppDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Staging"));
         var token = TokenDeTeste.Gerar("usuario-1", ["hub.admin"]);
-        var tokenSemPapel = TokenDeTeste.Gerar("usuario-2", ["crm.leitura"]);
 
-        var documentoSemLogin = await ChamarAsync(homologacao, Documento, token: null);
-        var documentoSemPapel = await ChamarAsync(homologacao, Documento, tokenSemPapel);
-        var documentoComLogin = await ChamarAsync(homologacao, Documento, token);
-        var raiz = await ChamarAsync(homologacao, "/swagger", token);
-        var tela = await ChamarAsync(homologacao, Tela, token);
+        var respostas = new List<int>();
+        foreach (var url in new[] { "/swagger", Tela, Documento })
+            respostas.Add((await ChamarAsync(outroAmbiente, url, token)).Status);
 
-        documentoSemLogin.Status.ShouldBe(401);
-        documentoSemPapel.Status.ShouldBe(403);
-        documentoComLogin.Status.ShouldBe(200);
-        documentoComLogin.Corpo.ShouldContain("/api/v1/status");
-        raiz.Status.ShouldBe(404);
-        tela.Status.ShouldBe(404);
+        respostas.ShouldBe([404, 404, 404]);
     }
 
     [Fact]
