@@ -12,7 +12,7 @@ public sealed class ObterStatusHandlerTests
     private readonly IVerificadorDeDependencias _dependencias = A.Fake<IVerificadorDeDependencias>();
 
     [Fact]
-    public async Task DeveMontarOStatusComAplicacaoEDependencias_QuandoPedirOStatus()
+    public async Task DeveMontarOStatusComAplicacaoDependenciasEConectores_QuandoPedirOStatus()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var dataDaVersao = new DateTimeOffset(2026, 12, 9, 13, 0, 0, TimeSpan.Zero);
@@ -26,6 +26,7 @@ public sealed class ObterStatusHandlerTests
         A.CallTo(() => _aplicacao.Ambiente).Returns("Development");
         A.CallTo(() => _aplicacao.Versao).Returns("1.0.0+d4d6528");
         A.CallTo(() => _aplicacao.DataDaVersao).Returns(dataDaVersao);
+        A.CallTo(() => _aplicacao.Conectores).Returns(["Salesforce"]);
         A.CallTo(() => _dependencias.VerificarAsync(cancellationToken)).Returns(dependencias);
         var handler = new ObterStatusHandler(_aplicacao, _dependencias);
 
@@ -36,5 +37,6 @@ public sealed class ObterStatusHandlerTests
         status.Versao.ShouldBe("1.0.0+d4d6528");
         status.DataDaVersao.ShouldBe(dataDaVersao);
         status.Dependencias.ShouldBe(dependencias);
+        status.Conectores.ShouldBe(["Salesforce"]);
     }
 }

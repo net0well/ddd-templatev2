@@ -6,4 +6,5 @@ public interface IInformacoesDaAplicacao
     string Ambiente { get; }
     string Versao { get; }
     DateTimeOffset? DataDaVersao { get; }
+    IReadOnlyList<string> Conectores { get; }
 }

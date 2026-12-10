@@ -1,9 +1,13 @@
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
+using System.Xml.Linq;
 using Alba;
 using IntegrationHub.Api.Status;
 using Microsoft.AspNetCore.Hosting;
+using WireMock.RequestBuilders;
+using WireMock.ResponseBuilders;
+using WireMock.Server;
 
 namespace IntegrationHub.IntegrationTests.Api;
 
@@ -11,6 +15,7 @@ public sealed class StatusTests(AppDeTeste app, Infraestrutura infraestrutura) :
 {
     private const string Url = "/api/v1/status";
     private const string SenhaErrada = "senha-errada-que-nao-pode-vazar";
+    private const string PrefixoDosConectores = "IntegrationHub.Connectors.";
 
     private static readonly Assembly AssemblyDaApi = typeof(InformacoesDaAplicacao).Assembly;
 
@@ -30,7 +35,7 @@ public sealed class StatusTests(AppDeTeste app, Infraestrutura infraestrutura) :
 
         var status = await resultado.ReadAsJsonAsync<JsonElement>();
         status.EnumerateObject().Select(propriedade => propriedade.Name)
-            .ShouldBe(["aplicacao", "ambiente", "versao", "dataDaVersao", "dependencias"]);
+            .ShouldBe(["aplicacao", "ambiente", "versao", "dataDaVersao", "dependencias", "conectores"]);
         status.GetProperty("aplicacao").GetString().ShouldBe("IntegrationHub");
         status.GetProperty("ambiente").GetString().ShouldBe("Development");
         status.GetProperty("versao").GetString().ShouldNotBeNullOrWhiteSpace();
@@ -84,6 +89,64 @@ public sealed class StatusTests(AppDeTeste app, Infraestrutura infraestrutura) :
         dataDaVersao.ShouldEndWith("+00:00");
         DateTimeOffset.Parse(dataDaVersao, CultureInfo.InvariantCulture)
             .ShouldBe(DateTimeOffset.Parse(dataDoBuild, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal));
+    }
+
+    [Fact]
+    public async Task DeveListarOsConectoresInstalados_QuandoChamarOStatus()
+    {
+        var resultado = await ChamarAsync(app.Host, Url, ["hub.admin"], 200);
+
+        var status = await resultado.ReadAsJsonAsync<JsonElement>();
+        Conectores(status).ShouldBe(["Salesforce"]);
+    }
+
+    [Fact]
+    public async Task DeveListarTodoConectorReferenciadoPelaApi_QuandoCompararComOCsproj()
+    {
+        var csproj = XDocument.Load(Path.Combine(PastaDaSolucao(), "src", "IntegrationHub.Api", "IntegrationHub.Api.csproj"));
+        var referenciados = csproj.Descendants("ProjectReference")
+            .Select(referencia => (referencia.Attribute("Include")?.Value ?? string.Empty).Replace('\\', '/'))
+            .Where(caminho => caminho.Contains($"/Connectors/{PrefixoDosConectores}", StringComparison.Ordinal))
+            .Select(caminho => Path.GetFileNameWithoutExtension(caminho)[PrefixoDosConectores.Length..])
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        var resultado = await ChamarAsync(app.Host, Url, ["hub.admin"], 200);
+
+        var status = await resultado.ReadAsJsonAsync<JsonElement>();
+        referenciados.ShouldNotBeEmpty();
+        Conectores(status).ShouldBe(referenciados);
+    }
+
+    [Fact]
+    public async Task DeveMontarOStatusSemChamarOSalesforce_QuandoChamarOStatus()
+    {
+        using var salesforce = WireMockServer.Start();
+        salesforce.Given(Request.Create().UsingAnyMethod()).RespondWith(Response.Create().WithStatusCode(200));
+        await using var host = await AppDeTeste.IniciarAsync(infraestrutura, builder =>
+        {
+            builder.UseSetting("Conectores:Salesforce:UrlDoDominio", salesforce.Url);
+            builder.UseSetting("Conectores:Salesforce:ClientId", "client-de-teste");
+            builder.UseSetting("Conectores:Salesforce:ClientSecret", "segredo-de-teste");
+        });
+
+        var resultado = await ChamarAsync(host, Url, ["hub.admin"], 200);
+
+        var status = await resultado.ReadAsJsonAsync<JsonElement>();
+        Conectores(status).ShouldBe(["Salesforce"]);
+        salesforce.LogEntries.ShouldBeEmpty();
+    }
+
+    private static List<string> Conectores(JsonElement status) =>
+        status.GetProperty("conectores").EnumerateArray().Select(conector => conector.GetString() ?? string.Empty).ToList();
+
+    private static string PastaDaSolucao()
+    {
+        var pasta = new DirectoryInfo(AppContext.BaseDirectory);
+        while (pasta is not null && !File.Exists(Path.Combine(pasta.FullName, "IntegrationHub.slnx")))
+            pasta = pasta.Parent;
+
+        return pasta?.FullName ?? throw new InvalidOperationException("IntegrationHub.slnx não encontrado acima da pasta dos testes.");
     }
 
     private static List<(string Nome, string Situacao)> Dependencias(JsonElement status) =>

@@ -11,5 +11,6 @@ public sealed class ObterStatusHandler(IInformacoesDaAplicacao aplicacao, IVerif
             aplicacao.Ambiente,
             aplicacao.Versao,
             aplicacao.DataDaVersao,
-            await dependencias.VerificarAsync(cancellationToken));
+            await dependencias.VerificarAsync(cancellationToken),
+            aplicacao.Conectores);
 }
