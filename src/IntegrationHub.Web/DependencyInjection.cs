@@ -94,6 +94,8 @@ public static class DependencyInjection
                 opcoes.AccessDeniedPath = PaginaDeAcessoNegado;
                 opcoes.Events.OnRedirectToLogin = RespostasDeAcesso.SemSessao;
                 opcoes.Events.OnRedirectToAccessDenied = RespostasDeAcesso.SemPermissao;
+                opcoes.Events.OnValidatePrincipal = contexto =>
+                    contexto.HttpContext.RequestServices.GetRequiredService<ValidadorDaSessao>().ValidarAsync(contexto);
             })
             .AddOpenIdConnect(opcoes =>
             {
@@ -123,6 +125,7 @@ public static class DependencyInjection
             });
 
         builder.Services.AddSingleton<RenovadorDeTokens>();
+        builder.Services.AddSingleton<ValidadorDaSessao>();
 
         builder.Services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
