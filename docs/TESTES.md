@@ -232,7 +232,10 @@ O `IntegrationHub.Web.Tests` roda sem Docker: o Keycloak e a Api são falsos, no
   secret e `Api:UrlBase`) e um coletor OTLP falso, subido uma vez para todos os testes (`Infraestrutura`, fixture do
   assembly).
 - **Keycloak falso** (`KeycloakFalso`): discovery, chaves de assinatura e endpoint de token do realm. O teste de
-  renovação sobe o seu e decide a resposta do endpoint de token (sucesso, recusa ou erro de servidor).
+  renovação sobe o seu e decide a resposta do endpoint de token (sucesso, recusa ou erro de servidor). O id token, no
+  login e na renovação, sai assinado pela chave do JWKS, com o emissor, a audiência do client do Web e os papéis em
+  `realm_access.roles`; para os casos de id token inválido, ele também gera um assinado por outra chave ou para outro
+  client.
 - **Sessão de teste** (`SessaoTeste`): cookie igual ao que o Web grava depois do login, cifrado pelo próprio host, com o
   usuário, os papéis e os tokens; a requisição com ele passa pelo handler de cookie de verdade.
 - **Api falsa:** WireMock para o `GET /api/v1/status` e para as chamadas repassadas, com contagem das chamadas recebidas.

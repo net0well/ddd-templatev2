@@ -198,7 +198,14 @@ O `IntegrationHub.Web` é um BFF: o navegador guarda só o cookie de sessão, e 
     `CookieOidcRefresher` nas requisições HTTP (regrava o cookie) e o `CircuitTokenStore` no circuito da `/rest`. Se o
     Keycloak recusar (400 ou 401), a sessão local acaba e o navegador volta ao login. Se ele estiver indisponível (erro
     de servidor ou sem resposta), a sessão continua: o cookie fica como está, a `/rest` mostra a Api indisponível
-    naquela verificação, e a renovação é tentada de novo na próxima. Os papéis valem a partir do próximo login.
+    naquela verificação, e a renovação é tentada de novo na próxima.
+  - **Papéis na renovação:** o id token da resposta é validado como no login (assinatura pelas chaves do Keycloak,
+    emissor, audiência igual ao client do Web e validade); ausente ou inválido, conta como recusa e a sessão acaba. Os
+    papéis dele substituem os do cookie: quem ganha ou perde um papel no Keycloak passa a ter os papéis novos a partir
+    da renovação seguinte, em até um ciclo do access token (5 min no padrão do Keycloak). Quem perde o `hub.admin`
+    recebe 403 no repasse e vai para a `/acesso-negado` nas páginas. O circuito aberto da `/rest` fica com os papéis do
+    começo: se os do id token renovado forem diferentes, ele encerra a própria sessão e volta pelo login, que traz os
+    papéis atuais.
   - **Mesmo refresh token:** o cookie e o circuito renovam com o mesmo refresh token, cada um por conta própria. Isso
     funciona porque o "Revoke Refresh Token" do Keycloak fica desligado (o padrão); se o realm de produção ligar essa
     rotação, quem renovar depois recebe `invalid_grant` e a sessão cai.

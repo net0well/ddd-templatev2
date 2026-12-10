@@ -31,11 +31,13 @@ ambientes, `Development` e `Production`, e o Swagger precisa existir também em 
     claims `role` (`KeycloakRolesClaims`).
   - A tela de login é a padrão do Keycloak, com o nome exibido "IntegrationHub" e o idioma pt-BR no realm.
 - **Renovação do token** pelo grant `refresh_token` (`OidcTokenRefresher`), quando faltam menos de 60 s para o access
-  token vencer, em dois lugares:
+  token vencer, em dois lugares. O id token da resposta é validado como no login (assinatura, emissor, audiência e
+  validade) e traz os papéis atuais; ausente ou inválido, conta como recusa:
   - requisições HTTP: o `CookieOidcRefresher`, no `OnValidatePrincipal` do cookie, regrava o cookie com os tokens novos
-    (os papéis valem a partir do próximo login); se o Keycloak recusar, a sessão local acaba;
-  - circuito: o `CircuitTokenStore` (um por circuito) copia os tokens do `HttpContext` uma vez, no início, e renova em
-    memória; se o Keycloak recusar, a `/rest` leva o navegador ao login.
+    e os papéis do id token renovado, que valem já na renovação; se o Keycloak recusar, a sessão local acaba;
+  - circuito: o `CircuitTokenStore` (um por circuito) copia os tokens e os papéis do `HttpContext` uma vez, no início,
+    e renova em memória; se o Keycloak recusar, ou os papéis do id token renovado forem outros, a `/rest` leva o
+    navegador ao login.
 - **`/rest`** (papel `hub.admin`): consulta o `GET /api/v1/status` com o token do usuário a cada 30 s
   (`Status:IntervaloDeAtualizacao`, de 5 s a 10 min) e no "Atualizar agora", enquanto a aba estiver aberta (até o máximo
   da sessão do Keycloak, 10 h no padrão do realm), sem pausa por inatividade.
