@@ -142,8 +142,8 @@ Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`,
 - [ ] Observabilidade: demais métricas próprias (as do Salesforce entram na Fase 2), painéis e alertas no Grafana, e amostragem
       no Collector.
 - [ ] Grafana acessado só a partir do Web, por quem é `hub.admin`, com login automático pelo mesmo Keycloak (OAuth
-      genérico, client próprio no realm e papel do Grafana tirado do token), como o painel do Aspire no dev; link em
-      "Ferramentas", habilitado só para `hub.admin`.
+      genérico, client próprio no realm), como o painel do Aspire no dev: quem tem `hub.admin` entra como Admin do
+      Grafana e quem não tem não entra (sem cair em Viewer); link em "Ferramentas", habilitado só para `hub.admin`.
 - [ ] Imagens de container da Api, do Jobs e do Web (com ICU, para os fusos horários).
 - [ ] CI: build, testes, testes de arquitetura, script idempotente de migrations e pacotes vulneráveis.
 - [ ] Produção: HTTPS, restrição de rede do `/hangfire` e do `/health` (só a rede interna), `AllowedHosts` com o domínio

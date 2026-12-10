@@ -176,8 +176,8 @@ builder.Logging.AddOpenTelemetry(logs =>
 já entra autenticado ([DESENVOLVIMENTO-LOCAL.md](DESENVOLVIMENTO-LOCAL.md#3-apphost)). Em produção, o link do Grafana
 entra em "Ferramentas" pela configuração `Observabilidade:Links` do ambiente (por exemplo, as variáveis
 `Observabilidade__Links__0__Nome` e `Observabilidade__Links__0__Url`), sem mudar código. O Grafana de produção usa o
-mesmo Keycloak (OAuth genérico): quem entrou no Web com `hub.admin` abre o Grafana já autenticado, e quem não tem o
-papel não entra ([ROADMAP.md](ROADMAP.md#fase-5-endurecimento)).
+mesmo Keycloak (OAuth genérico): quem entrou no Web com `hub.admin` abre o Grafana já autenticado, como Admin, e quem
+não tem o papel não entra ([ROADMAP.md](ROADMAP.md#fase-5-endurecimento)).
 
 **Retenção sugerida:** logs por 30 dias, traces por 7 dias e métricas por 90 dias. A definição final fica para a Fase 5.
 
