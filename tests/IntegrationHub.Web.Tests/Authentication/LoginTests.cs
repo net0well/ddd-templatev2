@@ -2,6 +2,7 @@ using Alba;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -100,12 +101,11 @@ public sealed class LoginTests(Infraestrutura infraestrutura, WebTeste web) : IC
     [Fact]
     public async Task DeveExigirHttpsNosMetadados_QuandoNaoForDevelopment()
     {
-        await using var producaoComHttp = await WebTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
-        await using var producaoComHttps = await WebTeste.IniciarAsync(infraestrutura, builder =>
-        {
-            builder.UseEnvironment("Production");
-            builder.UseSetting("Autenticacao:Authority", "https://keycloak.exemplo.com/realms/integrationhub");
-        });
+        // A configuração em http já não sobe fora do Development; aqui o http vai direto às opções do OIDC, para provar a
+        // exigência do próprio handler.
+        await using var producaoComHttp = await IniciarEmProducaoAsync(builder => builder.ConfigureTestServices(servicos =>
+            servicos.Configure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, opcoes => opcoes.Authority = infraestrutura.Keycloak.Authority)));
+        await using var producaoComHttps = await IniciarEmProducaoAsync();
         await using var desenvolvimento = await WebTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Development"));
 
         var falhaNaProducao = Should.Throw<InvalidOperationException>(() => OpcoesDoOidc(producaoComHttp));
@@ -114,6 +114,15 @@ public sealed class LoginTests(Infraestrutura infraestrutura, WebTeste web) : IC
         OpcoesDoOidc(producaoComHttps).RequireHttpsMetadata.ShouldBeTrue();
         OpcoesDoOidc(desenvolvimento).RequireHttpsMetadata.ShouldBeFalse();
     }
+
+    private Task<IAlbaHost> IniciarEmProducaoAsync(Action<IWebHostBuilder>? configurar = null) =>
+        WebTeste.IniciarAsync(infraestrutura, builder =>
+        {
+            builder.UseEnvironment("Production");
+            builder.UseSetting("Autenticacao:Authority", "https://keycloak.exemplo.com/realms/integrationhub");
+            builder.UseSetting("Api:UrlBase", "https://api.exemplo.com");
+            configurar?.Invoke(builder);
+        });
 
     // Para onde o Web manda o navegador depois do login: o endereço guardado no state do desafio.
     private async Task<string?> DestinoDepoisDoLoginAsync(string? returnUrl)

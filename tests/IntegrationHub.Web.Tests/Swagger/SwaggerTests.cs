@@ -4,12 +4,15 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Alba;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Net.Http.Headers;
+using Yarp.ReverseProxy.Forwarder;
 
 namespace IntegrationHub.Web.Tests.Swagger;
 
-// A tela do Swagger no Web, com a sessão de teste no cookie. Fora do Development o OIDC exige o Keycloak em https; com
-// a sessão já aberta, nenhuma chamada vai até ele.
+// A tela do Swagger no Web, com a sessão de teste no cookie. Fora do Development o Keycloak e a Api têm de ser https;
+// com a sessão já aberta, nenhuma chamada vai até o Keycloak.
 public sealed class SwaggerTests(Infraestrutura infraestrutura)
 {
     private const string KeycloakComHttps = "https://keycloak.exemplo.com/realms/integrationhub";
@@ -69,8 +72,9 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
     public async Task DeveServirATelaEORepasseCompleto_QuandoOAmbienteForProduction()
     {
         const string Enviado = """{"contas":[{"id":"001000000000001AAA","nome":"Conta Teste"}]}""";
-        using var api = new ApiFalsa(200, """{"openapi":"3.0.4","info":{"title":"IntegrationHub","version":"v1"}}""");
-        await using var host = await IniciarAsync("Production", api.Url);
+        using var api = new ApiFalsa(200, """{"openapi":"3.0.4","info":{"title":"IntegrationHub","version":"v1"}}""", https: true);
+        await using var host = await IniciarAsync("Production", api.Url, builder =>
+            builder.ConfigureTestServices(servicos => servicos.AddSingleton<IForwarderHttpClientFactory, ForwarderHttpClientFactoryTeste>()));
         using var cliente = host.Server.CreateClient();
         var admin = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
 

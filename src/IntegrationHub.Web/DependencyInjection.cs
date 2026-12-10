@@ -27,8 +27,13 @@ public static class DependencyInjection
     {
         AdicionarTelemetria(builder);
 
-        AdicionarOpcoes<AutenticacaoOptions>(builder, AutenticacaoOptions.Secao);
-        AdicionarOpcoes<ApiOptions>(builder, ApiOptions.Secao);
+        // Fora do Development, o secret do client e o token do usuário só trafegam cifrados.
+        AdicionarOpcoes<AutenticacaoOptions>(builder, AutenticacaoOptions.Secao)
+            .Validate(autenticacao => builder.Environment.IsDevelopment() || UrlHelper.EhHttps(autenticacao.Authority),
+                "Autenticacao:Authority deve usar https fora do Development.");
+        AdicionarOpcoes<ApiOptions>(builder, ApiOptions.Secao)
+            .Validate(api => builder.Environment.IsDevelopment() || UrlHelper.EhHttps(api.UrlBase),
+                "Api:UrlBase deve usar https fora do Development.");
         AdicionarOpcoes<StatusOptions>(builder, StatusOptions.Secao);
         AdicionarOpcoes<ObservabilidadeOptions>(builder, ObservabilidadeOptions.Secao);
         AdicionarOpcoes<SwaggerOptions>(builder, SwaggerOptions.Secao);
@@ -165,7 +170,7 @@ public static class DependencyInjection
     }
 
     // Configuração inválida impede a subida; a mensagem de cada erro nomeia a chave.
-    private static void AdicionarOpcoes<TOpcoes>(WebApplicationBuilder builder, string secao) where TOpcoes : class =>
+    private static OptionsBuilder<TOpcoes> AdicionarOpcoes<TOpcoes>(WebApplicationBuilder builder, string secao) where TOpcoes : class =>
         builder.Services.AddOptions<TOpcoes>()
             .Bind(builder.Configuration.GetSection(secao))
             .ValidateDataAnnotations()

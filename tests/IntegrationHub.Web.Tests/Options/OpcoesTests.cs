@@ -8,6 +8,11 @@ namespace IntegrationHub.Web.Tests.Options;
 
 public sealed class OpcoesTests(Infraestrutura infraestrutura)
 {
+    private const string KeycloakComHttps = "https://keycloak.exemplo.com/realms/integrationhub";
+    private const string KeycloakComHttp = "http://keycloak.exemplo.com/realms/integrationhub";
+    private const string ApiComHttps = "https://api.exemplo.com";
+    private const string ApiComHttp = "http://api.exemplo.com";
+
     [Fact]
     public async Task DeveFalharNaSubida_QuandoUmLinkDeObservabilidadeForInvalido()
     {
@@ -43,7 +48,7 @@ public sealed class OpcoesTests(Infraestrutura infraestrutura)
     public async Task DeveTerOPainelDoAspire_QuandoForDevelopment()
     {
         await using var desenvolvimento = await WebTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Development"));
-        await using var producao = await WebTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
+        await using var producao = await IniciarAsync("Production", ("Autenticacao:Authority", KeycloakComHttps), ("Api:UrlBase", ApiComHttps));
 
         var linksDoDesenvolvimento = Opcoes<ObservabilidadeOptions>(desenvolvimento).Links;
         var linksDaProducao = Opcoes<ObservabilidadeOptions>(producao).Links;
@@ -67,6 +72,22 @@ public sealed class OpcoesTests(Infraestrutura infraestrutura)
     }
 
     [Fact]
+    public async Task DeveExigirHttps_QuandoNaoForDevelopment()
+    {
+        var apiComHttp = await FalhaNaSubidaAsync("Production", ("Autenticacao:Authority", KeycloakComHttps), ("Api:UrlBase", ApiComHttp));
+        var keycloakComHttp = await FalhaNaSubidaAsync("Production", ("Autenticacao:Authority", KeycloakComHttp), ("Api:UrlBase", ApiComHttps));
+        await using var producaoComHttps = await IniciarAsync("Production", ("Autenticacao:Authority", KeycloakComHttps), ("Api:UrlBase", ApiComHttps));
+        await using var desenvolvimentoComHttp = await IniciarAsync("Development", ("Autenticacao:Authority", KeycloakComHttp), ("Api:UrlBase", ApiComHttp));
+
+        apiComHttp.ShouldContain("Api:UrlBase deve usar https fora do Development.");
+        apiComHttp.ShouldNotContain("Autenticacao:Authority");
+        keycloakComHttp.ShouldContain("Autenticacao:Authority deve usar https fora do Development.");
+        keycloakComHttp.ShouldNotContain("Api:UrlBase");
+        (Opcoes<AutenticacaoOptions>(producaoComHttps).Authority, Opcoes<ApiOptions>(producaoComHttps).UrlBase).ShouldBe((KeycloakComHttps, ApiComHttps));
+        (Opcoes<AutenticacaoOptions>(desenvolvimentoComHttp).Authority, Opcoes<ApiOptions>(desenvolvimentoComHttp).UrlBase).ShouldBe((KeycloakComHttp, ApiComHttp));
+    }
+
+    [Fact]
     public async Task DeveUsarSoAVersaoV1_QuandoNaoConfigurarAsVersoesDoSwagger()
     {
         await using var padrao = await IniciarAsync();
@@ -86,9 +107,24 @@ public sealed class OpcoesTests(Infraestrutura infraestrutura)
                 builder.UseSetting(chave, valor);
         });
 
+    private Task<IAlbaHost> IniciarAsync(string ambiente, params (string Chave, string Valor)[] configuracao) =>
+        WebTeste.IniciarAsync(infraestrutura, builder =>
+        {
+            builder.UseEnvironment(ambiente);
+            foreach (var (chave, valor) in configuracao)
+                builder.UseSetting(chave, valor);
+        });
+
     private async Task<string> FalhaNaSubidaAsync(params (string Chave, string Valor)[] configuracao)
     {
         var falha = await Should.ThrowAsync<OptionsValidationException>(() => IniciarAsync(configuracao));
+
+        return falha.Message;
+    }
+
+    private async Task<string> FalhaNaSubidaAsync(string ambiente, params (string Chave, string Valor)[] configuracao)
+    {
+        var falha = await Should.ThrowAsync<OptionsValidationException>(() => IniciarAsync(ambiente, configuracao));
 
         return falha.Message;
     }

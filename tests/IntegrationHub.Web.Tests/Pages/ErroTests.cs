@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Hosting;
 namespace IntegrationHub.Web.Tests.Pages;
 
 // Keycloak fora do ar: o endereço dele é https numa porta em que ninguém escuta, e o login (o desafio da página sem
-// sessão) falha ao ler o discovery.
+// sessão) falha ao ler o discovery. A Api fica em https, como fora do Development.
 public sealed class ErroTests(Infraestrutura infraestrutura)
 {
     private const string TraceDaRequisicao = "4bf92f3577b34da6a3ce929d0e0e4736";
@@ -72,6 +72,7 @@ public sealed class ErroTests(Infraestrutura infraestrutura)
         {
             builder.UseEnvironment(ambiente);
             builder.UseSetting("Autenticacao:Authority", $"https://localhost:{PortaFechada()}/realms/integrationhub");
+            builder.UseSetting("Api:UrlBase", "https://api.exemplo.com");
         });
 
     private static async Task<IHtmlDocument> LerAsync(IScenarioResult resultado) =>
