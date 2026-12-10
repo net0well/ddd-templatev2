@@ -128,14 +128,8 @@ Papéis planejados das rotas novas (os definitivos saem da gestão de usuários)
 - [ ] Endpoints: `POST /<objeto>/sincronizacoes`, `GET /sincronizacoes`, consultas da cópia local.
 - [ ] Testes: carga inicial em páginas, alteração, exclusão, volta da lixeira, completa com registro sumido, 409,
       execução sem progresso.
-- [ ] App Angular: tela de consulta das execuções de sincronismo, habilitando o item "Sincronizações" do menu.
-- [ ] **Visão única das integrações** (decidida para esta fase): uma tela no app que junta numa lista só tudo o que as
-      integrações fizeram, para achar rápido o que deu certo e o que deu errado. Nesta fase mostra as execuções de
-      sincronismo; a Fase 4 acrescenta os lotes e as exportações. Cada linha traz tipo, objeto, gatilho (agendado ou
-      quem pediu), início, fim, duração, situação (sucesso, com falhas, falhou, em andamento), totais e o erro resumido,
-      com filtros por período, tipo, objeto e situação. Da linha se vai ao detalhe na tela do próprio tipo e, pelo
-      `traceId` guardado em cada execução, aos logs e ao rastreio no Grafana (link para quem é `hub.admin`, como o
-      acesso ao Grafana da Fase 5). Papel planejado: `hub.analista` ou `hub.admin`, como o `GET /sincronizacoes`.
+- [ ] App Angular: tela de consulta das execuções de sincronismo, habilitando o item "Sincronizações" do menu (em
+      discussão: ver "Log de integração" nas decisões em aberto).
 
 Papéis planejados das rotas novas: consultas da cópia local (`GET /contas`, `/contatos`, `/oportunidades`) e
 `GET /sincronizacoes` com `hub.analista` ou `hub.admin`; `POST /<objeto>/sincronizacoes` com `hub.admin`.
@@ -155,7 +149,8 @@ Papéis planejados das rotas novas: consultas da cópia local (`GET /contas`, `/
 - [ ] `Exportacao` com a migration, `IGeradorCsv`, fila `gerar-exportacao`, endpoints e `ExpirarExportacoesJob`.
 - [ ] Testes: lote por Collections e por Bulk (concluído, com falhas, rejeitado, interrompido, expirado); exportação
       (filtro, limite, download por outro usuário); painel sem sessão (login) e sem o papel (403).
-- [ ] App Angular: telas de consulta dos lotes e das exportações, habilitando os itens "Lotes" e "Exportações" do menu.
+- [ ] App Angular: telas de consulta dos lotes e das exportações, habilitando os itens "Lotes" e "Exportações" do menu
+      (em discussão: ver "Log de integração" nas decisões em aberto).
 
 Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`, `GET /exportacoes` e o download) e
 `GET /atualizacoes-em-lote` com `hub.analista` ou `hub.admin`; `POST /<objeto>/atualizacoes-em-lote` e
@@ -212,6 +207,7 @@ Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`,
 | Tabelas do Wolverine e do Hangfire em produção: criadas na subida (exige permissão de DDL) ou por script aplicado pelo pipeline | Fase 5 |
 | Org Salesforce de produção e quem administra o usuário de integração | Antes da Fase 5 |
 | Como o Bff registra o armazenamento do Hangfire sem referenciar o `Infrastructure` (o Bff não referencia nenhum projeto de `src/`) | Fase 4, antes do painel |
+| **Log de integração** (proposta do usuário para enxugar o app): sem as telas de Sincronizações, Lotes e Exportações; o app continua como ponto central de status com os caminhos para o Hangfire, o Swagger e o Grafana. O acompanhamento dos jobs fica no painel do Hangfire, e o app ganha uma tabela geral de log de integração: quando algo dá errado (sincronismo, lote, exportação, atualização imediata), grava uma linha com quando, integração, objeto, o que falhou, o detalhe do erro sem dado pessoal, o `traceId` e o job do Hangfire, numa tela para o analista não precisar abrir o Grafana ou o Hangfire, mas com os links para eles. A discutir: o Hangfire mostra só o disparo (o `SincronizarCrmJob` só enfileira; a leitura roda na fila do Wolverine, e o sincronismo manual nem passa pelo Hangfire), então o resultado de cada execução depende do log; o painel do Hangfire e o Grafana são só `hub.admin`; sem tela de exportações, o CSV só se baixa pela Api; o que entra no log (só falhas ou também avisos) e a retenção; e as entidades `ExecucaoSincronizacao`, `AtualizacaoEmLote` e `Exportacao`, que continuam sustentando a Api e as regras | Início da Fase 3 |
 | Auditoria das integrações: tabela única (quem - `sub` -, quando, ação, objeto, `IdCrm`, resultado e `traceId`, sem valores de campos pessoais), gravada pela atualização imediata, pelos lotes, pelo sincronismo manual, pelas exportações e pela gestão de usuários (criar usuário, dar e tirar papel), com a tela "Administração › Auditoria" no app só para `hub.admin` e a retenção definida na Fase 5; hoje só a `AtualizacaoEmLote` e a `Exportacao` guardam quem pediu, o sincronismo manual e a atualização imediata não guardam, e o sincronismo agendado é registrado na `ExecucaoSincronizacao` (gatilho `Agendado`, totais, erro e horários) | No início da gestão de usuários |
 | Plataforma de deploy (containers, Kubernetes, nuvem) | Fase 5 |
 | RabbitMQ em produção: gerenciado (CloudAMQP, Amazon MQ), Kubernetes (Cluster Operator) ou VMs; cluster de 3 nós ou nó único | Fase 5, junto com o deploy |
