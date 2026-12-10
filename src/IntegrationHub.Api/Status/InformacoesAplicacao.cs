@@ -23,20 +23,20 @@ public sealed class InformacoesAplicacao(IHostEnvironment ambiente) : IInformaco
 
     public DateTimeOffset? DataDaVersao { get; } = LerDataDaVersao();
 
-    public IReadOnlyList<string> Conectores { get; } = LerConectores();
+    public IReadOnlyList<string> Conectores { get; } = LerConectores(AssemblyDaApi.GetReferencedAssemblies());
+
+    // Conector novo entra sozinho: basta a Api passar a usar o assembly IntegrationHub.Connectors.<Nome>.
+    public static IReadOnlyList<string> LerConectores(IEnumerable<AssemblyName> referencias) =>
+        referencias
+            .Select(referencia => referencia.Name ?? string.Empty)
+            .Where(nome => nome.StartsWith(PrefixoDosConectores, StringComparison.Ordinal))
+            .Select(nome => nome[PrefixoDosConectores.Length..])
+            .Order(StringComparer.Ordinal)
+            .ToList();
 
     private static DateTimeOffset? LerDataDaVersao() =>
         AssemblyDaApi.GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(metadado => metadado.Key == ChaveDaDataDaVersao)?.Value is { Length: > 0 } valor
             ? DateTimeOffset.Parse(valor, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal)
             : null;
-
-    // Conector novo entra sozinho: basta a Api passar a usar o assembly IntegrationHub.Connectors.<Nome>.
-    private static List<string> LerConectores() =>
-        AssemblyDaApi.GetReferencedAssemblies()
-            .Select(referencia => referencia.Name ?? string.Empty)
-            .Where(nome => nome.StartsWith(PrefixoDosConectores, StringComparison.Ordinal))
-            .Select(nome => nome[PrefixoDosConectores.Length..])
-            .Order(StringComparer.Ordinal)
-            .ToList();
 }
