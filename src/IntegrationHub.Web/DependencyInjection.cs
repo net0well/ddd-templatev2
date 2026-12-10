@@ -1,6 +1,13 @@
+using System.Security.Claims;
+using IntegrationHub.Web.Authentication;
 using IntegrationHub.Web.Components;
 using IntegrationHub.Web.Options;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using OpenTelemetry;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
@@ -21,6 +28,7 @@ public static class DependencyInjection
         AdicionarOpcoes<ObservabilidadeOptions>(builder, ObservabilidadeOptions.Secao);
         AdicionarOpcoes<SwaggerOptions>(builder, SwaggerOptions.Secao);
 
+        AdicionarAutenticacao(builder);
         builder.Services.AddRazorComponents().AddInteractiveServerComponents();
         builder.Services.AddHealthChecks();
 
@@ -29,9 +37,11 @@ public static class DependencyInjection
 
     public static WebApplication UseIntegrationHubWeb(this WebApplication app)
     {
+        app.UseAuthentication();
+        app.UseAuthorization();
         app.UseAntiforgery();
         MapearHealthCheck(app);
-        app.MapStaticAssets();
+        app.MapStaticAssets().AllowAnonymous();
         app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
         return app;
@@ -59,6 +69,56 @@ public static class DependencyInjection
 
         // O YARP registra em Information o caminho repassado, com a query, que pode trazer dado pessoal.
         builder.Logging.AddFilter("Yarp", LogLevel.Warning);
+    }
+
+    // Login pelo Keycloak (code + PKCE) com a sessão num cookie; os tokens ficam dentro do cookie cifrado, nunca no
+    // navegador em texto. Sem offline_access: o Keycloak já devolve o refresh token na sessão normal.
+    private static void AdicionarAutenticacao(WebApplicationBuilder builder)
+    {
+        builder.Services.AddAuthentication(opcoes =>
+            {
+                opcoes.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+                opcoes.DefaultChallengeScheme = OpenIdConnectDefaults.AuthenticationScheme;
+            })
+            .AddCookie(opcoes =>
+            {
+                opcoes.Cookie.HttpOnly = true;
+                opcoes.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                opcoes.Cookie.SameSite = SameSiteMode.Lax;
+            })
+            .AddOpenIdConnect(opcoes =>
+            {
+                opcoes.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+                opcoes.ResponseType = OpenIdConnectResponseType.Code;
+                opcoes.SaveTokens = true;
+                opcoes.MapInboundClaims = false;
+                opcoes.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+                opcoes.TokenValidationParameters.NameClaimType = "preferred_username";
+                opcoes.TokenValidationParameters.RoleClaimType = PapeisDoKeycloak.ClaimDoPapel;
+                opcoes.Events.OnTokenValidated = contexto =>
+                {
+                    if (contexto.Principal?.Identity is ClaimsIdentity identidade)
+                        PapeisDoKeycloak.Adicionar(identidade);
+
+                    return Task.CompletedTask;
+                };
+            });
+
+        // Authority, client e secret vêm das options validadas na subida.
+        builder.Services.AddOptions<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme)
+            .Configure<IOptions<AutenticacaoOptions>>((opcoes, autenticacao) =>
+            {
+                opcoes.Authority = autenticacao.Value.Authority;
+                opcoes.ClientId = autenticacao.Value.ClientId;
+                opcoes.ClientSecret = autenticacao.Value.ClientSecret;
+            });
+
+        builder.Services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
+            .AddPolicy(Politicas.HubAdmin, politica => politica.RequireRole(Politicas.PapelHubAdmin))
+            .AddPolicy(Politicas.HubAdminApi, politica => politica
+                .AddAuthenticationSchemes(CookieAuthenticationDefaults.AuthenticationScheme)
+                .RequireRole(Politicas.PapelHubAdmin));
     }
 
     // Configuração inválida impede a subida; a mensagem de cada erro nomeia a chave.

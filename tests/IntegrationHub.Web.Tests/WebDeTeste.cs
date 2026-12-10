@@ -21,7 +21,7 @@ public sealed class WebDeTeste(Infraestrutura infraestrutura) : IAsyncLifetime
     public static async Task<IAlbaHost> IniciarAsync(Infraestrutura infraestrutura, Action<IWebHostBuilder>? configurar = null) =>
         await AlbaHost.For<Program>(builder =>
         {
-            builder.UseSetting("Autenticacao:Authority", "http://keycloak.teste/realms/integrationhub");
+            builder.UseSetting("Autenticacao:Authority", infraestrutura.Keycloak.Authority);
             builder.UseSetting("Autenticacao:ClientId", "integrationhub-web");
             builder.UseSetting("Autenticacao:ClientSecret", "segredo-de-teste");
             builder.UseSetting("Api:UrlBase", "http://api.teste");
