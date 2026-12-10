@@ -18,4 +18,25 @@
     <PackageReference Include="Yarp.ReverseProxy" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <SpaRoot>$(MSBuildProjectDirectory)\..\IntegrationHub.Web.Client\</SpaRoot>
+    <SpaDist>$(SpaRoot)dist\integrationhub-web-client\browser\</SpaDist>
+  </PropertyGroup>
+
+  <!-- Só na publicação: gera o build do app Angular e o põe no wwwroot publicado. O dotnet build e o dotnet test não
+       precisam de Node. -->
+  <Target Name="PublishSpa" AfterTargets="ComputeFilesToPublish">
+    <Exec WorkingDirectory="$(SpaRoot)" Command="npm ci" />
+    <Exec WorkingDirectory="$(SpaRoot)" Command="npm run build" />
+
+    <ItemGroup>
+      <SpaDistFiles Include="$(SpaDist)**" />
+      <ResolvedFileToPublish Include="@(SpaDistFiles->'%(FullPath)')" Exclude="@(ResolvedFileToPublish)">
+        <RelativePath>wwwroot\%(RecursiveDir)%(Filename)%(Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+
 </Project>
