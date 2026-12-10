@@ -64,11 +64,13 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
         semPapel.Headers.Location!.AbsolutePath.ShouldBe("/acesso-negado");
     }
 
-    [Fact]
-    public async Task DeveResponder404_QuandoOAmbienteForProduction()
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("QA")]
+    public async Task DeveResponder404_QuandoOAmbienteNaoForDevelopment(string ambiente)
     {
         using var api = new ApiFalsa(200, "{}");
-        await using var host = await IniciarAsync("Production", api.Url);
+        await using var host = await IniciarAsync(ambiente, api.Url);
         using var cliente = host.Server.CreateClient();
         var admin = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
         string[] caminhos = ["/swagger", "/swagger/index.html", "/swagger/index.js", "/swagger/v1/swagger.json", "/api/v1/status", "/api/v1/contas?pagina=1"];

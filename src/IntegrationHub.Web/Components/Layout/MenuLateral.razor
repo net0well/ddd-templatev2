@@ -41,8 +41,8 @@
 </nav>
 
 @code {
-    // A tela do Swagger só existe fora de produção.
+    // A tela do Swagger só existe no Development.
     private bool _swagger;
 
-    protected override void OnInitialized() => _swagger = !Ambiente.IsProduction();
+    protected override void OnInitialized() => _swagger = Ambiente.IsDevelopment();
 }

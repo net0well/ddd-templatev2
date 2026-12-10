@@ -59,7 +59,8 @@ public static class DependencyInjection
         MapearHealthCheck(app);
         app.MapStaticAssets().AllowAnonymous();
         app.MapAutenticacao();
-        if (!app.Environment.IsProduction())
+        // O Swagger (tela e repasse para a Api) só existe no Development.
+        if (app.Environment.IsDevelopment())
         {
             MapearRepasseParaAApi(app);
             MapearTelaDoSwagger(app);

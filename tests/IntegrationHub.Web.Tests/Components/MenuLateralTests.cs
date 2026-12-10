@@ -47,31 +47,32 @@ public sealed class MenuLateralTests : BunitContext
     }
 
     [Fact]
-    public void DeveMostrarOSwagger_QuandoOAmbienteNaoForProduction()
+    public void DeveMostrarOSwagger_QuandoOAmbienteForDevelopment()
     {
-        string[] ambientes = ["Development", "QA"];
+        Tela.Preparar(this, "Development");
+
+        var menu = Render<MenuLateral>();
+
+        Link(menu, "Swagger").GetAttribute("href").ShouldBe("/swagger");
+    }
+
+    [Fact]
+    public void DeveEsconderOSwagger_QuandoOAmbienteNaoForDevelopment()
+    {
+        // Só existem Development e Production; um ambiente com outro nome também fica sem o Swagger.
+        string[] ambientes = ["Production", "QA"];
 
         foreach (var ambiente in ambientes)
         {
             using var contexto = new BunitContext();
-            Tela.Preparar(contexto, ambiente);
+            Tela.Preparar(contexto, ambiente, ("Grafana", "https://grafana.exemplo.com/d/hub"));
 
             var menu = contexto.Render<MenuLateral>();
 
-            Link(menu, "Swagger").GetAttribute("href").ShouldBe("/swagger");
+            Textos(menu).ShouldNotContain("Swagger");
+            menu.FindAll("a[href='/swagger']").ShouldBeEmpty();
+            Secoes(menu).Last().ShouldBe("Ferramentas: Grafana");
         }
-    }
-
-    [Fact]
-    public void DeveEsconderOSwagger_QuandoOAmbienteForProduction()
-    {
-        Tela.Preparar(this, "Production", ("Grafana", "https://grafana.exemplo.com/d/hub"));
-
-        var menu = Render<MenuLateral>();
-
-        Textos(menu).ShouldNotContain("Swagger");
-        menu.FindAll("a[href='/swagger']").ShouldBeEmpty();
-        Secoes(menu).Last().ShouldBe("Ferramentas: Grafana");
     }
 
     [Fact]
