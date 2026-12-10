@@ -172,8 +172,8 @@ public sealed class PainelStatusTests
         // 60 verificações guardadas vezes o intervalo; com 30 s, o texto de sempre.
         Painel(Status(), TimeSpan.FromSeconds(30)).JanelaDoHistorico.ShouldBe("últimos 30 min");
         aCada5Segundos.JanelaDoHistorico.ShouldBe("últimos 5 min");
-        Painel(Status(), TimeSpan.FromMinutes(1)).JanelaDoHistorico.ShouldBe("últimas 1 h");
-        Painel(Status(), TimeSpan.FromSeconds(90)).JanelaDoHistorico.ShouldBe("últimas 1 h 30 min");
+        Painel(Status(), TimeSpan.FromMinutes(1)).JanelaDoHistorico.ShouldBe("última hora");
+        Painel(Status(), TimeSpan.FromSeconds(90)).JanelaDoHistorico.ShouldBe("últimos 90 min");
         aCada10Minutos.JanelaDoHistorico.ShouldBe("últimas 10 h");
         grafico.Find(".painel-titulo").TextContent.ShouldBe("Tempo de resposta (ms) · últimos 5 min desta aba");
         verificacoes.Find(".painel-titulo").TextContent.ShouldBe("Histórico das verificações · últimas 10 h desta aba");

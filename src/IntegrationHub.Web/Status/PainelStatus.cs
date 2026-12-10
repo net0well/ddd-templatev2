@@ -99,16 +99,19 @@ public sealed class PainelStatus(ResultadoConsulta resultado, TimeSpan intervalo
         return intervalo.Seconds == 0 ? $"{minutos} min" : $"{minutos} min {intervalo.Seconds} s";
     }
 
-    // O tempo que as verificações guardadas cobrem: "últimos 30 min", "últimas 1 h", "últimas 1 h 30 min".
+    // O tempo que as verificações guardadas cobrem: "últimos 30 min", "última hora", "últimos 90 min", "últimas 10 h".
     private static string FormatarJanela(TimeSpan janela)
     {
         var minutos = (int)janela.TotalMinutes;
-        if (minutos < 60)
-            return $"últimos {minutos} min";
-
         var horas = minutos / 60;
 
-        return minutos % 60 == 0 ? $"últimas {horas} h" : $"últimas {horas} h {minutos % 60} min";
+        return (horas, minutos % 60) switch
+        {
+            (0, _) or (1, > 0) => $"últimos {minutos} min",
+            (1, 0) => "última hora",
+            (_, 0) => $"últimas {horas} h",
+            _ => $"últimas {horas} h {minutos % 60} min",
+        };
     }
 
     // "Produção (Production)"; sem rótulo em português, só o nome.
