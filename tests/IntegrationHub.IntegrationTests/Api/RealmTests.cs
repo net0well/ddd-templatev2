@@ -62,6 +62,44 @@ public sealed class RealmTests
     }
 
     [Fact]
+    public async Task DeveTerOClientDeServicoComEscopoOpcionalEPapeisMinimos_QuandoLerORealm()
+    {
+        using var realm = await LerORealmAsync();
+
+        var servico = Client(realm, "integrationhub-gestao-usuarios");
+        var mapper = servico.GetProperty("protocolMappers").EnumerateArray().ShouldHaveSingleItem();
+        var configuracao = mapper.GetProperty("config");
+        var audienciaAdminApi = realm.RootElement.GetProperty("clientScopes").EnumerateArray()
+            .Single(escopo => escopo.GetProperty("name").GetString() == "kc-admin-api")
+            .GetProperty("protocolMappers").EnumerateArray().ShouldHaveSingleItem();
+        var contaDeServico = realm.RootElement.GetProperty("users").EnumerateArray()
+            .Single(u => u.GetProperty("username").GetString() == "service-account-integrationhub-gestao-usuarios");
+
+        servico.GetProperty("publicClient").GetBoolean().ShouldBeFalse();
+        servico.GetProperty("clientAuthenticatorType").GetString().ShouldBe("client-secret");
+        servico.GetProperty("secret").GetString().ShouldBe("${SEGREDO_CLIENT_GESTAO_USUARIOS}");
+        servico.GetProperty("serviceAccountsEnabled").GetBoolean().ShouldBeTrue();
+        servico.GetProperty("standardFlowEnabled").GetBoolean().ShouldBeFalse();
+        servico.GetProperty("implicitFlowEnabled").GetBoolean().ShouldBeFalse();
+        servico.GetProperty("directAccessGrantsEnabled").GetBoolean().ShouldBeFalse();
+        Textos(servico.GetProperty("defaultClientScopes")).ShouldBe(["basic"]);
+        Textos(servico.GetProperty("optionalClientScopes")).ShouldBe(["kc-admin-api"]);
+        mapper.GetProperty("protocolMapper").GetString().ShouldBe("oidc-usermodel-client-role-mapper");
+        configuracao.GetProperty("usermodel.clientRoleMapping.clientId").GetString().ShouldBe("realm-management");
+        configuracao.GetProperty("claim.name").GetString().ShouldBe("resource_access.${client_id}.roles");
+        configuracao.GetProperty("multivalued").GetString().ShouldBe("true");
+        configuracao.GetProperty("access.token.claim").GetString().ShouldBe("true");
+        // A importação não liga o client ao kc-admin-api que o Keycloak cria sozinho; por isso o realm declara o escopo.
+        audienciaAdminApi.GetProperty("protocolMapper").GetString().ShouldBe("oidc-admin-api-audience-mapper");
+        audienciaAdminApi.GetProperty("config").GetProperty("access.token.claim").GetString().ShouldBe("true");
+        contaDeServico.GetProperty("serviceAccountClientId").GetString().ShouldBe("integrationhub-gestao-usuarios");
+        contaDeServico.TryGetProperty("realmRoles", out _).ShouldBeFalse();
+        contaDeServico.GetProperty("clientRoles").EnumerateObject().Select(cliente => cliente.Name).ShouldBe(["realm-management"]);
+        Textos(contaDeServico.GetProperty("clientRoles").GetProperty("realm-management"))
+            .ShouldBe(["manage-users", "view-realm"], ignoreOrder: true);
+    }
+
+    [Fact]
     public async Task DeveTerNomeExibidoEPortugues_QuandoLerORealm()
     {
         using var realm = await LerORealmAsync();

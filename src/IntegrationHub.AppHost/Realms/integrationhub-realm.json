@@ -100,6 +100,24 @@
           }
         }
       ]
+    },
+    {
+      "name": "kc-admin-api",
+      "description": "Grants access to the Keycloak Admin REST API by adding its required audience to the token",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "false" },
+      "protocolMappers": [
+        {
+          "name": "admin-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-admin-api-audience-mapper",
+          "config": {
+            "lightweight.claim": "true",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "clients": [
@@ -140,6 +158,36 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": true,
       "defaultClientScopes": ["basic", "roles", "profile", "integrationhub-api-audience"]
+    },
+    {
+      "clientId": "integrationhub-gestao-usuarios",
+      "name": "IntegrationHub Gestão de Usuários",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${SEGREDO_CLIENT_GESTAO_USUARIOS}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": ["basic"],
+      "optionalClientScopes": ["kc-admin-api"],
+      "protocolMappers": [
+        {
+          "name": "realm-management roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "realm-management",
+            "claim.name": "resource_access.${client_id}.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "users": [
@@ -162,6 +210,12 @@
       "email": "admin.teste@integrationhub.local",
       "credentials": [{ "type": "password", "value": "${SENHA_USUARIOS_TESTE}", "temporary": false }],
       "realmRoles": ["crm.leitura", "crm.atualizacao", "crm.sincronizacao", "crm.exportacao", "hub.admin"]
+    },
+    {
+      "username": "service-account-integrationhub-gestao-usuarios",
+      "enabled": true,
+      "serviceAccountClientId": "integrationhub-gestao-usuarios",
+      "clientRoles": { "realm-management": ["manage-users", "view-realm"] }
     }
   ]
 }
