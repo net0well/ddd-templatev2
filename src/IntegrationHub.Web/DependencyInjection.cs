@@ -3,6 +3,7 @@ using IntegrationHub.Web.Authentication;
 using IntegrationHub.Web.Components;
 using IntegrationHub.Web.Options;
 using IntegrationHub.Web.Status;
+using IntegrationHub.Web.Swagger;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
@@ -39,6 +40,7 @@ public static class DependencyInjection
         builder.Services.AddMudServices();
         builder.Services.AddCascadingAuthenticationState();
         builder.Services.AddHealthChecks();
+        builder.Services.AddHttpForwarder();
 
         return builder;
     }
@@ -57,6 +59,8 @@ public static class DependencyInjection
         MapearHealthCheck(app);
         app.MapStaticAssets().AllowAnonymous();
         app.MapAutenticacao();
+        if (!app.Environment.IsProduction())
+            MapearRepasseParaAApi(app);
         app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
         return app;
@@ -177,6 +181,17 @@ public static class DependencyInjection
 
             return proximo(contexto);
         });
+
+    // O JSON e o "Try it out" da tela do Swagger chegam à Api por aqui, com o token do usuário. Sem sessão ou sem o papel,
+    // 401 e 403 sem redirecionar e sem chamar a Api; a Api que falha não é chamada de novo.
+    private static void MapearRepasseParaAApi(WebApplication app)
+    {
+        var api = app.Services.GetRequiredService<IOptions<ApiOptions>>().Value.UrlBase;
+        app.MapForwarder("/swagger/{versao}/swagger.json", api, TransformacaoDoRepasse.Configurar)
+            .RequireAuthorization(Politicas.HubAdminApi);
+        app.MapForwarder("/api/{**caminho}", api, TransformacaoDoRepasse.Configurar)
+            .RequireAuthorization(Politicas.HubAdminApi);
+    }
 
     // Anônimo e sem checar nada: responde só Healthy enquanto o processo está de pé.
     private static void MapearHealthCheck(WebApplication app) =>
