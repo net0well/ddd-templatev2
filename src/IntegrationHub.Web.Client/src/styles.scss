@@ -1,1 +1,102 @@
-/* You can add global styles to this file, and also import other style files */
+@use '@angular/material' as mat;
+@use './theme-colors' as cores;
+
+// Fonte do sistema, sem baixar fonte de fora.
+$fonte: ('Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif);
+
+html {
+  height: 100%;
+  // Sem escolha guardada, segue o sistema; a troca de tema muda o color-scheme do <html>.
+  color-scheme: light dark;
+
+  // Cores do app: o primeiro valor é o tema claro, o segundo o escuro.
+  --ih-primaria: light-dark(#1e7b34, #3fb950);
+  --ih-texto-primaria: light-dark(#ffffff, #0d1117);
+  --ih-secundaria: light-dark(#37474f, #9aa4af);
+  --ih-info: light-dark(#0b6bcb, #58a6ff);
+  --ih-sucesso: light-dark(#1e7b34, #3fb950);
+  --ih-atencao: light-dark(#a15c00, #d29922);
+  --ih-erro: light-dark(#c62828, #f85149);
+  --ih-barra-fundo: light-dark(#14532d, #0e2716);
+  --ih-barra-texto: light-dark(#ffffff, #e6e8eb);
+  --ih-fundo: light-dark(#f2f3f5, #0f1113);
+  --ih-superficie: light-dark(#ffffff, #171a1d);
+  --ih-menu-fundo: light-dark(#ffffff, #14171a);
+  --ih-menu-texto: light-dark(#1f2328, #e6e8eb);
+  --ih-menu-icone: light-dark(#4b5563, #9aa4af);
+  --ih-texto: light-dark(#1f2328, #e6e8eb);
+  --ih-texto-secundario: light-dark(#5b6470, #9aa4af);
+  --ih-borda: light-dark(#d9dde3, #2a2f35);
+  --ih-borda-campos: light-dark(#c4c9d0, #3a4048);
+  --ih-linhas-tabela: light-dark(#e3e6ea, #2a2f35);
+  --ih-tabela-hover: light-dark(#f5f7f6, #1c2024);
+  --ih-acao: light-dark(#4b5563, #9aa4af);
+
+  // Medidas e fontes do app.
+  --ih-raio: 2px;
+  --ih-altura-barra: 48px;
+  --ih-largura-menu: 236px;
+  --ih-fonte: #{$fonte};
+  --ih-fonte-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  @include mat.theme(
+    (
+      color: (
+        primary: cores.$primary-palette,
+        tertiary: cores.$tertiary-palette,
+        theme-type: color-scheme,
+      ),
+      typography: (
+        plain-family: $fonte,
+        brand-family: $fonte,
+        medium-weight: 600,
+      ),
+      density: -2,
+    )
+  );
+
+  // As cores aprovadas valem por cima da paleta gerada.
+  @include mat.theme-overrides(
+    (
+      primary: var(--ih-primaria),
+      on-primary: var(--ih-texto-primaria),
+      secondary: var(--ih-secundaria),
+      error: var(--ih-erro),
+      background: var(--ih-fundo),
+      on-background: var(--ih-texto),
+      surface: var(--ih-superficie),
+      surface-container-lowest: var(--ih-superficie),
+      surface-container-low: var(--ih-superficie),
+      surface-container: var(--ih-superficie),
+      surface-container-high: var(--ih-superficie),
+      surface-container-highest: var(--ih-superficie),
+      on-surface: var(--ih-texto),
+      on-surface-variant: var(--ih-texto-secundario),
+      outline: var(--ih-borda-campos),
+      outline-variant: var(--ih-borda),
+      corner-extra-small: var(--ih-raio),
+      corner-small: var(--ih-raio),
+      corner-medium: var(--ih-raio),
+      corner-large: var(--ih-raio),
+      corner-extra-large: var(--ih-raio),
+    )
+  );
+
+  @include mat.button-overrides(
+    (
+      filled-container-shape: var(--ih-raio),
+      outlined-container-shape: var(--ih-raio),
+      protected-container-shape: var(--ih-raio),
+      text-container-shape: var(--ih-raio),
+      tonal-container-shape: var(--ih-raio),
+    )
+  );
+}
+
+body {
+  margin: 0;
+  height: 100%;
+  background-color: var(--ih-fundo);
+  color: var(--ih-texto);
+  font: var(--mat-sys-body-medium);
+}
