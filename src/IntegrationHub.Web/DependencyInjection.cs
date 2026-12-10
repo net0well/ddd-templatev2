@@ -18,6 +18,8 @@ namespace IntegrationHub.Web;
 
 public static class DependencyInjection
 {
+    private const string PaginaDeAcessoNegado = "/acesso-negado";
+
     public static WebApplicationBuilder AddIntegrationHubWeb(this WebApplicationBuilder builder)
     {
         AdicionarTelemetria(builder);
@@ -39,6 +41,7 @@ public static class DependencyInjection
     {
         app.UseAuthentication();
         app.UseAuthorization();
+        ResponderAcessoNegadoCom403(app);
         app.UseAntiforgery();
         MapearHealthCheck(app);
         app.MapStaticAssets().AllowAnonymous();
@@ -86,6 +89,10 @@ public static class DependencyInjection
                 opcoes.Cookie.HttpOnly = true;
                 opcoes.Cookie.SecurePolicy = CookieSecurePolicy.Always;
                 opcoes.Cookie.SameSite = SameSiteMode.Lax;
+                opcoes.LoginPath = "/authentication/login";
+                opcoes.AccessDeniedPath = PaginaDeAcessoNegado;
+                opcoes.Events.OnRedirectToLogin = RespostasDeAcesso.SemSessao;
+                opcoes.Events.OnRedirectToAccessDenied = RespostasDeAcesso.SemPermissao;
             })
             .AddOpenIdConnect(opcoes =>
             {
@@ -128,6 +135,17 @@ public static class DependencyInjection
             .Bind(builder.Configuration.GetSection(secao))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+
+    // A página é um componente do Blazor, que responderia 200; o status vai antes da renderização, já com o usuário
+    // autorizado (sem sessão, a autorização manda para o login antes).
+    private static void ResponderAcessoNegadoCom403(WebApplication app) =>
+        app.Use((contexto, proximo) =>
+        {
+            if (contexto.Request.Path.Equals(PaginaDeAcessoNegado, StringComparison.OrdinalIgnoreCase))
+                contexto.Response.StatusCode = StatusCodes.Status403Forbidden;
+
+            return proximo(contexto);
+        });
 
     // Anônimo e sem checar nada: responde só Healthy enquanto o processo está de pé.
     private static void MapearHealthCheck(WebApplication app) =>
