@@ -188,8 +188,8 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-    // O JSON e o "Try it out" da tela do Swagger chegam à Api por aqui, com o token do usuário. Sem sessão ou sem o papel,
-    // 401 e 403 sem redirecionar e sem chamar a Api; a Api que falha não é chamada de novo.
+    // As chamadas do app a /api, o JSON e o "Try it out" da tela do Swagger chegam à Api por aqui, com o token do usuário.
+    // Sem sessão ou sem o papel, 401 e 403 sem redirecionar e sem chamar a Api; a Api que falha não é chamada de novo.
     private static void MapearRepasseParaAApi(WebApplication app)
     {
         var api = app.Services.GetRequiredService<IOptions<ApiOptions>>().Value.UrlBase;
