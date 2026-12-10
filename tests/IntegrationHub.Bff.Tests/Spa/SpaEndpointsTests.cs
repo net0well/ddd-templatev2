@@ -164,6 +164,41 @@ public sealed class SpaEndpointsTests(Infraestrutura infraestrutura, BffTeste bf
     }
 
     [Fact]
+    public async Task DeveImpedirOEnquadramentoPorOutroSite_QuandoEntregarOAppOuOErro()
+    {
+        const string SoMesmoSite = "frame-ancestors 'self'";
+        var sessao = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.SoHubAdmin);
+        using var ngServe = new ApiFalsa(200, "<html>ng serve</html>", "text/html");
+        await using var desenvolvimento = await BffTeste.IniciarAsync(infraestrutura,
+            builder => builder.UseSetting("Spa:UrlDesenvolvimento", ngServe.Url));
+        var sessaoDoDesenvolvimento = SessaoTeste.Cookie(desenvolvimento, "admin.teste", SessaoTeste.SoHubAdmin);
+
+        // O index.html (pelas rotas do app ou pedido direto) e os arquivos do build, com hash e sem hash.
+        var doBuild = new List<IScenarioResult>();
+        foreach (var caminho in new[]
+                 {
+                     "/rest", "/usuarios/joao.silva", "/index.html", "/" + Infraestrutura.ArquivoComHash,
+                     "/" + Infraestrutura.ChunkComHash, "/" + Infraestrutura.ArquivoSemHash, "/" + Infraestrutura.FonteSemHash,
+                 })
+            doBuild.Add(await AbrirAsync(caminho, sessao, 200));
+        // No desenvolvimento, o que vem do ng serve.
+        var doNgServe = new[]
+        {
+            await AbrirAsync(desenvolvimento, "/rest", sessaoDoDesenvolvimento, 200),
+            await AbrirAsync(desenvolvimento, "/main.js", sessaoDoDesenvolvimento, 200),
+        };
+        // A página de erro aparece sem sessão.
+        var erro = await AbrirAsync("/erro", sessao: null, 200);
+
+        foreach (var resultado in doBuild.Concat(doNgServe).Append(erro))
+        {
+            var caminho = resultado.Context.Request.Path.ToString();
+            resultado.Context.Response.Headers.ContentSecurityPolicy.ToString().ShouldBe(SoMesmoSite, caminho);
+        }
+        ngServe.Chamadas.Select(chamada => chamada.Path).ShouldBe(["/rest", "/main.js"]);
+    }
+
+    [Fact]
     public async Task DeveRepassarParaOServidorDeDesenvolvimento_QuandoHouverUrlDeDesenvolvimento()
     {
         // O WireMock fica no lugar do ng serve e da Api.

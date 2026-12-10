@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Encodings.Web;
 using IntegrationHub.Bff.Navigation;
+using IntegrationHub.Bff.Spa;
 
 namespace IntegrationHub.Bff.Erros;
 
@@ -13,7 +14,11 @@ public static class ErroEndpoints
     {
         // Qualquer método: o tratador de erro repete a requisição que falhou (um POST, na saída) neste caminho.
         rotas.Map("/erro", (HttpContext contexto, IWebHostEnvironment ambiente) =>
-                TypedResults.Content(Pagina(ambiente.EnvironmentName, Activity.Current?.Id ?? contexto.TraceIdentifier), "text/html; charset=utf-8"))
+            {
+                contexto.Response.Headers.ContentSecurityPolicy = SpaEndpoints.SoMesmoSite;
+
+                return TypedResults.Content(Pagina(ambiente.EnvironmentName, Activity.Current?.Id ?? contexto.TraceIdentifier), "text/html; charset=utf-8");
+            })
             .AllowAnonymous();
 
         return rotas;
