@@ -106,6 +106,8 @@ public static class DependencyInjection
                 opcoes.SaveTokens = true;
                 opcoes.MapInboundClaims = false;
                 opcoes.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+                // Renovação travada não segura a consulta da /rest além do limite usado para a Api.
+                opcoes.BackchannelTimeout = TimeSpan.FromSeconds(10);
                 opcoes.TokenValidationParameters.NameClaimType = "preferred_username";
                 opcoes.TokenValidationParameters.RoleClaimType = PapeisDoKeycloak.ClaimDoPapel;
                 opcoes.Events.OnTokenValidated = contexto =>

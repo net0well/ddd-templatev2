@@ -91,6 +91,13 @@ public sealed class LoginTests(Infraestrutura infraestrutura, WebDeTeste web) : 
     }
 
     [Fact]
+    public void DeveEsperarOKeycloakNoMaximo10Segundos_QuandoConfigurarOOidc()
+    {
+        // Renovação travada não pode segurar a consulta da /rest além do limite da própria Api (10 s).
+        OpcoesDoOidc(web.Host).BackchannelTimeout.ShouldBe(TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
     public async Task DeveExigirHttpsNosMetadados_QuandoNaoForDevelopment()
     {
         await using var homologacaoComHttp = await WebDeTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Staging"));
