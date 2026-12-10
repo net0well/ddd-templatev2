@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use './theme-colors' as cores;
+@use 'material-symbols/outlined';
 
 // Fonte do sistema, sem baixar fonte de fora.
 $fonte: ('Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif);
