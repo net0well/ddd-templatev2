@@ -63,6 +63,13 @@ public sealed class KeycloakFalso : IDisposable
             .WithGuid(MapeamentoDoToken)
             .RespondWith(Json(status, new { error = "erro_de_teste" }));
 
+    // Endpoint de token sem resposta: segura a requisição por mais tempo do que o BFF espera o Keycloak. A resposta que
+    // chega depois é um 503, que manteria a sessão: quem a recebe não está testando a falta de resposta.
+    public void NaoResponderAoToken(TimeSpan espera) =>
+        _servidor.Given(Request.Create().WithPath(CaminhoDoToken).UsingPost())
+            .WithGuid(MapeamentoDoToken)
+            .RespondWith(Json(503, new { error = "erro_de_teste" }).WithDelay(espera));
+
     // Corpo de cada chamada ao endpoint de token, já separado em campos do formulário.
     public List<Dictionary<string, string>> ChamadasAoToken() =>
         _servidor.LogEntries

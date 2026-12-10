@@ -4,6 +4,7 @@ using Alba;
 using IntegrationHub.Bff.Tests.Swagger;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -140,6 +141,33 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
             .ShouldBe(["Bearer access-token-com-o-papel"]);
     }
 
+    [Fact]
+    public async Task DeveManterASessaoSemChamarAApi_QuandoOKeycloakNaoResponderNaRenovacao()
+    {
+        using var keycloak = new KeycloakFalso();
+        using var api = new ApiFalsa(200, "{}");
+        var relogio = new FakeTimeProvider(Agora);
+        // O BFF espera o Keycloak por 10 s; no teste, por 1 s.
+        await using var host = await IniciarAsync(keycloak, api, relogio, esperaDoKeycloak: TimeSpan.FromSeconds(1));
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+        relogio.Advance(TimeSpan.FromSeconds(270));
+
+        keycloak.NaoResponderAoToken(TimeSpan.FromSeconds(3));
+        var semResposta = await RepassarAsync(host, sessao, 500);
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
+        var deVolta = await RepassarAsync(host, sessao, 200);
+
+        // Sem resposta do Keycloak, o repasse falha antes da Api (o app mostra a Api indisponível) e o cookie fica.
+        CookieDaSessao(host, semResposta).ShouldBeNull();
+        semResposta.Context.Response.Headers.Location.ToString().ShouldBeEmpty();
+        // Com o Keycloak de volta, o mesmo cookie renova e o repasse passa com o token novo.
+        var renovada = SessaoGravada(host, deVolta).ShouldNotBeNull();
+        renovada.Properties.GetTokenValue("access_token").ShouldBe("access-token-novo");
+        renovada.Principal.IsInRole("hub.admin").ShouldBeTrue();
+        api.Chamadas.Select(chamada => chamada.Headers!["Authorization"].ShouldHaveSingleItem())
+            .ShouldBe(["Bearer access-token-novo"]);
+    }
+
     [Theory]
     [InlineData("assinado por outra chave")]
     [InlineData("para outro client")]
@@ -177,12 +205,17 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
         _ => throw new ArgumentOutOfRangeException(nameof(caso), caso, "Caso de teste desconhecido."),
     };
 
-    private Task<IAlbaHost> IniciarAsync(KeycloakFalso keycloak, ApiFalsa api, TimeProvider relogio) =>
+    private Task<IAlbaHost> IniciarAsync(KeycloakFalso keycloak, ApiFalsa api, TimeProvider relogio, TimeSpan? esperaDoKeycloak = null) =>
         BffTeste.IniciarAsync(infraestrutura, builder =>
         {
             builder.UseSetting("Autenticacao:Authority", keycloak.Authority);
             builder.UseSetting("Api:UrlBase", api.Url);
-            builder.ConfigureTestServices(servicos => servicos.AddSingleton(relogio));
+            builder.ConfigureTestServices(servicos =>
+            {
+                servicos.AddSingleton(relogio);
+                if (esperaDoKeycloak is { } espera)
+                    servicos.Configure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, opcoes => opcoes.BackchannelTimeout = espera);
+            });
         });
 
     // Como a tela do Swagger chama a Api pelo repasse: com o cookie da sessão e o X-CSRF.
