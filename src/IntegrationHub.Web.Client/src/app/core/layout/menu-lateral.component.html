@@ -4,7 +4,7 @@
     @for (item of secao.itens; track item.nome) {
       @if (item.rota) {
         <a mat-list-item [routerLink]="item.rota" routerLinkActive #ativo="routerLinkActive" [activated]="ativo.isActive">
-          <mat-icon matListItemIcon fontSet="material-symbols-outlined">{{ item.icone }}</mat-icon>
+          <mat-icon matListItemIcon fontSet="material-icons-outlined">{{ item.icone }}</mat-icon>
           <span matListItemTitle>{{ item.nome }}</span>
         </a>
       } @else {
@@ -16,7 +16,7 @@
           [attr.title]="item.dica"
           [disabled]="!item.endereco"
         >
-          <mat-icon matListItemIcon fontSet="material-symbols-outlined">{{ item.icone }}</mat-icon>
+          <mat-icon matListItemIcon fontSet="material-icons-outlined">{{ item.icone }}</mat-icon>
           <!-- O ícone de nova aba vem do CSS: fica fora do texto do link. -->
           <span matListItemTitle [class.externo]="item.novaAba">
             {{ item.nome }}

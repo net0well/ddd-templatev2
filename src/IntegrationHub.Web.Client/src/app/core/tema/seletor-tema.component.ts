@@ -15,7 +15,7 @@ import { TemaService } from './tema.service';
       [matTooltip]="escuro() ? 'Usar tema claro' : 'Usar tema escuro'"
       (click)="temaService.alternar()"
     >
-      <mat-icon fontSet="material-symbols-outlined">{{ escuro() ? 'light_mode' : 'dark_mode' }}</mat-icon>
+      <mat-icon fontSet="material-icons-outlined">{{ escuro() ? 'light_mode' : 'dark_mode' }}</mat-icon>
     </button>
   `,
 })

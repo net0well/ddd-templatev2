@@ -2,7 +2,7 @@ import { LinkSessao } from '../../sessao/sessao';
 
 export interface ItemMenu {
   nome: string;
-  // Nome do ícone do Material Symbols.
+  // Nome do ícone do Material Icons.
   icone: string;
   // Rota do app, pelo roteador.
   rota: string | null;

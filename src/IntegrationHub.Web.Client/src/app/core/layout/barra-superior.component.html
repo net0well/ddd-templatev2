@@ -1,6 +1,6 @@
 <mat-toolbar class="barra">
   <button matIconButton type="button" aria-label="Menu" (click)="alternarMenu.emit()">
-    <mat-icon fontSet="material-symbols-outlined">menu</mat-icon>
+    <mat-icon fontSet="material-icons-outlined">menu</mat-icon>
   </button>
   <span class="marca">IntegrationHub</span>
   <span class="marca-separador"></span>
@@ -10,16 +10,16 @@
   <ih-seletor-tema />
   <span class="barra-divisor"></span>
   <button type="button" class="usuario" [matMenuTriggerFor]="menuDoUsuario">
-    <mat-icon fontSet="material-symbols-outlined">account_circle</mat-icon>
+    <mat-icon fontSet="material-icons-outlined">account_circle</mat-icon>
     <span class="usuario-nome">{{ login() }}</span>
-    <mat-icon fontSet="material-symbols-outlined" class="usuario-seta">arrow_drop_down</mat-icon>
+    <mat-icon fontSet="material-icons-outlined" class="usuario-seta">arrow_drop_down</mat-icon>
   </button>
   <mat-menu #menuDoUsuario="matMenu" xPosition="before">
     <!-- Sair é um formulário com o token antiforgery da sessão: um formulário de outro site não conhece o token. -->
     <form method="post" action="/authentication/logout">
       <input type="hidden" name="__RequestVerificationToken" [value]="tokenAntiforgery()" />
       <button mat-menu-item type="submit">
-        <mat-icon fontSet="material-symbols-outlined">logout</mat-icon>
+        <mat-icon fontSet="material-icons-outlined">logout</mat-icon>
         <span>Sair</span>
       </button>
     </form>
