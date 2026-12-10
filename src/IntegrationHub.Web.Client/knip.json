@@ -1,0 +1,5 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // O prettier é usado pelo Angular CLI para formatar o que o ng generate cria; o builder do lint vem no pacote angular-eslint.
+  "ignoreDependencies": ["prettier", "@angular-eslint/builder"]
+}

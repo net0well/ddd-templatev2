@@ -1,17 +1,17 @@
 import { SerieTempo } from './historico-sessao';
 
-export interface MarcaEixoY {
+interface MarcaEixoY {
   valor: number;
   y: number;
 }
 
-export interface MarcaEixoX {
+interface MarcaEixoX {
   texto: string;
   x: number;
 }
 
 // Os pontos de cada trecho no formato do atributo points da polyline do SVG: "x,y x,y".
-export interface LinhaGrafico {
+interface LinhaGrafico {
   dependencia: string;
   trechos: string[];
 }
