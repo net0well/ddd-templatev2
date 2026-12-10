@@ -28,7 +28,12 @@
         if (!firstRender || _escolha is not null)
             return;
 
-        _escuro = await _provedor.GetSystemDarkModeAsync();
+        var escuro = await _provedor.GetSystemDarkModeAsync();
+        // O usuário pode ter usado o botão enquanto o navegador respondia.
+        if (_escolha is not null)
+            return;
+
+        _escuro = escuro;
         await GravarAsync(PreferenciaDeTema.CookieDoSistema, _escuro);
         await _provedor.WatchSystemDarkModeAsync(escuro => GravarAsync(PreferenciaDeTema.CookieDoSistema, escuro));
         StateHasChanged();

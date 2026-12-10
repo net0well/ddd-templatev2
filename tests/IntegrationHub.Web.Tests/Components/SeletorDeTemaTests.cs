@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Bunit;
 using IntegrationHub.Web.Components.Tema;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Http;
 using MudBlazor;
 using MudBlazor.Services;
@@ -30,8 +31,10 @@ public sealed class SeletorDeTemaTests : BunitContext
         var seletor = Renderizar("tema-sistema=claro");
         var antesDeLerOSistema = CorDeFundo(seletor);
         temaDoSistema.SetResult(true);
+        AguardarOAcompanhamentoDoSistema(seletor, acompanhando: true);
         seletor.WaitForAssertion(() => CorDeFundo(seletor).ShouldBe(FundoEscuro));
         await TrocarOTemaDoSistemaAsync(seletor, escuro: false);
+        seletor.WaitForAssertion(() => CookiesGravados().Count.ShouldBe(2));
         var depoisDaTrocaDoSistema = CorDeFundo(seletor);
 
         antesDeLerOSistema.ShouldBe(FundoClaro);
@@ -44,11 +47,12 @@ public sealed class SeletorDeTemaTests : BunitContext
     {
         JSInterop.Setup<bool>(TemaDoSistema).SetResult(false);
         var seletor = Renderizar("");
-        seletor.WaitForAssertion(() => CookiesGravados().ShouldBe([("tema-sistema", "claro")]));
+        AguardarOAcompanhamentoDoSistema(seletor, acompanhando: true);
         var antesDoClique = CorDeFundo(seletor);
 
-        seletor.Find("button[aria-label='Trocar tema']").Click();
+        await seletor.Find("button[aria-label='Trocar tema']").ClickAsync(new MouseEventArgs());
         var depoisDoClique = CorDeFundo(seletor);
+        AguardarOAcompanhamentoDoSistema(seletor, acompanhando: false);
         await TrocarOTemaDoSistemaAsync(seletor, escuro: false);
         var depoisDaTrocaDoSistema = CorDeFundo(seletor);
         // Próxima visita do mesmo navegador, com os cookies gravados e o sistema ainda claro.
@@ -74,7 +78,7 @@ public sealed class SeletorDeTemaTests : BunitContext
         Regex.Match(seletor.Markup, "--mud-palette-background: ([^;]+);").Groups[1].Value;
 
     private List<(string Nome, string Valor)> CookiesGravados() =>
-        JSInterop.Invocations
+        JSInterop.Invocations.ToList()
             .Where(chamada => chamada.Identifier == GravarCookie)
             .Select(chamada => ((string)chamada.Arguments[0]!, (string)chamada.Arguments[1]!))
             .ToList();
@@ -83,12 +87,23 @@ public sealed class SeletorDeTemaTests : BunitContext
     // stopWatchingDarkMode).
     private async Task TrocarOTemaDoSistemaAsync(IRenderedComponent<SeletorDeTema> seletor, bool escuro)
     {
-        var ultima = JSInterop.Invocations.LastOrDefault(chamada =>
-            chamada.Identifier is "mudThemeProvider.watchDarkMode" or "mudThemeProvider.stopWatchingDarkMode");
-        if (ultima.Identifier != "mudThemeProvider.watchDarkMode")
+        if (!AcompanhandoOSistema())
             return;
 
         var provedor = seletor.FindComponent<MudThemeProvider>();
         await provedor.InvokeAsync(() => provedor.Instance.SystemDarkModeChangedAsync(escuro));
     }
+
+    // O componente termina de ligar ou desligar o acompanhamento depois da renderização; o teste espera esse fim.
+    private void AguardarOAcompanhamentoDoSistema(IRenderedComponent<SeletorDeTema> seletor, bool acompanhando) =>
+        seletor.WaitForAssertion(() =>
+        {
+            AcompanhandoOSistema().ShouldBe(acompanhando);
+            CookiesGravados().ShouldContain(cookie => cookie.Nome == "tema-sistema");
+        });
+
+    private bool AcompanhandoOSistema() =>
+        JSInterop.Invocations.ToList().LastOrDefault(chamada =>
+            chamada.Identifier is "mudThemeProvider.watchDarkMode" or "mudThemeProvider.stopWatchingDarkMode")
+            .Identifier == "mudThemeProvider.watchDarkMode";
 }
