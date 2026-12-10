@@ -1,0 +1,114 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Alba;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Net.Http.Headers;
+
+namespace IntegrationHub.Web.Tests.Swagger;
+
+// A tela do Swagger no Web, com a sessão de teste no cookie. Fora do Development o OIDC exige o Keycloak em https; com
+// a sessão já aberta, nenhuma chamada vai até ele.
+public sealed class SwaggerTests(Infraestrutura infraestrutura)
+{
+    private const string KeycloakComHttps = "https://keycloak.exemplo.com/realms/integrationhub";
+
+    [Fact]
+    public async Task DeveMostrarATelaComAsVersoesConfiguradas_QuandoOAdminAbrirOSwagger()
+    {
+        using var api = new ApiFalsa(200, """{"openapi":"3.0.4","info":{"title":"IntegrationHub","version":"v2"}}""");
+        await using var host = await IniciarAsync("Staging", api.Url, builder =>
+        {
+            builder.UseSetting("Swagger:Versoes:0", "v1");
+            builder.UseSetting("Swagger:Versoes:1", "v2");
+        });
+        using var cliente = host.Server.CreateClient();
+        var admin = SessaoDeTeste.Cookie(host, "admin.teste", SessaoDeTeste.SoHubAdmin);
+
+        using var link = await EnviarAsync(cliente, "/swagger", admin);
+        using var tela = await EnviarAsync(cliente, "/swagger/index.html", admin);
+        using var configuracao = await EnviarAsync(cliente, "/swagger/index.js", admin);
+        var html = await tela.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var script = await configuracao.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        // O navegador busca cada documento com o X-CSRF que o interceptor põe.
+        using var documento = await EnviarAsync(cliente, "/swagger/v2/swagger.json", admin, csrf: "1");
+        using var semPapel = await EnviarAsync(cliente, "/swagger/index.html", SessaoDeTeste.Cookie(host, "consulta.teste", SessaoDeTeste.SemHubAdmin));
+
+        // O link do menu (/swagger) leva à tela.
+        link.StatusCode.ShouldBe(HttpStatusCode.MovedPermanently);
+        new Uri(new Uri("http://localhost/swagger"), link.Headers.Location!).AbsolutePath.ShouldBe("/swagger/index.html");
+        tela.StatusCode.ShouldBe(HttpStatusCode.OK);
+        html.ShouldContain("<div id=\"swagger-ui\">");
+        html.ShouldContain("<script src=\"index.js\"");
+        configuracao.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var versoes = Json(script, "configObject").GetProperty("urls").EnumerateArray()
+            .Select(versao => (versao.GetProperty("name").GetString(), versao.GetProperty("url").GetString()));
+        versoes.ShouldBe([("v1", "/swagger/v1/swagger.json"), ("v2", "/swagger/v2/swagger.json")]);
+        Json(script, "interceptors").GetProperty("RequestInterceptorFunction").GetString()
+            .ShouldBe("(req) => { req.headers['X-CSRF'] = '1'; return req; }");
+        // O documento é o da Api, lido pelo Web com o token do usuário.
+        documento.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await documento.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("\"version\":\"v2\"");
+        var leitura = api.Chamadas.ShouldHaveSingleItem();
+        leitura.Path.ShouldBe("/swagger/v2/swagger.json");
+        leitura.Headers!["Authorization"].ShouldBe(["Bearer " + SessaoDeTeste.AccessToken]);
+        // A tela não leva nenhum token da sessão ao navegador.
+        foreach (var token in new[] { SessaoDeTeste.AccessToken, SessaoDeTeste.RefreshToken, SessaoDeTeste.IdToken })
+        {
+            html.ShouldNotContain(token);
+            script.ShouldNotContain(token);
+        }
+
+        // Sem o hub.admin, a página de acesso negado no lugar da tela.
+        semPapel.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        semPapel.Headers.Location!.AbsolutePath.ShouldBe("/acesso-negado");
+    }
+
+    [Fact]
+    public async Task DeveResponder404_QuandoOAmbienteForProduction()
+    {
+        using var api = new ApiFalsa(200, "{}");
+        await using var host = await IniciarAsync("Production", api.Url);
+        using var cliente = host.Server.CreateClient();
+        var admin = SessaoDeTeste.Cookie(host, "admin.teste", SessaoDeTeste.SoHubAdmin);
+        string[] caminhos = ["/swagger", "/swagger/index.html", "/swagger/index.js", "/swagger/v1/swagger.json", "/api/v1/status", "/api/v1/contas?pagina=1"];
+
+        var respostas = new List<(string Caminho, HttpStatusCode Status)>();
+        foreach (var caminho in caminhos)
+        {
+            using var resposta = await EnviarAsync(cliente, caminho, admin, csrf: "1");
+            respostas.Add((caminho, resposta.StatusCode));
+        }
+
+        respostas.ShouldAllBe(resposta => resposta.Status == HttpStatusCode.NotFound);
+        api.Chamadas.ShouldBeEmpty();
+    }
+
+    private Task<IAlbaHost> IniciarAsync(string ambiente, string urlDaApi, Action<IWebHostBuilder>? configurar = null) =>
+        WebDeTeste.IniciarAsync(infraestrutura, builder =>
+        {
+            builder.UseEnvironment(ambiente);
+            builder.UseSetting("Autenticacao:Authority", KeycloakComHttps);
+            builder.UseSetting("Api:UrlBase", urlDaApi);
+            configurar?.Invoke(builder);
+        });
+
+    private static Task<HttpResponseMessage> EnviarAsync(HttpClient cliente, string caminho, string cookie, string? csrf = null)
+    {
+        var requisicao = new HttpRequestMessage(HttpMethod.Get, caminho);
+        requisicao.Headers.Add(HeaderNames.Cookie, cookie);
+        if (csrf is not null)
+            requisicao.Headers.Add("X-CSRF", csrf);
+
+        return cliente.SendAsync(requisicao, TestContext.Current.CancellationToken);
+    }
+
+    // O objeto JSON que o script da tela atribui à variável (var nome = {...};).
+    private static JsonElement Json(string script, string variavel)
+    {
+        var atribuicao = Regex.Match(script, $@"var {variavel} = (\{{.*\}});");
+        atribuicao.Success.ShouldBeTrue($"O script da tela não tem a variável {variavel}.");
+
+        return JsonDocument.Parse(atribuicao.Groups[1].Value).RootElement;
+    }
+}

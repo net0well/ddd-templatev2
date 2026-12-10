@@ -60,7 +60,11 @@ public static class DependencyInjection
         app.MapStaticAssets().AllowAnonymous();
         app.MapAutenticacao();
         if (!app.Environment.IsProduction())
+        {
             MapearRepasseParaAApi(app);
+            MapearTelaDoSwagger(app);
+        }
+
         app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
         return app;
@@ -191,6 +195,20 @@ public static class DependencyInjection
             .RequireAuthorization(Politicas.HubAdminApi);
         app.MapForwarder("/api/{**caminho}", api, TransformacaoDoRepasse.Configurar)
             .RequireAuthorization(Politicas.HubAdminApi);
+    }
+
+    // Uma entrada por versão de Swagger:Versoes; o documento de cada uma vem da Api pelo repasse. A tela põe o X-CSRF em
+    // toda chamada que faz, a busca do JSON e o "Try it out".
+    private static void MapearTelaDoSwagger(WebApplication app)
+    {
+        var versoes = app.Services.GetRequiredService<IOptions<SwaggerOptions>>().Value.Versoes;
+        app.MapSwaggerUI("swagger", opcoes =>
+            {
+                foreach (var versao in versoes)
+                    opcoes.SwaggerEndpoint($"/swagger/{versao}/swagger.json", versao);
+                opcoes.UseRequestInterceptor($"(req) => {{ req.headers['{TransformacaoDoRepasse.CabecalhoCsrf}'] = '1'; return req; }}");
+            })
+            .RequireAuthorization(Politicas.HubAdmin);
     }
 
     // Anônimo e sem checar nada: responde só Healthy enquanto o processo está de pé.
