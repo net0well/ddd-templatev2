@@ -15,6 +15,7 @@ public sealed class KeycloakFalso : IDisposable
 {
     private const string CaminhoDoRealm = "/realms/integrationhub";
     private const string CaminhoDoToken = CaminhoDoRealm + "/protocol/openid-connect/token";
+    private const string ClientDoWeb = "integrationhub-web";
     private static readonly Guid MapeamentoDoToken = Guid.Parse("3f6d2c1a-7b8e-4d5f-9a0b-1c2d3e4f5a6b");
 
     private WireMockServer _servidor = WireMockServer.Start();
@@ -45,16 +46,20 @@ public sealed class KeycloakFalso : IDisposable
         Mapear();
     }
 
-    public void ResponderAoToken(string accessToken, string refreshToken, string idToken, int expiraEmSegundos, TimeSpan? atraso = null)
+    // Sem id token (nulo), a resposta vem sem o campo id_token.
+    public void ResponderAoToken(string accessToken, string refreshToken, string? idToken, int expiraEmSegundos, TimeSpan? atraso = null)
     {
-        var resposta = Json(200, new
+        var corpo = new Dictionary<string, object>
         {
-            access_token = accessToken,
-            refresh_token = refreshToken,
-            id_token = idToken,
-            token_type = "Bearer",
-            expires_in = expiraEmSegundos,
-        });
+            ["access_token"] = accessToken,
+            ["refresh_token"] = refreshToken,
+            ["token_type"] = "Bearer",
+            ["expires_in"] = expiraEmSegundos,
+        };
+        if (idToken is not null)
+            corpo["id_token"] = idToken;
+
+        var resposta = Json(200, corpo);
         if (atraso is not null)
             resposta = resposta.WithDelay(atraso.Value);
 
@@ -82,7 +87,26 @@ public sealed class KeycloakFalso : IDisposable
                 .ToDictionary(campo => campo.Key, campo => campo.Value.ToString()))
             .ToList();
 
-    public string CriarIdToken(string usuario, IEnumerable<string> papeis, string? nonce = null)
+    // Id token como o do Keycloak, no login e na renovação: assinado pela chave do JWKS, com o emissor do realm, a
+    // audiência do client do Web e os papéis em realm_access.roles.
+    public string CriarIdToken(string usuario, IEnumerable<string> papeis, string? nonce = null, string audiencia = ClientDoWeb) =>
+        CriarIdToken(usuario, papeis, nonce, audiencia, _chave);
+
+    // Mesmo kid da chave do JWKS, mas outra chave: como um id token forjado.
+    public string CriarIdTokenDeOutraChave(string usuario, IEnumerable<string> papeis)
+    {
+        using var outraChave = RSA.Create(2048);
+
+        return CriarIdToken(usuario, papeis, null, ClientDoWeb, new RsaSecurityKey(outraChave) { KeyId = _chave.KeyId });
+    }
+
+    public void Dispose()
+    {
+        _servidor.Dispose();
+        _rsa.Dispose();
+    }
+
+    private string CriarIdToken(string usuario, IEnumerable<string> papeis, string? nonce, string audiencia, SecurityKey chave)
     {
         var agora = TimeProvider.System.GetUtcNow();
         var claims = new Dictionary<string, object>
@@ -97,19 +121,13 @@ public sealed class KeycloakFalso : IDisposable
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = Authority,
-            Audience = "integrationhub-web",
+            Audience = audiencia,
             IssuedAt = agora.UtcDateTime,
             NotBefore = agora.UtcDateTime,
             Expires = agora.AddMinutes(5).UtcDateTime,
             Claims = claims,
-            SigningCredentials = new SigningCredentials(_chave, SecurityAlgorithms.RsaSha256),
+            SigningCredentials = new SigningCredentials(chave, SecurityAlgorithms.RsaSha256),
         });
-    }
-
-    public void Dispose()
-    {
-        _servidor.Dispose();
-        _rsa.Dispose();
     }
 
     private void Mapear()

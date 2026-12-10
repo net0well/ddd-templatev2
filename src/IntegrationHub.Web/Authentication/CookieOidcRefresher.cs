@@ -1,12 +1,14 @@
 using System.Globalization;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
 namespace IntegrationHub.Web.Authentication;
 
 // A cada requisição com sessão: faltando menos de 60 s para o access token vencer, renova e regrava o cookie com os
-// tokens novos (os papéis valem a partir do próximo login). Se o Keycloak recusar, a sessão local acaba; se ele estiver
-// indisponível, a sessão segue com os tokens que tem e a requisição seguinte tenta de novo.
+// tokens novos e com os papéis do id token renovado, que já valem nesta requisição. Se o Keycloak recusar, ou o id token
+// vier ausente ou inválido, a sessão local acaba; se ele estiver indisponível, a sessão segue com os tokens que tem e a
+// requisição seguinte tenta de novo.
 public sealed class CookieOidcRefresher(OidcTokenRefresher renovador, TimeProvider relogio)
 {
     private static readonly TimeSpan JanelaDeRenovacao = TimeSpan.FromSeconds(60);
@@ -23,18 +25,18 @@ public sealed class CookieOidcRefresher(OidcTokenRefresher renovador, TimeProvid
         if (renovacao.Situacao == SituacaoRenovacao.Indisponivel)
             return;
 
-        if (renovacao.Tokens is not { } tokens)
+        if (renovacao is not { Tokens: { } tokens, Identidade: { } identidade })
         {
             contexto.RejectPrincipal();
             await contexto.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return;
         }
 
+        contexto.ReplacePrincipal(new ClaimsPrincipal(identidade));
         contexto.Properties.UpdateTokenValue("access_token", tokens.AccessToken);
         if (tokens.RefreshToken is not null)
             contexto.Properties.UpdateTokenValue("refresh_token", tokens.RefreshToken);
-        if (tokens.IdToken is not null)
-            contexto.Properties.UpdateTokenValue("id_token", tokens.IdToken);
+        contexto.Properties.UpdateTokenValue("id_token", tokens.IdToken);
         contexto.Properties.UpdateTokenValue("expires_at", tokens.ExpiraEm.ToString("o", CultureInfo.InvariantCulture));
         contexto.ShouldRenew = true;
     }

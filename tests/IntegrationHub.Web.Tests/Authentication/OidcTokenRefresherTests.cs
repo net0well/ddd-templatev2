@@ -12,14 +12,20 @@ public sealed class OidcTokenRefresherTests(Infraestrutura infraestrutura)
     public async Task DeveDevolverOsTokensNovos_QuandoOKeycloakAceitarORefreshToken()
     {
         using var keycloak = new KeycloakFalso();
-        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
+        var idTokenNovo = keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin);
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", idTokenNovo, 300);
         await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
 
         var renovacao = await host.Services.GetRequiredService<OidcTokenRefresher>()
             .RenovarAsync("refresh-token-atual", TestContext.Current.CancellationToken);
 
-        renovacao.ShouldBe(new ResultadoRenovacao(
-            SituacaoRenovacao.Renovada, new OidcTokens("access-token-novo", "refresh-token-novo", "id-token-novo", Agora.AddSeconds(300))));
+        renovacao.Situacao.ShouldBe(SituacaoRenovacao.Renovada);
+        renovacao.Tokens.ShouldBe(new OidcTokens("access-token-novo", "refresh-token-novo", idTokenNovo, Agora.AddSeconds(300)));
+        // A identidade vem do id token validado, com os papéis do realm_access.roles.
+        var identidade = renovacao.Identidade.ShouldNotBeNull();
+        identidade.IsAuthenticated.ShouldBeTrue();
+        identidade.Name.ShouldBe("admin.teste");
+        identidade.FindAll(KeycloakRolesClaims.ClaimDoPapel).Select(papel => papel.Value).ShouldBe(SessaoTeste.SoHubAdmin);
     }
 
     [Fact]
@@ -40,7 +46,7 @@ public sealed class OidcTokenRefresherTests(Infraestrutura infraestrutura)
     public async Task DeveEnviarOClientSecretEORefreshTokenNoCorpo_QuandoRenovar()
     {
         using var keycloak = new KeycloakFalso();
-        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
         await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
 
         await host.Services.GetRequiredService<OidcTokenRefresher>().RenovarAsync("refresh-token-atual", TestContext.Current.CancellationToken);

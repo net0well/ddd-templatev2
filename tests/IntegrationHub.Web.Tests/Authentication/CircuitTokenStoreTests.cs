@@ -23,10 +23,10 @@ public sealed class CircuitTokenStoreTests(Infraestrutura infraestrutura)
         var cancelamento = TestContext.Current.CancellationToken;
 
         var doInicio = await tokens.ObterAccessTokenAsync(cancelamento);
-        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
         relogio.Advance(TimeSpan.FromSeconds(241));
         var quaseVencido = await tokens.ObterAccessTokenAsync(cancelamento);
-        keycloak.ResponderAoToken("access-token-seguinte", "refresh-token-seguinte", "id-token-seguinte", 300);
+        keycloak.ResponderAoToken("access-token-seguinte", "refresh-token-seguinte", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
         relogio.Advance(TimeSpan.FromMinutes(6));
         var vencido = await tokens.ObterAccessTokenAsync(cancelamento);
 
@@ -50,7 +50,7 @@ public sealed class CircuitTokenStoreTests(Infraestrutura infraestrutura)
         var doInicio = await tokens.ObterAccessTokenAsync(cancelamento);
         relogio.Advance(TimeSpan.FromSeconds(270));
         var naRecusa = await tokens.ObterAccessTokenAsync(cancelamento);
-        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
         var depoisDaRecusa = await tokens.ObterAccessTokenAsync(cancelamento);
 
         doInicio.ShouldBe(SessaoTeste.AccessToken);
@@ -63,7 +63,7 @@ public sealed class CircuitTokenStoreTests(Infraestrutura infraestrutura)
     public async Task DeveLerOHttpContextUmaVezSo_QuandoObterOTokenDeNovo()
     {
         using var keycloak = new KeycloakFalso();
-        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
         var relogio = new FakeTimeProvider(Agora);
         await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, relogio);
         await using var escopo = host.Services.CreateAsyncScope();
@@ -89,7 +89,7 @@ public sealed class CircuitTokenStoreTests(Infraestrutura infraestrutura)
     public async Task DeveRenovarUmaVezSo_QuandoDuasConsultasPediremOTokenAoMesmoTempo()
     {
         using var keycloak = new KeycloakFalso();
-        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
         var relogio = new FakeTimeProvider(Agora);
         await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, relogio);
         await using var escopo = host.Services.CreateAsyncScope();
@@ -108,7 +108,7 @@ public sealed class CircuitTokenStoreTests(Infraestrutura infraestrutura)
     public async Task DeveCancelarSemErroDeDescarte_QuandoOCircuitoTerminarDuranteARenovacao()
     {
         using var keycloak = new KeycloakFalso();
-        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300, atraso: TimeSpan.FromSeconds(5));
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300, atraso: TimeSpan.FromSeconds(5));
         var relogio = new FakeTimeProvider(Agora);
         await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, relogio);
         await using var escopo = host.Services.CreateAsyncScope();

@@ -88,7 +88,7 @@ public sealed class StatusServiceTests(Infraestrutura infraestrutura)
         relogio.Advance(TimeSpan.FromMinutes(5));
         var semKeycloak = await consulta.ConsultarAsync(cancelamento);
         keycloak.Religar();
-        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
         relogio.Advance(TimeSpan.FromSeconds(30));
         var comKeycloakDeVolta = await consulta.ConsultarAsync(cancelamento);
 
@@ -125,7 +125,7 @@ public sealed class StatusServiceTests(Infraestrutura infraestrutura)
     public async Task DeveDevolverApiIndisponivelSemEncerrarASessao_QuandoOKeycloakNaoResponder()
     {
         using var keycloak = new KeycloakFalso();
-        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
         using var api = ApiFalsa(200, RespostaDaApi);
         var relogio = new FakeTimeProvider(Agora);
         await using var host = await IniciarAsync(keycloak, api, relogio);
@@ -140,7 +140,7 @@ public sealed class StatusServiceTests(Infraestrutura infraestrutura)
         relogio.Advance(TimeSpan.FromMinutes(5));
         var semKeycloak = await consulta.ConsultarAsync(cancelamento);
         keycloak.Religar();
-        keycloak.ResponderAoToken("access-token-seguinte", "refresh-token-seguinte", "id-token-seguinte", 300);
+        keycloak.ResponderAoToken("access-token-seguinte", "refresh-token-seguinte", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
         relogio.Advance(TimeSpan.FromSeconds(30));
         var comKeycloakDeVolta = await consulta.ConsultarAsync(cancelamento);
 
@@ -175,7 +175,7 @@ public sealed class StatusServiceTests(Infraestrutura infraestrutura)
             .RespondWith(Response.Create().WithStatusCode(200).WithHeader("Content-Type", "application/json").WithBody(RespostaDaApi));
         relogio.Advance(TimeSpan.FromMinutes(5));
         var comErroNoKeycloak = await consulta.ConsultarAsync(cancelamento);
-        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
         relogio.Advance(TimeSpan.FromSeconds(30));
         var comKeycloakDeVolta = await consulta.ConsultarAsync(cancelamento);
 

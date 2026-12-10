@@ -1,7 +1,10 @@
 using System.Globalization;
 using Alba;
+using IntegrationHub.Web.Tests.Swagger;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -17,7 +20,8 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
     public async Task DeveRenovarOToken_QuandoFaltaremMenosDe60Segundos()
     {
         using var keycloak = new KeycloakFalso();
-        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
+        var idTokenNovo = keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin);
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", idTokenNovo, 300);
         await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
         var quaseVencida = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin, TimeSpan.FromSeconds(59), "refresh-token-atual");
         var vencida = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin, TimeSpan.FromSeconds(-10), "refresh-token-vencido");
@@ -30,7 +34,7 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
             var renovada = SessaoGravada(host, resultado).ShouldNotBeNull();
             renovada.Properties.GetTokenValue("access_token").ShouldBe("access-token-novo");
             renovada.Properties.GetTokenValue("refresh_token").ShouldBe("refresh-token-novo");
-            renovada.Properties.GetTokenValue("id_token").ShouldBe("id-token-novo");
+            renovada.Properties.GetTokenValue("id_token").ShouldBe(idTokenNovo);
             renovada.Properties.GetTokenValue("expires_at").ShouldBe(Agora.AddSeconds(300).ToString("o", CultureInfo.InvariantCulture));
             renovada.Principal.Identity?.Name.ShouldBe("admin.teste");
             renovada.Principal.IsInRole("hub.admin").ShouldBeTrue();
@@ -88,7 +92,7 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
     public async Task DeveManterOTokenSemChamarOKeycloak_QuandoFaltarem60SegundosOuMais()
     {
         using var keycloak = new KeycloakFalso();
-        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", "id-token-novo", 300);
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
         await using var host = await WebTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
         var noLimite = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin, TimeSpan.FromSeconds(60), "refresh-token-atual");
         var longe = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin, TimeSpan.FromMinutes(5), "refresh-token-atual");
@@ -100,6 +104,93 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
         CookieDaSessao(host, comLonge).ShouldBeNull();
         keycloak.ChamadasAoToken().ShouldBeEmpty();
     }
+
+    [Fact]
+    public async Task DeveTrocarOsPapeisDaSessao_QuandoOKeycloakTirarOHubAdminNaRenovacao()
+    {
+        using var keycloak = new KeycloakFalso();
+        using var api = new ApiFalsa(200, "{}");
+        var relogio = new FakeTimeProvider(Agora);
+        await using var host = await IniciarAsync(keycloak, api, relogio);
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+        // O access token do login vence em 5 min: a 30 s do fim, cada requisição com o mesmo cookie renova.
+        relogio.Advance(TimeSpan.FromSeconds(270));
+
+        keycloak.ResponderAoToken("access-token-com-o-papel", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
+        var repasseComOPapel = await RepassarAsync(host, sessao, 200);
+        var paginaComOPapel = await AbrirARestAsync(host, sessao, 200);
+        keycloak.ResponderAoToken("access-token-sem-o-papel", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SemHubAdmin), 300);
+        var repasseSemOPapel = await RepassarAsync(host, sessao, 403);
+        var paginaSemOPapel = await AbrirARestAsync(host, sessao, 302);
+
+        SessaoGravada(host, repasseComOPapel).ShouldNotBeNull().Principal.IsInRole("hub.admin").ShouldBeTrue();
+        SessaoGravada(host, paginaComOPapel).ShouldNotBeNull().Principal.IsInRole("hub.admin").ShouldBeTrue();
+        // O cookie regravado sai com os papéis do id token renovado.
+        var semOPapel = SessaoGravada(host, repasseSemOPapel).ShouldNotBeNull();
+        semOPapel.Principal.Identity?.Name.ShouldBe("admin.teste");
+        semOPapel.Principal.IsInRole("hub.admin").ShouldBeFalse();
+        semOPapel.Principal.IsInRole("crm.leitura").ShouldBeTrue();
+        repasseSemOPapel.Context.Response.Headers.Location.ToString().ShouldBeEmpty();
+        new Uri(paginaSemOPapel.Context.Response.Headers.Location.ToString()).AbsolutePath.ShouldBe("/acesso-negado");
+        // Só o repasse e a consulta da /rest com o papel chegaram à Api; sem o papel, nenhuma chamada passou.
+        api.Chamadas.Select(chamada => chamada.Headers!["Authorization"].ShouldHaveSingleItem())
+            .ShouldBe(["Bearer access-token-com-o-papel", "Bearer access-token-com-o-papel"]);
+    }
+
+    [Theory]
+    [InlineData("assinado por outra chave")]
+    [InlineData("para outro client")]
+    [InlineData("ausente")]
+    public async Task DeveEncerrarASessao_QuandoOIdTokenRenovadoForInvalido(string idToken)
+    {
+        using var keycloak = new KeycloakFalso();
+        using var api = new ApiFalsa(200, "{}");
+        var relogio = new FakeTimeProvider(Agora);
+        await using var host = await IniciarAsync(keycloak, api, relogio);
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", IdTokenInvalido(keycloak, idToken), 300);
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+        relogio.Advance(TimeSpan.FromSeconds(270));
+
+        var repasse = await RepassarAsync(host, sessao, 401);
+        var pagina = await AbrirARestAsync(host, sessao, 302);
+
+        repasse.Context.Response.Headers.Location.ToString().ShouldBeEmpty();
+        new Uri(pagina.Context.Response.Headers.Location.ToString()).GetLeftPart(UriPartial.Path).ShouldBe(keycloak.EnderecoDeAutorizacao);
+        foreach (var resultado in new[] { repasse, pagina })
+        {
+            var cookieApagado = CookieDaSessao(host, resultado).ShouldNotBeNull();
+            cookieApagado.Value.ToString().ShouldBeEmpty();
+            cookieApagado.Expires.ShouldNotBeNull().ShouldBeLessThan(Agora);
+        }
+        api.Chamadas.ShouldBeEmpty();
+        keycloak.ChamadasAoToken().Count.ShouldBe(2);
+    }
+
+    private static string? IdTokenInvalido(KeycloakFalso keycloak, string caso) => caso switch
+    {
+        "assinado por outra chave" => keycloak.CriarIdTokenDeOutraChave("admin.teste", SessaoTeste.SoHubAdmin),
+        "para outro client" => keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin, audiencia: "outro-client"),
+        "ausente" => null,
+        _ => throw new ArgumentOutOfRangeException(nameof(caso), caso, "Caso de teste desconhecido."),
+    };
+
+    private Task<IAlbaHost> IniciarAsync(KeycloakFalso keycloak, ApiFalsa api, TimeProvider relogio) =>
+        WebTeste.IniciarAsync(infraestrutura, builder =>
+        {
+            builder.UseSetting("Autenticacao:Authority", keycloak.Authority);
+            builder.UseSetting("Api:UrlBase", api.Url);
+            builder.ConfigureTestServices(servicos => servicos.AddSingleton(relogio));
+        });
+
+    // Como a tela do Swagger chama a Api pelo repasse: com o cookie da sessão e o X-CSRF.
+    private static Task<IScenarioResult> RepassarAsync(IAlbaHost host, string sessao, int status) =>
+        host.Scenario(cenario =>
+        {
+            cenario.Get.Url("/api/v1/status");
+            cenario.WithRequestHeader(HeaderNames.Cookie, sessao);
+            cenario.WithRequestHeader("X-CSRF", "1");
+            cenario.StatusCodeShouldBe(status);
+        });
 
     private static Task<IScenarioResult> AbrirARestAsync(IAlbaHost host, string sessao, int status) =>
         host.Scenario(cenario =>
