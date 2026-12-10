@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using IntegrationHub.Web.Authentication;
+using IntegrationHub.Web.Erros;
 using IntegrationHub.Web.Options;
 using IntegrationHub.Web.Sessao;
 using IntegrationHub.Web.Spa;
@@ -70,6 +71,7 @@ public static class DependencyInjection
         MapearHealthCheck(app);
         app.MapAutenticacao();
         app.MapSessao();
+        app.MapErro();
         MapearRepasseParaAApi(app);
         MapearTelaDoSwagger(app);
 
