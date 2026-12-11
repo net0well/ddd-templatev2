@@ -29,6 +29,18 @@ public static class RegistrosAuditoriaTeste
         return linhas;
     }
 
+    // O texto de todas as colunas de todos os registros, para procurar um valor que não pode estar lá.
+    public static async Task<string> TextoDeTodasAsColunasAsync(IAlbaHost host)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var conexao = new NpgsqlConnection(Banco(host));
+        await conexao.OpenAsync(cancellationToken);
+        await using var comando = new NpgsqlCommand(
+            "SELECT coalesce(string_agg(r::text, ' '), '') FROM integrationhub.registros_auditoria r", conexao);
+
+        return (string)(await comando.ExecuteScalarAsync(cancellationToken))!;
+    }
+
     private static string Banco(IAlbaHost host) =>
         host.Services.GetRequiredService<IConfiguration>().GetConnectionString(IntegrationHubDbContextOptions.NomeDaConnectionString)!;
 }

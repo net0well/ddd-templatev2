@@ -65,7 +65,14 @@ public sealed class Infraestrutura : IAsyncLifetime
             await comando.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        return new NpgsqlConnectionStringBuilder(ConnectionStringDoPostgres) { Database = nome }.ConnectionString;
+        // O pool de cada banco guardaria as conexões ociosas por 5 minutos depois que o host para; com um banco por host,
+        // elas esgotariam o limite de conexões do PostgreSQL. Aqui elas fecham em poucos segundos.
+        return new NpgsqlConnectionStringBuilder(ConnectionStringDoPostgres)
+        {
+            Database = nome,
+            ConnectionIdleLifetime = 2,
+            ConnectionPruningInterval = 1
+        }.ConnectionString;
     }
 
     // Banco vazio com as migrations do IntegrationHubDbContext aplicadas, como o dotnet ef faz no banco local.

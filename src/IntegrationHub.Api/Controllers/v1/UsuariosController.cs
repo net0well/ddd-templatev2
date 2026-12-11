@@ -4,6 +4,7 @@ using IntegrationHub.Application.Commands.Usuarios.CriarUsuario;
 using IntegrationHub.Application.Commands.Usuarios.DesativarUsuario;
 using IntegrationHub.Application.Commands.Usuarios.EditarUsuario;
 using IntegrationHub.Application.Commands.Usuarios.ReativarUsuario;
+using IntegrationHub.Application.Commands.Usuarios.RedefinirSenhaUsuario;
 using IntegrationHub.Application.Commands.Usuarios.TrocarPerfilUsuario;
 using IntegrationHub.Application.Common.Pagination;
 using IntegrationHub.Application.Queries.Usuarios.ListarUsuarios;
@@ -85,4 +86,10 @@ public sealed class UsuariosController(IMessageBus bus) : ApiControllerBase
 
         return NoContent();
     }
+
+    [HttpPost("{id}/senhas-temporarias")]
+    [EndpointSummary("Grava uma senha temporária nova no Keycloak, encerra as sessões e devolve a senha, uma única vez")]
+    [ProducesResponseType<SenhaTemporariaDto>(StatusCodes.Status200OK)]
+    public Task<SenhaTemporariaDto> RedefinirSenha(string id, CancellationToken cancellationToken) =>
+        bus.InvokeAsync<SenhaTemporariaDto>(new RedefinirSenhaUsuarioRequest(id, Autor), cancellationToken);
 }

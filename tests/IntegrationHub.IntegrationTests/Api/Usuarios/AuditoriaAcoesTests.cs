@@ -25,6 +25,7 @@ public sealed class AuditoriaAcoesTests(Infraestrutura infraestrutura)
             $"/api/v1/usuarios/{IdAtivo}/perfil", new { perfil = "SemPerfil" }),
         new("POST", $"/api/v1/usuarios/{IdAtivo}/desativacoes", null, $"/api/v1/usuarios/{IdInvalido}/desativacoes", null),
         new("POST", $"/api/v1/usuarios/{IdDesativado}/reativacoes", null, $"/api/v1/usuarios/{IdInvalido}/reativacoes", null),
+        new("POST", $"/api/v1/usuarios/{IdAtivo}/senhas-temporarias", null, $"/api/v1/usuarios/{IdInvalido}/senhas-temporarias", null),
     ];
 
     [Fact]
