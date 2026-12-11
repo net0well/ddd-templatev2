@@ -120,7 +120,8 @@ Papéis planejados das rotas novas (os definitivos saem da gestão de usuários)
 
 - [ ] `Infrastructure`: Wolverine com RabbitMQ, filas quorum, DLQ, políticas de erro, circuit breaker e consumidor único
       nas filas de sincronismo.
-- [ ] Executável `Jobs` consumindo as filas.
+- [ ] Processos separados por papel ([proposta abaixo](#proposta-processos-api-workers-e-scheduler)): `Workers`
+      consumindo as filas e o atual `Jobs` renomeado para `Scheduler`, só com o Hangfire.
 - [ ] Entidades `Conta`, `Contato`, `Oportunidade` e `ExecucaoSincronizacao`, com configurações, repositórios, queries e
       a migration.
 - [ ] Leitura incremental nos adapters; `Sincronizar<Objetos>`, `Gravar<Objetos>Sincronizadas` e
@@ -196,6 +197,34 @@ Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`,
 - Mudança no front-end com o build, o lint, o `knip` e os testes do Angular verdes, sem warnings.
 - [Checklist de revisão](GUIA-DE-IMPLEMENTACAO.md#12-checklist-de-revisão) cumprido.
 - Documentação e ADR atualizados quando a decisão muda.
+
+## Proposta: processos Api, Workers e Scheduler
+
+Decidido pelo usuário para o início da Fase 3, com estudo antes (detalhes viram ADR, revendo o ADR-0003):
+
+| Processo | Papel | Não faz |
+|---|---|---|
+| `IntegrationHub.Api` | Só HTTP: recebe a requisição, executa o comando (ou responde a consulta) e, quando precisa, publica na fila | Consumir fila, rodar job |
+| `IntegrationHub.Workers` (novo) | Escuta as filas do RabbitMQ e processa as mensagens (sincronismo, lotes, exportações) | Atender HTTP, agendar job |
+| `IntegrationHub.Scheduler` (o atual `Jobs`, renomeado) | Só o Hangfire: jobs em segundo plano, sobretudo os recorrentes (a função principal); um job pode publicar na fila | Consumir fila, atender HTTP |
+
+**A estudar antes** (com o MCP do Microsoft Learn para o .NET e a documentação oficial do Wolverine e do Hangfire):
+
+- **Nome:** `Scheduler`, escolhido pelo usuário; `Hangfire` foi descartado porque o namespace `IntegrationHub.Hangfire`
+  esconderia o do pacote (`Hangfire.X` apontaria para o projeto).
+- **Mensagens sem projeto de contratos** (decidido pelo usuário): os comandos (`<Acao>Command`) continuam na
+  `Application` (`Commands/<Assunto>/<Acao>/`), que a Api, o `Scheduler` e o `Workers` referenciam. A estudar: onde
+  ficam os handlers das filas e como configurar as rotas para a Api e o `Scheduler` publicarem na fila em vez de
+  executar na hora, já que o Wolverine encontra o handler no próprio processo.
+- **Wolverine em cada processo:** a Api e o Hangfire só enviam (outbox no PostgreSQL); o `Workers` só escuta. Conferir
+  como desligar os listeners na Api e no Hangfire e como garantir o consumidor único das filas de sincronismo com mais
+  de uma instância do `Workers` (single active consumer do RabbitMQ).
+- **Hangfire:** servidor só no processo dele; o painel no Bff (Fase 4) só com o armazenamento; registro dos jobs
+  recorrentes na subida; várias instâncias sem rodar o mesmo job duas vezes.
+- **AppHost e status:** os três processos no Aspire, com `WaitFor` do banco e do RabbitMQ; se a `/rest` mostra se o
+  `Workers` e o Hangfire estão de pé.
+- **Testes de arquitetura:** a Api não referencia o `Workers` nem o Hangfire; o `Workers` não tem controller; os jobs só
+  enviam comandos.
 
 ## Proposta: logs de erro no app (integração e aplicação)
 
