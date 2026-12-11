@@ -75,6 +75,18 @@ public sealed class ProblemDetailsTests(AppTeste app, Infraestrutura infraestrut
     }
 
     [Fact]
+    public async Task DeveResponder503ComOCodigoEOTextoDoSistema_QuandoOSistemaEstiverIndisponivel()
+    {
+        var problema = await ProblemaAsync(app.Host, "/teste/erros/SistemaIndisponivel", 503);
+
+        problema.GetProperty("status").GetInt32().ShouldBe(503);
+        problema.GetProperty("codigo").GetString().ShouldBe(LancarErroHandler.CodigoSistemaIndisponivel);
+        problema.GetProperty("title").GetString().ShouldBe("Sistema externo indisponível");
+        problema.GetProperty("detail").GetString().ShouldBe(LancarErroHandler.MensagemSistemaIndisponivel);
+        problema.GetProperty("traceId").GetString().ShouldNotBeNull().ShouldMatch(TraceIdW3C);
+    }
+
+    [Fact]
     public async Task DeveResponder500SemDetalhe_QuandoOutraExcecaoEscaparForaDoDev()
     {
         await using var producao = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));

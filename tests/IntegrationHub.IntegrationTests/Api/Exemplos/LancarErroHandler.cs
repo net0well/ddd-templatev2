@@ -7,6 +7,8 @@ namespace IntegrationHub.IntegrationTests.Api.Exemplos;
 public sealed class LancarErroHandler
 {
     public const string MensagemInterna = "Falha interna com Password=segredo-do-banco";
+    public const string CodigoSistemaIndisponivel = "exemplos.sistema_exemplo_indisponivel";
+    public const string MensagemSistemaIndisponivel = "Não foi possível falar com o sistema de exemplo. Tente de novo em alguns minutos.";
 
     public void Handle(LancarErroRequest request)
     {
@@ -21,6 +23,7 @@ public sealed class LancarErroHandler
             ErroExemplo.Concorrencia => new DbUpdateConcurrencyException("Registro alterado por outra transação."),
             ErroExemplo.FalhaHttp => new HttpRequestException("Falha ao chamar https://exemplo.my.salesforce.com"),
             ErroExemplo.ExecucaoRecusada => new BrokenCircuitException("Circuito aberto"),
+            ErroExemplo.SistemaIndisponivel => new ServiceUnavailableException(CodigoSistemaIndisponivel, MensagemSistemaIndisponivel),
             _ => new InvalidOperationException(MensagemInterna)
         };
     }

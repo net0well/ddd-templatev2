@@ -51,6 +51,8 @@ public sealed class ProblemDetailsExceptionHandler(
             Problema(TitulosErro.RegraDeNegocioViolada, regra.Code, regra.Message)),
         RejeitadoPeloCrmException rejeitado => (StatusCodes.Status422UnprocessableEntity,
             Problema(TitulosErro.RecusadoPeloCrm, rejeitado.Codigo, rejeitado.Message)),
+        ServiceUnavailableException indisponivel => (StatusCodes.Status503ServiceUnavailable,
+            Problema(TitulosErro.SistemaExternoIndisponivel, indisponivel.Codigo, indisponivel.Message)),
         HttpRequestException or ExecutionRejectedException => (StatusCodes.Status503ServiceUnavailable,
             Problema(TitulosErro.SistemaExternoIndisponivel, CodigosErro.SistemaExternoIndisponivel, DetalheDoSistemaExterno)),
         _ => (StatusCodes.Status500InternalServerError,

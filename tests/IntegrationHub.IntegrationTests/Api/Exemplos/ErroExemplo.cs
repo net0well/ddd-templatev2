@@ -9,5 +9,6 @@ public enum ErroExemplo
     Concorrencia,
     FalhaHttp,
     ExecucaoRecusada,
+    SistemaIndisponivel,
     Inesperado
 }
