@@ -314,6 +314,19 @@ describe('PaginaUsuarioComponent', () => {
     expect(TestBed.inject(Router).url).toBe('/usuarios');
   });
 
+  it('deve voltar a lista com o aviso curto depois de excluir', async () => {
+    await responder(leitura(), ana);
+
+    await clicar(/Excluir/);
+    await confirmar((await confirmacao()).dialogo, 'Excluir');
+    await responderAcao(http.expectOne({ method: 'DELETE', url: `/api/v1/usuarios/${id}` }), null, 204);
+    http.expectOne((pedido) => pedido.url === '/api/v1/usuarios').flush({ itens: [], pagina: 1, tamanhoPagina: 20, temProximaPagina: false });
+    await roteador.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/usuarios');
+    expect(await avisoCurto()).toBe('Usuário excluído.');
+  });
+
   it('deve mostrar a recusa da trava acima das acoes sem mudar a tela', async () => {
     const admin: Usuario = { ...ana, nome: 'Admin', sobrenome: 'Teste', perfil: 'Administrador', trocaSenhaPendente: false };
     await responder(leitura(), admin);

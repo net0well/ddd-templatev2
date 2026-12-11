@@ -163,7 +163,12 @@ export class PaginaUsuarioComponent {
             botao: 'Excluir',
             perigo: true,
           },
-          () => this.executar(this.usuariosService.excluir(usuario.id), () => void this.router.navigate(['/usuarios'])),
+          // O aviso continua na lista, para onde a página volta.
+          () =>
+            this.executar(this.usuariosService.excluir(usuario.id), () => {
+              this.avisar('Usuário excluído.');
+              void this.router.navigate(['/usuarios']);
+            }),
         );
         break;
     }
@@ -191,7 +196,11 @@ export class PaginaUsuarioComponent {
 
   // Depois de cada ação, um aviso curto e o detalhe recarregado.
   private concluir(aviso: string): void {
-    this.avisos.open(aviso, undefined, { duration: 4000 });
+    this.avisar(aviso);
     this.carga.update((carga) => carga + 1);
+  }
+
+  private avisar(aviso: string): void {
+    this.avisos.open(aviso, undefined, { duration: 4000 });
   }
 }
