@@ -7,11 +7,13 @@
   "defaultLocale": "pt-BR",
   "roles": {
     "realm": [
-      { "name": "crm.leitura", "description": "Consultar contas, contatos, oportunidades, leads, casos e produtos" },
-      { "name": "crm.atualizacao", "description": "Atualizar registros no Salesforce e acompanhar os lotes" },
-      { "name": "crm.sincronizacao", "description": "Disparar e acompanhar sincronismos" },
-      { "name": "crm.exportacao", "description": "Gerar e baixar exportações em CSV" },
-      { "name": "hub.admin", "description": "Ver o status da aplicação e das dependências do hub" }
+      { "name": "hub.analista", "description": "Ver o status, consultar dados de integração e gerar exportações" },
+      {
+        "name": "hub.admin",
+        "description": "Tudo o que o analista faz, mais alterar dados, Swagger, Hangfire, usuários e auditoria",
+        "composite": true,
+        "composites": { "realm": ["hub.analista"] }
+      }
     ]
   },
   "defaultDefaultClientScopes": ["basic", "roles", "profile", "integrationhub-api-audience"],
@@ -199,7 +201,7 @@
       "lastName": "Teste",
       "email": "consulta.teste@integrationhub.local",
       "credentials": [{ "type": "password", "value": "${SENHA_USUARIOS_TESTE}", "temporary": false }],
-      "realmRoles": ["crm.leitura"]
+      "realmRoles": ["hub.analista"]
     },
     {
       "username": "admin.teste",
@@ -209,7 +211,7 @@
       "lastName": "Teste",
       "email": "admin.teste@integrationhub.local",
       "credentials": [{ "type": "password", "value": "${SENHA_USUARIOS_TESTE}", "temporary": false }],
-      "realmRoles": ["crm.leitura", "crm.atualizacao", "crm.sincronizacao", "crm.exportacao", "hub.admin"]
+      "realmRoles": ["hub.admin"]
     },
     {
       "username": "service-account-integrationhub-gestao-usuarios",

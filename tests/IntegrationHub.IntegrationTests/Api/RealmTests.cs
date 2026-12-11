@@ -5,18 +5,32 @@ namespace IntegrationHub.IntegrationTests.Api;
 public sealed class RealmTests
 {
     [Fact]
-    public async Task DeveTerHubAdminSoNoAdminTeste_QuandoLerORealm()
+    public async Task DeveTerSoHubAdminCompostoPorHubAnalista_QuandoLerORealm()
     {
-        var caminho = Path.Combine(PastaDaSolucao(), "src", "IntegrationHub.AppHost", "Realms", "integrationhub-realm.json");
+        var texto = await File.ReadAllTextAsync(CaminhoDoRealm(), TestContext.Current.CancellationToken);
+        using var realm = JsonDocument.Parse(texto);
 
-        using var realm = JsonDocument.Parse(await File.ReadAllTextAsync(caminho, TestContext.Current.CancellationToken));
+        var papeis = realm.RootElement.GetProperty("roles").GetProperty("realm").EnumerateArray()
+            .ToDictionary(papel => papel.GetProperty("name").GetString()!);
 
-        var hubAdmin = realm.RootElement.GetProperty("roles").GetProperty("realm").EnumerateArray()
-            .Where(papel => papel.GetProperty("name").GetString() == "hub.admin")
-            .ShouldHaveSingleItem();
-        hubAdmin.GetProperty("description").GetString().ShouldNotBeNullOrWhiteSpace();
-        PapeisDoUsuario(realm, "admin.teste").ShouldContain("hub.admin");
-        PapeisDoUsuario(realm, "consulta.teste").ShouldNotContain("hub.admin");
+        papeis.Keys.ShouldBe(["hub.admin", "hub.analista"], ignoreOrder: true);
+        papeis["hub.analista"].GetProperty("description").GetString()
+            .ShouldBe("Ver o status, consultar dados de integração e gerar exportações");
+        (papeis["hub.analista"].TryGetProperty("composite", out var composto) && composto.GetBoolean()).ShouldBeFalse();
+        papeis["hub.admin"].GetProperty("description").GetString()
+            .ShouldBe("Tudo o que o analista faz, mais alterar dados, Swagger, Hangfire, usuários e auditoria");
+        papeis["hub.admin"].GetProperty("composite").GetBoolean().ShouldBeTrue();
+        Textos(papeis["hub.admin"].GetProperty("composites").GetProperty("realm")).ShouldBe(["hub.analista"]);
+        texto.ShouldNotContain("crm.");
+    }
+
+    [Fact]
+    public async Task DeveDarHubAdminAoAdminTesteEHubAnalistaAoConsultaTeste_QuandoLerORealm()
+    {
+        using var realm = await LerORealmAsync();
+
+        PapeisDoUsuario(realm, "admin.teste").ShouldBe(["hub.admin"]);
+        PapeisDoUsuario(realm, "consulta.teste").ShouldBe(["hub.analista"]);
     }
 
     [Fact]
@@ -119,12 +133,11 @@ public sealed class RealmTests
             .Select(papel => papel.GetString())
             .ToList();
 
-    private static async Task<JsonDocument> LerORealmAsync()
-    {
-        var caminho = Path.Combine(PastaDaSolucao(), "src", "IntegrationHub.AppHost", "Realms", "integrationhub-realm.json");
+    private static async Task<JsonDocument> LerORealmAsync() =>
+        JsonDocument.Parse(await File.ReadAllTextAsync(CaminhoDoRealm(), TestContext.Current.CancellationToken));
 
-        return JsonDocument.Parse(await File.ReadAllTextAsync(caminho, TestContext.Current.CancellationToken));
-    }
+    private static string CaminhoDoRealm() =>
+        Path.Combine(PastaDaSolucao(), "src", "IntegrationHub.AppHost", "Realms", "integrationhub-realm.json");
 
     private static async Task<List<string>> LerAsConfiguracoesDoBffAsync()
     {

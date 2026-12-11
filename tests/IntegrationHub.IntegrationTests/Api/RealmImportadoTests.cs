@@ -39,6 +39,33 @@ public sealed class RealmImportadoTests(KeycloakTeste keycloak) : IClassFixture<
         outroRealm.StatusCode.ShouldBeOneOf(HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden);
     }
 
+    [Fact]
+    public async Task DeveTrazerOsDoisPapeisNoTokenDoAdmin_QuandoPedirOTokenAoKeycloak()
+    {
+        var token = await keycloak.PedirTokenDoUsuarioAsync("admin.teste", TestContext.Current.CancellationToken);
+
+        PapeisDoHub(token).ShouldBe(["hub.admin", "hub.analista"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task DeveTrazerSoHubAnalistaNoTokenDoConsultaTeste_QuandoPedirOTokenAoKeycloak()
+    {
+        var token = await keycloak.PedirTokenDoUsuarioAsync("consulta.teste", TestContext.Current.CancellationToken);
+
+        PapeisDoHub(token).ShouldBe(["hub.analista"]);
+    }
+
+    // Os papéis do realm no token, sem os padrões do Keycloak (offline_access, uma_authorization e default-roles-*).
+    private static List<string?> PapeisDoHub(string token)
+    {
+        using var conteudo = Conteudo(token);
+
+        return conteudo.RootElement.GetProperty("realm_access").GetProperty("roles").EnumerateArray()
+            .Select(papel => papel.GetString())
+            .Where(papel => papel?.StartsWith("hub.", StringComparison.Ordinal) == true || papel?.StartsWith("crm.", StringComparison.Ordinal) == true)
+            .ToList();
+    }
+
     private static List<string?> PapeisDoClient(string token, string client)
     {
         using var conteudo = Conteudo(token);

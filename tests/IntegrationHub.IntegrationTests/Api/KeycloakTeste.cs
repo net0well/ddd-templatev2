@@ -58,6 +58,16 @@ public sealed class KeycloakTeste : IAsyncLifetime
             ["scope"] = "kc-admin-api"
         }, cancellationToken);
 
+    // Login direto pelo client de desenvolvimento, com a senha dos usuários de teste.
+    public Task<string> PedirTokenDoUsuarioAsync(string usuario, CancellationToken cancellationToken) =>
+        PedirTokenAsync(new Dictionary<string, string>
+        {
+            ["grant_type"] = "password",
+            ["client_id"] = "integrationhub-dev",
+            ["username"] = usuario,
+            ["password"] = SenhaUsuariosTeste
+        }, cancellationToken);
+
     public async Task<HttpResponseMessage> ChamarAdminApiAsync(
         HttpMethod metodo, string caminho, string token, object? corpo, CancellationToken cancellationToken)
     {
