@@ -26,7 +26,7 @@ public sealed class OrganizacaoTests
         "src/IntegrationHub.Application/Ports/IUsuarioPort.cs",
         "src/IntegrationHub.Application/Common/Pagination/PagedResponse.cs",
         "src/IntegrationHub.Application/Common/Validation/RuleBuilderExtensions.cs",
-        "src/IntegrationHub.Application/Common/Options/SincronismoOptions.cs",
+        "src/IntegrationHub.Application/Common/Options/BootstrapOptions.cs",
         "src/IntegrationHub.Application/Common/Lifetimes/InjectableServicesExtensions.cs",
         "src/IntegrationHub.Application/Common/Status/SituacaoDependencia.cs",
         "src/IntegrationHub.Persistence/Context/IntegrationHubDbContext.cs",
