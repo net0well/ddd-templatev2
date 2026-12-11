@@ -9,7 +9,7 @@ public sealed class SchemaHelperTests
     {
         string[] nomes =
         [
-            SchemaHelper.SchemaAplicacao, SchemaHelper.SchemaWolverine, SchemaHelper.SchemaHangfire,
+            SchemaHelper.SchemaAplicacao, SchemaHelper.SchemaWolverine,
             SchemaHelper.TabelaHistoricoMigrations, SchemaHelper.RegistrosAuditoria
         ];
 
@@ -17,7 +17,7 @@ public sealed class SchemaHelperTests
 
         nomes.ShouldBe(
         [
-            "integrationhub", "wolverine", "hangfire", "__ef_migrations_history", "registros_auditoria"
+            "integrationhub", "wolverine", "__ef_migrations_history", "registros_auditoria"
         ]);
         constantes.ShouldBe(nomes.Length);
     }
