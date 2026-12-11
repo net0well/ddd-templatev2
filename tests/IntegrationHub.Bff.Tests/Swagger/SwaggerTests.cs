@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using Alba;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Net.Http.Headers;
 using Yarp.ReverseProxy.Forwarder;
@@ -66,6 +67,25 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
         // Sem o hub.admin, a página de acesso negado no lugar da tela.
         semPapel.StatusCode.ShouldBe(HttpStatusCode.Redirect);
         semPapel.Headers.Location!.AbsolutePath.ShouldBe("/acesso-negado");
+    }
+
+    [Fact]
+    public async Task DeveLevarAoAcessoNegadoComOPapel_QuandoUmAnalistaAbrirOSwagger()
+    {
+        using var api = new ApiFalsa(200, "{}");
+        await using var host = await IniciarAsync("Development", api.Url);
+        using var cliente = host.Server.CreateClient();
+        var analista = SessaoTeste.Cookie(host, "consulta.teste", SessaoTeste.PapeisAnalista);
+
+        using var tela = await EnviarAsync(cliente, "/swagger/index.html", analista);
+
+        tela.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        var destino = tela.Headers.Location.ShouldNotBeNull();
+        destino.AbsolutePath.ShouldBe("/acesso-negado");
+        var query = QueryHelpers.ParseQuery(destino.Query);
+        query["papel"].ToString().ShouldBe("hub.admin");
+        query["ReturnUrl"].ToString().ShouldBe("/swagger/index.html");
+        api.Chamadas.ShouldBeEmpty();
     }
 
     [Fact]

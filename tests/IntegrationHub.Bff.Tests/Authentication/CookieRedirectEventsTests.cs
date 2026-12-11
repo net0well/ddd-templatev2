@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace IntegrationHub.Bff.Tests.Authentication;
 
@@ -11,6 +12,13 @@ public sealed class CookieRedirectEventsTests
 {
     private const string Login = "http://localhost/authentication/login?ReturnUrl=%2Fapi";
     private const string AcessoNegado = "http://localhost/acesso-negado?ReturnUrl=%2Fapi";
+
+    // A policy de página com o papel que ela exige, como no BFF.
+    private static readonly IServiceProvider Servicos = new ServiceCollection()
+        .AddAuthorizationBuilder()
+        .AddPolicy(Politicas.HubAdmin, politica => politica.RequireRole(Politicas.PapelHubAdmin))
+        .Services
+        .BuildServiceProvider();
 
     [Theory]
     [InlineData("/api/v1/status", Politicas.HubAnalistaApi)]
@@ -55,12 +63,12 @@ public sealed class CookieRedirectEventsTests
         semSessao.Response.StatusCode.ShouldBe(302);
         semSessao.Response.Headers.Location.ToString().ShouldBe(Login);
         semPermissao.Response.StatusCode.ShouldBe(302);
-        semPermissao.Response.Headers.Location.ToString().ShouldBe(AcessoNegado);
+        semPermissao.Response.Headers.Location.ToString().ShouldBe(AcessoNegado + "&papel=hub.admin");
     }
 
     private static RedirectContext<CookieAuthenticationOptions> Contexto(string caminho, string destino, string politica)
     {
-        var http = new DefaultHttpContext();
+        var http = new DefaultHttpContext { RequestServices = Servicos };
         http.Request.Path = caminho;
         http.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new AuthorizeAttribute(politica)), caminho));
         var esquema = new AuthenticationScheme(CookieAuthenticationDefaults.AuthenticationScheme, null, typeof(CookieAuthenticationHandler));
