@@ -8,7 +8,10 @@ import { WINDOW_LOCATION } from './core/browser/window-location';
 import { SessaoService } from './core/sessao/sessao.service';
 
 // Cada rota do app com guard e o papel que ela exige.
-const papelDeCadaRota: [string, string][] = [['/rest', 'hub.analista']];
+const papelDeCadaRota: [string, string][] = [
+  ['/rest', 'hub.analista'],
+  ['/usuarios', 'hub.admin'],
+];
 
 describe('routes', () => {
   let controle: HttpTestingController;
