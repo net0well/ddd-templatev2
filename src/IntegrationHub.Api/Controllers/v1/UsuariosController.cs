@@ -1,7 +1,9 @@
 using Asp.Versioning;
 using IntegrationHub.Api.Authorization;
 using IntegrationHub.Application.Commands.Usuarios.CriarUsuario;
+using IntegrationHub.Application.Commands.Usuarios.DesativarUsuario;
 using IntegrationHub.Application.Commands.Usuarios.EditarUsuario;
+using IntegrationHub.Application.Commands.Usuarios.ReativarUsuario;
 using IntegrationHub.Application.Commands.Usuarios.TrocarPerfilUsuario;
 using IntegrationHub.Application.Common.Pagination;
 using IntegrationHub.Application.Queries.Usuarios.ListarUsuarios;
@@ -60,6 +62,26 @@ public sealed class UsuariosController(IMessageBus bus) : ApiControllerBase
     public async Task<NoContentResult> TrocarPerfil(string id, NovoPerfilDto dto, CancellationToken cancellationToken)
     {
         await bus.InvokeAsync(new TrocarPerfilUsuarioRequest(id, dto.Perfil, Autor), cancellationToken);
+
+        return NoContent();
+    }
+
+    [HttpPost("{id}/desativacoes")]
+    [EndpointSummary("Desativa o usuário no Keycloak e encerra as sessões dele")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<NoContentResult> Desativar(string id, CancellationToken cancellationToken)
+    {
+        await bus.InvokeAsync(new DesativarUsuarioRequest(id, Autor), cancellationToken);
+
+        return NoContent();
+    }
+
+    [HttpPost("{id}/reativacoes")]
+    [EndpointSummary("Reativa o usuário no Keycloak, com o mesmo perfil e a mesma senha")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<NoContentResult> Reativar(string id, CancellationToken cancellationToken)
+    {
+        await bus.InvokeAsync(new ReativarUsuarioRequest(id, Autor), cancellationToken);
 
         return NoContent();
     }
