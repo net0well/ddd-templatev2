@@ -1,6 +1,9 @@
 using System.Buffers.Text;
 using System.Net;
 using System.Text.Json;
+using IntegrationHub.Application.Commands.Usuarios.CriarUsuario;
+using IntegrationHub.Application.TransferObjects.Auditoria;
+using IntegrationHub.Domain.Usuarios;
 
 namespace IntegrationHub.IntegrationTests.Api;
 
@@ -64,6 +67,54 @@ public sealed class RealmImportadoTests(KeycloakTeste keycloak) : IClassFixture<
 
         conteudo.RootElement.GetProperty("name").GetString().ShouldBe("Admin Teste");
     }
+
+    // O NomeUsuario() espelha o perfil de usuário do Keycloak: cada caractere que o Keycloak recusa em nome o hub recusa
+    // antes, e o que ele aceita o hub também aceita. Sem isso, o admin veria o 400 genérico do Keycloak.
+    [Fact]
+    public async Task DeveRecusarONomeComCaractereProibido_QuandoCriarPelaAdminApi()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var token = await keycloak.PedirTokenDaContaDeServicoAsync(cancellationToken);
+        var validator = new CriarUsuarioValidator();
+        var candidatos = Enumerable.Range(0, 0x80).Select(codigo => (char)codigo).Where(caractere => !char.IsAsciiLetterOrDigit(caractere))
+            .Concat("§´ªºáçã\u0080\u0085\u009F\u00A0\u00AD’\u200B\u2028\u2029\u202F\u3000")
+            .ToList();
+        var recusadosPeloKeycloak = new List<char>();
+        var recusadosPeloHub = new List<char>();
+
+        foreach (var (caractere, indice) in candidatos.Select((caractere, indice) => (caractere, indice)))
+        {
+            var nome = $"Ana{caractere}Maria";
+            using var resposta = await keycloak.ChamarAdminApiAsync(HttpMethod.Post, $"{AdminApiDoRealm}/users", token,
+                new { email = $"r13.{indice}@exemplo.com", firstName = nome, lastName = "Teste", enabled = true }, cancellationToken);
+            resposta.StatusCode.ShouldBeOneOf(HttpStatusCode.Created, HttpStatusCode.BadRequest);
+            if (resposta.StatusCode == HttpStatusCode.BadRequest)
+            {
+                (await resposta.Content.ReadAsStringAsync(cancellationToken)).ShouldContain("error-person-name-invalid-character");
+                recusadosPeloKeycloak.Add(caractere);
+            }
+            else
+            {
+                using var exclusao = await keycloak.ChamarAdminApiAsync(
+                    HttpMethod.Delete, resposta.Headers.Location.ShouldNotBeNull().AbsolutePath, token, null, cancellationToken);
+                exclusao.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+            }
+
+            var validacao = validator.Validate(new CriarUsuarioRequest(
+                nome, "Teste", "ana.teste@exemplo.com", PerfilUsuario.Analista, new AutorDto(null, "Admin Teste")));
+            if (validacao.Errors.Any(erro => erro.PropertyName == nameof(CriarUsuarioRequest.Nome)))
+                recusadosPeloHub.Add(caractere);
+        }
+
+        Codigos(recusadosPeloHub).ShouldBe(Codigos(recusadosPeloKeycloak));
+        recusadosPeloKeycloak.ShouldContain('<');
+        recusadosPeloKeycloak.ShouldContain('\n');
+        recusadosPeloKeycloak.ShouldNotContain('\'');
+        recusadosPeloKeycloak.ShouldNotContain('-');
+    }
+
+    private static string Codigos(IEnumerable<char> caracteres) =>
+        string.Join(' ', caracteres.Select(caractere => $"U+{(int)caractere:X4}"));
 
     // Os papéis do realm no token, sem os padrões do Keycloak (offline_access, uma_authorization e default-roles-*).
     private static List<string?> PapeisDoHub(string token)
