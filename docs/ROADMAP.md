@@ -3,6 +3,10 @@
 Cada fase termina com tudo compilando, testes verdes e a documentação atualizada. Cada item com mais de um arquivo
 passa pelo fluxo de [SDD.md](SDD.md) (spec → plano → tarefas).
 
+O IntegrationHub é também um **template**: o ponto de partida bem estruturado para projetos de integração. Cada padrão
+entra com um exemplo real e completo (código, testes e documentação), sem peças especulativas; quando um recurso só
+precisa existir como referência, fica um exemplo só (como a mensageria, abaixo).
+
 ## Fase 0: Fundação e spikes
 
 - [x] Repositório: `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `BannedSymbols.txt`, `.editorconfig`
@@ -118,6 +122,12 @@ Papéis planejados das rotas novas (os definitivos saem da gestão de usuários)
 
 ## Fase 3: Filas e sincronismo
 
+> **A reorganizar no início da fase** ([proposta](#proposta-processos-api-workers-e-scheduler)): cada sincronismo vira
+> um **job recorrente do Hangfire** (sincronismo de contas, de contatos, de oportunidades e assim por diante), rodando
+> no `Scheduler`; por isso o Hangfire sobe da Fase 4 para esta. A mensageria fica só para trabalho pesado sob demanda,
+> como os relatórios e as exportações, com um exemplo completo no `Workers`. Os itens abaixo, escritos com o
+> sincronismo pela fila, serão revistos no estudo.
+
 - [ ] `Infrastructure`: Wolverine com RabbitMQ, filas quorum, DLQ, políticas de erro, circuit breaker e consumidor único
       nas filas de sincronismo.
 - [ ] Processos separados por papel ([proposta abaixo](#proposta-processos-api-workers-e-scheduler)): `Workers`
@@ -208,6 +218,14 @@ Decidido pelo usuário para o início da Fase 3, com estudo antes (detalhes vira
 | `IntegrationHub.Workers` (novo) | Escuta as filas do RabbitMQ e processa as mensagens (sincronismo, lotes, exportações) | Atender HTTP, agendar job |
 | `IntegrationHub.Scheduler` (o atual `Jobs`, renomeado) | Só o Hangfire: jobs em segundo plano, sobretudo os recorrentes (a função principal); um job pode publicar na fila | Consumir fila, atender HTTP |
 
+**Papel de cada um no trabalho em segundo plano** (decidido pelo usuário):
+
+- **Sincronismo por job recorrente do Hangfire:** um job por objeto (sincronismo de contas, de contatos, de
+  oportunidades e assim por diante), no `Scheduler`, que faz o trabalho ele mesmo, sem passar pela fila. O job é fino:
+  chama o handler da `Application` pelo mediator, e a lógica fica lá.
+- **Mensageria só para trabalho pesado sob demanda,** como relatórios e exportações: a Api publica, o `Workers`
+  processa. Como o projeto é um template, basta um exemplo completo (a exportação), sem pôr fila em tudo.
+
 **A estudar antes** (com o MCP do Microsoft Learn para o .NET e a documentação oficial do Wolverine e do Hangfire):
 
 - **Nome:** `Scheduler`, escolhido pelo usuário; `Hangfire` foi descartado porque o namespace `IntegrationHub.Hangfire`
@@ -219,6 +237,15 @@ Decidido pelo usuário para o início da Fase 3, com estudo antes (detalhes vira
 - **Wolverine em cada processo:** a Api e o Hangfire só enviam (outbox no PostgreSQL); o `Workers` só escuta. Conferir
   como desligar os listeners na Api e no Hangfire e como garantir o consumidor único das filas de sincronismo com mais
   de uma instância do `Workers` (single active consumer do RabbitMQ).
+- **Sincronismo no Hangfire:** um job por objeto sem duas execuções ao mesmo tempo (o `DisableConcurrentExecution` ou
+  um lock próprio, no lugar do consumidor único da fila); job longo com o tempo de invisibilidade do armazenamento no
+  PostgreSQL (para outra instância não pegar o mesmo job no meio); o sincronismo manual
+  (`POST /<objeto>/sincronizacoes`) enfileirando um job do Hangfire pela Api, que só usa o cliente do armazenamento,
+  sem servidor; e o que muda no `DOMINIO.md` §2, no ADR-0006 (filas de comando) e no ADR-0020.
+- **Lotes:** job em segundo plano do Hangfire (como o acompanhamento do Bulk, que já é job) ou fila; a recomendação
+  inicial é o Hangfire, deixando a fila só no exemplo da exportação.
+- **Transporte da fila do exemplo:** RabbitMQ (ADR-0006, já no AppHost) ou o transporte do Wolverine no próprio
+  PostgreSQL, que dispensa um serviço a mais num template.
 - **Hangfire:** servidor só no processo dele; o painel no Bff (Fase 4) só com o armazenamento; registro dos jobs
   recorrentes na subida; várias instâncias sem rodar o mesmo job duas vezes.
 - **AppHost e status:** os três processos no Aspire, com `WaitFor` do banco e do RabbitMQ; se a `/rest` mostra se o
