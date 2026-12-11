@@ -33,7 +33,10 @@ public sealed class OrganizacaoTests
         "src/IntegrationHub.Persistence/Context/IntegrationHubDbContextFactory.cs",
         "src/IntegrationHub.Persistence/Context/IntegrationHubDbContextOptions.cs",
         "src/IntegrationHub.Persistence/Helpers/SchemaHelper.cs",
-        "src/IntegrationHub.Persistence/Helpers/LikeHelper.cs"
+        "src/IntegrationHub.Persistence/Helpers/LikeHelper.cs",
+        "src/IntegrationHub.Persistence/Configurations/RegistroAuditoriaConfiguration.cs",
+        "src/IntegrationHub.Persistence/Repositories/RegistroAuditoriaRepository.cs",
+        "src/IntegrationHub.Persistence/Migrations/IntegrationHubDbContextModelSnapshot.cs"
     ];
 
     [Fact]

@@ -14,4 +14,5 @@ public static class SchemaHelper
     public const string AtualizacoesEmLote = "atualizacoes_em_lote";
     public const string AtualizacoesEmLoteFalhas = "atualizacoes_em_lote_falhas";
     public const string Exportacoes = "exportacoes";
+    public const string RegistrosAuditoria = "registros_auditoria";
 }

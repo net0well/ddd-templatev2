@@ -39,12 +39,13 @@ public sealed class TransacaoWolverineTests(Infraestrutura infraestrutura)
         (await LinhasGravadasAsync(host, cancellationToken)).ShouldBeEmpty();
     }
 
-    // Host com a LinhaExemplo no modelo e a tabela dela criada no banco próprio do host.
+    // Host com a LinhaExemplo no modelo e a tabela dela criada no banco próprio do host. Sem as migrations: as tabelas do
+    // modelo inteiro, com a LinhaExemplo, saem do CreateTablesAsync.
     private async Task<IAlbaHost> IniciarAsync(CancellationToken cancellationToken)
     {
         var host = await AppTeste.IniciarAsync(infraestrutura, builder => builder.ConfigureTestServices(services =>
             services.ConfigureDbContext<IntegrationHubDbContext>(opcoes =>
-                opcoes.ReplaceService<IModelCustomizer, ModeloExemploCustomizer>())));
+                opcoes.ReplaceService<IModelCustomizer, ModeloExemploCustomizer>())), aplicarMigrations: false);
 
         using var escopo = host.Services.CreateScope();
         await escopo.ServiceProvider.GetRequiredService<IntegrationHubDbContext>()

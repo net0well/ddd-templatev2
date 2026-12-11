@@ -27,10 +27,15 @@ public sealed class AppTeste(Infraestrutura infraestrutura) : IAsyncLifetime
             await _host.DisposeAsync();
     }
 
-    // Cada host ganha um banco vazio: o Wolverine cria o schema dele na subida, e hosts em paralelo no mesmo banco colidiriam.
-    public static async Task<IAlbaHost> IniciarAsync(Infraestrutura infraestrutura, Action<IWebHostBuilder>? configurar = null)
+    // Cada host ganha um banco próprio: o Wolverine cria o schema dele na subida, e hosts em paralelo no mesmo banco
+    // colidiriam. As migrations são aplicadas aqui, antes da subida, porque a Api nunca as aplica.
+    public static async Task<IAlbaHost> IniciarAsync(Infraestrutura infraestrutura, Action<IWebHostBuilder>? configurar = null,
+        bool aplicarMigrations = true)
     {
-        var banco = await infraestrutura.CriarBancoAsync(TestContext.Current.CancellationToken);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var banco = aplicarMigrations
+            ? await infraestrutura.CriarBancoComMigrationsAsync(cancellationToken)
+            : await infraestrutura.CriarBancoAsync(cancellationToken);
 
         return await AlbaHost.For<Program>(builder =>
         {

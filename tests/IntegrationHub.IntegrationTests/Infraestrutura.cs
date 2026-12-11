@@ -1,4 +1,6 @@
 using IntegrationHub.IntegrationTests;
+using IntegrationHub.Persistence.Context;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
@@ -64,5 +66,17 @@ public sealed class Infraestrutura : IAsyncLifetime
         }
 
         return new NpgsqlConnectionStringBuilder(ConnectionStringDoPostgres) { Database = nome }.ConnectionString;
+    }
+
+    // Banco vazio com as migrations do IntegrationHubDbContext aplicadas, como o dotnet ef faz no banco local.
+    public async Task<string> CriarBancoComMigrationsAsync(CancellationToken cancellationToken)
+    {
+        var banco = await CriarBancoAsync(cancellationToken);
+        var opcoes = new DbContextOptionsBuilder<IntegrationHubDbContext>();
+        IntegrationHubDbContextOptions.Configurar(opcoes, banco);
+        await using var contexto = new IntegrationHubDbContext(opcoes.Options);
+        await contexto.Database.MigrateAsync(cancellationToken);
+
+        return banco;
     }
 }
