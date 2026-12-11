@@ -1,4 +1,4 @@
-import { Perfil } from '../dados/usuario';
+import { Perfil, UsuarioResumo } from '../dados/usuario';
 
 const rotulosPerfil: Record<Perfil, string> = {
   Administrador: 'Administrador',
@@ -12,4 +12,9 @@ export function rotuloPerfil(perfil: Perfil): string {
 
 export function rotuloSituacao(ativo: boolean): string {
   return ativo ? 'Ativo' : 'Desativado';
+}
+
+// Nome e sobrenome; o usuário criado fora do hub pode não ter sobrenome.
+export function nomeCompleto(usuario: Pick<UsuarioResumo, 'nome' | 'sobrenome'>): string {
+  return `${usuario.nome} ${usuario.sobrenome}`.trim();
 }

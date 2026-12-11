@@ -239,8 +239,51 @@ body {
   color: var(--ih-erro);
 }
 
+.situacao-neutra {
+  color: var(--ih-texto-secundario);
+}
+
 .mono,
 code {
   font-family: var(--ih-fonte-mono);
   font-size: 0.82rem;
+}
+
+// Tabelas das listas (mat-table), densas como a de dependências da página de status.
+.mat-mdc-table.tabela {
+  @include mat.table-overrides(
+    (
+      background-color: transparent,
+      header-container-height: auto,
+      row-item-container-height: auto,
+      header-headline-color: var(--ih-texto-secundario),
+      header-headline-weight: 700,
+      header-headline-tracking: normal,
+      row-item-label-text-color: var(--ih-texto),
+      row-item-label-text-tracking: normal,
+      row-item-outline-color: var(--ih-linhas-tabela),
+    )
+  );
+
+  .mat-mdc-header-cell,
+  .mat-mdc-cell {
+    padding: 6px 16px;
+    line-height: 1.5;
+  }
+
+  .mat-mdc-row:hover .mat-mdc-cell {
+    background: var(--ih-tabela-hover);
+  }
+}
+
+// Link de texto do app: verde, sublinhado só no foco e no ponteiro.
+.link {
+  color: var(--ih-primaria);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
 }
