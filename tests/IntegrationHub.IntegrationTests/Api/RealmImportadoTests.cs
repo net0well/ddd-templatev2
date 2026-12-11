@@ -45,7 +45,7 @@ public sealed class RealmImportadoTests(KeycloakTeste keycloak) : IClassFixture<
     [Fact]
     public async Task DeveTrazerOsDoisPapeisNoTokenDoAdmin_QuandoPedirOTokenAoKeycloak()
     {
-        var token = await keycloak.PedirTokenDoUsuarioAsync("admin.teste", TestContext.Current.CancellationToken);
+        var token = await keycloak.PedirTokenDoUsuarioAsync("admin.teste@integrationhub.local", TestContext.Current.CancellationToken);
 
         PapeisDoHub(token).ShouldBe(["hub.admin", "hub.analista"], ignoreOrder: true);
     }
@@ -53,7 +53,7 @@ public sealed class RealmImportadoTests(KeycloakTeste keycloak) : IClassFixture<
     [Fact]
     public async Task DeveTrazerSoHubAnalistaNoTokenDoConsultaTeste_QuandoPedirOTokenAoKeycloak()
     {
-        var token = await keycloak.PedirTokenDoUsuarioAsync("consulta.teste", TestContext.Current.CancellationToken);
+        var token = await keycloak.PedirTokenDoUsuarioAsync("consulta.teste@integrationhub.local", TestContext.Current.CancellationToken);
 
         PapeisDoHub(token).ShouldBe(["hub.analista"]);
     }
@@ -61,7 +61,7 @@ public sealed class RealmImportadoTests(KeycloakTeste keycloak) : IClassFixture<
     [Fact]
     public async Task DeveTrazerONomeCompletoNoToken_QuandoPedirOTokenAoKeycloak()
     {
-        var token = await keycloak.PedirTokenDoUsuarioAsync("admin.teste", TestContext.Current.CancellationToken);
+        var token = await keycloak.PedirTokenDoUsuarioAsync("admin.teste@integrationhub.local", TestContext.Current.CancellationToken);
 
         using var conteudo = Conteudo(token);
 

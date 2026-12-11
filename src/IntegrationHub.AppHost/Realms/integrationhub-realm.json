@@ -206,7 +206,7 @@
   ],
   "users": [
     {
-      "username": "consulta.teste",
+      "username": "consulta.teste@integrationhub.local",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Consulta",
@@ -216,7 +216,7 @@
       "realmRoles": ["hub.analista"]
     },
     {
-      "username": "admin.teste",
+      "username": "admin.teste@integrationhub.local",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Admin",

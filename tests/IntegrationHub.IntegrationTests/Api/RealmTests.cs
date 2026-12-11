@@ -29,8 +29,22 @@ public sealed class RealmTests
     {
         using var realm = await LerORealmAsync();
 
-        PapeisDoUsuario(realm, "admin.teste").ShouldBe(["hub.admin"]);
-        PapeisDoUsuario(realm, "consulta.teste").ShouldBe(["hub.analista"]);
+        PapeisDoUsuario(realm, "admin.teste@integrationhub.local").ShouldBe(["hub.admin"]);
+        PapeisDoUsuario(realm, "consulta.teste@integrationhub.local").ShouldBe(["hub.analista"]);
+    }
+
+    // Com o e-mail como login, um login curto mudaria para o e-mail na primeira edição pela gestão de usuários.
+    [Fact]
+    public async Task DeveUsarOEmailComoLoginDosUsuariosDeTeste_QuandoLerORealm()
+    {
+        using var realm = await LerORealmAsync();
+
+        var usuariosDeTeste = realm.RootElement.GetProperty("users").EnumerateArray()
+            .Where(u => !u.TryGetProperty("serviceAccountClientId", out _))
+            .ToList();
+
+        usuariosDeTeste.ShouldNotBeEmpty();
+        usuariosDeTeste.ShouldAllBe(u => u.GetProperty("username").GetString() == u.GetProperty("email").GetString());
     }
 
     [Fact]
