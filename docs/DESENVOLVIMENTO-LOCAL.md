@@ -10,25 +10,33 @@ Tudo sobe com o Aspire 17 ([ADR-0032](adr/0032-aspire-17-ambiente-local.md)).
 | CLI do Aspire | 17.x: `dotnet tool install --global Aspire.Cli` (ou `winget install Microsoft.Aspire`); conferir com `aspire --version` |
 | Node.js | 24 (LTS), com o npm que vem junto (11.x), no `PATH`; conferir com `node --version` e `npm --version`. Necessário para o app Angular (`src/IntegrationHub.Web`) e para a publicação do Bff |
 | Docker Desktop ou Podman | Recente, em execução |
-| Ferramenta do EF Core | `dotnet tool install --global dotnet-ef` (10.x) |
+| Ferramenta do EF Core | `dotnet tool install --global dotnet-ef --version 10.0.16`, a mesma versão do EF Core no `Directory.Packages.props` (`Microsoft.EntityFrameworkCore`); ao atualizar o EF Core, `dotnet tool update --global dotnet-ef --version <versão>` |
 | IDE | Visual Studio 2026, Rider ou VS Code com C# Dev Kit (e, para o app Angular, um editor com o Angular Language Service) |
 | Salesforce (opcional) | Uma org **Developer Edition** gratuita, para testar contra o Salesforce de verdade ([seção 4](#4-salesforce-no-desenvolvimento)) |
 
 ## 2. Rodar
 
-**Na primeira vez**, grave as duas senhas e o secret do client `integrationhub-web` nos User Secrets do AppHost (sem
-eles, os parâmetros aparecem como `ValueMissing` no painel e o banco, o Keycloak e o Bff não sobem):
+**Na primeira vez**, grave as duas senhas e os dois secrets de client nos User Secrets do AppHost (sem eles, os
+parâmetros aparecem como `ValueMissing` no painel e o banco, o Keycloak, a Api e o Bff não sobem):
 
 ```powershell
 dotnet user-secrets set "Parameters:postgres-senha" "<senha>" --project src/IntegrationHub.AppHost
 dotnet user-secrets set "Parameters:keycloak-senha-usuarios-teste" "<senha>" --project src/IntegrationHub.AppHost
 dotnet user-secrets set "Parameters:keycloak-segredo-client-web" "<valor longo e aleatório>" --project src/IntegrationHub.AppHost
+dotnet user-secrets set "Parameters:keycloak-segredo-client-gestao-usuarios" "<outro valor longo e aleatório>" --project src/IntegrationHub.AppHost
 ```
 
 - **Secret do client `integrationhub-web`:** qualquer valor longo e aleatório. O AppHost passa o mesmo valor ao Keycloak,
   que cria o client com ele na importação do realm, e ao Bff (`Autenticacao__ClientSecret`).
-- **Trocar a senha dos usuários de teste ou o secret depois:** o Keycloak só importa o realm quando o volume é criado. Com o AppHost parado,
-  apague o volume do Keycloak ([seção 9](#9-problemas-comuns)) e suba de novo.
+- **Secret do client `integrationhub-gestao-usuarios`:** outro valor longo e aleatório, da conta de serviço com que a Api
+  gerencia os usuários no Keycloak. O AppHost passa o mesmo valor ao Keycloak e à Api
+  (`Identidade__Keycloak__ClientSecret`).
+- **Trocar a senha dos usuários de teste ou um secret depois:** o Keycloak só importa o realm quando o volume é criado.
+  Com o AppHost parado, apague o volume do Keycloak ([seção 9](#9-problemas-comuns)) e suba de novo.
+- **O realm mudou** (por exemplo, ao atualizar a branch com os papéis `hub.analista` e `hub.admin`, o client
+  `integrationhub-gestao-usuarios` e o e-mail como login): pelo mesmo motivo, com o AppHost parado, apague o volume do
+  Keycloak (`integrationhub.apphost-<hash>-keycloak-data`) e suba de novo. Sem isso, o Keycloak continua com o realm
+  antigo, e o login pelo e-mail, os papéis novos e a gestão de usuários falham.
 
 **Para subir:**
 
@@ -43,15 +51,20 @@ dotnet run --project src/IntegrationHub.AppHost
   alguns minutos; nas subidas seguintes, ele só confere o `node_modules`.
 - **Como roda:** o `dotnet run` usa o CLI do Aspire para subir o painel e o orquestrador. Dentro da pasta do AppHost,
   `aspire run` faz o mesmo, e `aspire stop` encerra.
-- **Migrations:** na primeira vez, aplique antes ([seção 6](#6-migrations)).
+- **Api e banco:** a Api só sobe com o PostgreSQL no ar: na subida, o Wolverine cria o schema `wolverine` e registra o
+  processo nele. O AppHost espera o banco (`WaitFor`); sem ele, a Api não sobe. Se o banco cair depois, a Api segue no
+  ar, e o `/health` e a `/rest` mostram o erro.
+- **Migrations:** na primeira vez, e depois de atualizar a branch, aplique as migrations ([seção 6](#6-migrations)).
 
 | O quê | Endereço |
 |---|---|
 | Api | `http://localhost:5000` |
 | Swagger | `http://localhost:5000/swagger` (tela e JSON sem login, só no `Development`) |
 | Health checks | `http://localhost:5000/alive` e `http://localhost:5000/health` (anônimos) |
-| Status da aplicação | `http://localhost:5000/api/v1/status` (token com o papel `hub.admin`, que o `admin.teste` tem) |
-| App (Bff) | `https://localhost:7110` (vai para a `/rest`, com login pelo Keycloak) |
+| Status da aplicação | `http://localhost:5000/api/v1/status` (token com o papel `hub.analista`, que os dois usuários de teste têm) |
+| App (Bff) | `https://localhost:7110` (vai para a `/rest`, com login pelo Keycloak; papel `hub.analista`) |
+| Usuários (app) | `https://localhost:7110/usuarios` (papel `hub.admin`) |
+| Auditoria (app) | `https://localhost:7110/auditoria` (papel `hub.admin`) |
 | Swagger do Bff | `https://localhost:7110/swagger` (login com o papel `hub.admin`; o "Try it out" chama a Api com o token do usuário, sem "Authorize") |
 | Painel do Hangfire | Fase 4, no Bff (`/hangfire`, papel `hub.admin`) |
 | Keycloak | `https://localhost:8080` (HTTPS com o certificado de desenvolvimento, que o CLI do Aspire configura) |
@@ -60,14 +73,16 @@ dotnet run --project src/IntegrationHub.AppHost
 | Dashboard do Aspire | Endereço exibido no terminal, com o token de login; o "Painel do Aspire" do menu do app já entra no painel, sem pedir o token |
 
 **Entrar no app:** abra `https://localhost:7110`; o Bff leva ao login do Keycloak (em português, com o nome
-"IntegrationHub"). Os usuários de teste usam a senha gravada em `Parameters:keycloak-senha-usuarios-teste`:
+"IntegrationHub"). Os usuários de teste entram com o **e-mail** (o realm usa o e-mail como login) e a senha gravada em
+`Parameters:keycloak-senha-usuarios-teste`:
 
-| Usuário | Papéis | No app |
+| Login | Papel | No app |
 |---|---|---|
-| `admin.teste` | Todos, inclusive `hub.admin` | Chega à `/rest` e vê o Swagger no menu |
-| `consulta.teste` | Só `crm.leitura` | Vê a página "Acesso negado", com o "Sair" e as "Ferramentas" desabilitadas; o repasse responde 403 aos dados |
+| `admin.teste@integrationhub.local` | `hub.admin` (que inclui o `hub.analista`) | Chega à `/rest` e vê no menu Usuários, Auditoria, o Swagger e os links de observabilidade habilitados |
+| `consulta.teste@integrationhub.local` | `hub.analista` | Chega à `/rest`; Usuários, Auditoria, o Swagger e os links aparecem desabilitados, e abrir a `/usuarios` mostra o "Acesso negado" com o papel `hub.admin` |
 
-Os dois existem só no realm do dev. O "Sair" encerra a sessão do Bff e a do Keycloak e volta para o login.
+Os dois existem só no realm do dev. O "Sair" encerra a sessão do Bff e a do Keycloak e volta para o login. Um usuário
+criado pela tela de usuários também entra com o e-mail, com a senha temporária que a tela mostra uma única vez.
 
 **App Angular:** o código fica em `src/IntegrationHub.Web`
 ([CONVENCOES-CODIGO.md](CONVENCOES-CODIGO.md#14-front-end-angular)). Com o AppHost rodando, o `ng serve` recompila a cada
@@ -96,6 +111,7 @@ var builder = DistributedApplication.CreateBuilder(args);
 var senhaPostgres = builder.AddParameter("postgres-senha", secret: true);
 var senhaUsuariosTeste = builder.AddParameter("keycloak-senha-usuarios-teste", secret: true);
 var segredoClientWeb = builder.AddParameter("keycloak-segredo-client-web", secret: true);
+var segredoClientGestaoUsuarios = builder.AddParameter("keycloak-segredo-client-gestao-usuarios", secret: true);
 
 var postgres = builder.AddPostgres("postgres", password: senhaPostgres)
     .WithImageTag("18.6")
@@ -109,14 +125,15 @@ var rabbitMq = builder.AddRabbitMQ("rabbitmq")
     .WithImageTag("4.4-management")
     .WithDataVolume();
 
-// O realm usa ${SENHA_USUARIOS_TESTE} como senha dos usuários de teste e ${SEGREDO_CLIENT_WEB} como secret do client
-// integrationhub-web.
+// O realm usa ${SENHA_USUARIOS_TESTE} como senha dos usuários de teste, ${SEGREDO_CLIENT_WEB} como secret do client
+// integrationhub-web e ${SEGREDO_CLIENT_GESTAO_USUARIOS} como secret do client integrationhub-gestao-usuarios.
 var keycloak = builder.AddKeycloak("keycloak", 8080)
     .WithImageTag("26.8")
     .WithDataVolume()
     .WithRealmImport("./Realms")
     .WithEnvironment("SENHA_USUARIOS_TESTE", senhaUsuariosTeste)
-    .WithEnvironment("SEGREDO_CLIENT_WEB", segredoClientWeb);
+    .WithEnvironment("SEGREDO_CLIENT_WEB", segredoClientWeb)
+    .WithEnvironment("SEGREDO_CLIENT_GESTAO_USUARIOS", segredoClientGestaoUsuarios);
 
 var api = builder.AddDotnetProject("integrationhub-api", "../IntegrationHub.Api/IntegrationHub.Api.csproj")
     .WithReference(banco).WaitFor(banco)
@@ -125,6 +142,9 @@ var api = builder.AddDotnetProject("integrationhub-api", "../IntegrationHub.Api/
     // O endpoint principal do Keycloak se chama http, mas sobe em HTTPS com o certificado de desenvolvimento.
     .WithEnvironment("Autenticacao__Authority", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/integrationhub"))
     .WithEnvironment("Autenticacao__Audience", "integrationhub-api")
+    // A gestão de usuários pede o token e chama a Admin API pelo mesmo endereço: a audiência da Admin API depende dele.
+    .WithEnvironment("Identidade__Keycloak__UrlBase", keycloak.GetEndpoint("http"))
+    .WithEnvironment("Identidade__Keycloak__ClientSecret", segredoClientGestaoUsuarios)
     .WithExternalHttpEndpoints();
 
 // A porta https fixa (7110) vem do launchSettings do BFF: é a que o realm aceita na volta do login e da saída.
@@ -185,6 +205,11 @@ builder.Build().Run();
   variável `SENHA_USUARIOS_TESTE`; nenhuma senha fica no arquivo do realm, que é versionado.
 - **Autenticação da Api:** o AppHost passa `Autenticacao__Authority` (a URL do realm `integrationhub`, em HTTPS) e
   `Autenticacao__Audience` (`integrationhub-api`); a Api não tem essas chaves nos `appsettings`.
+- **Gestão de usuários na Api:** o AppHost passa `Identidade__Keycloak__UrlBase` (o endereço do Keycloak: a Api pede o
+  token e chama a Admin API por ele, e a audiência da Admin API depende dele) e `Identidade__Keycloak__ClientSecret` (o
+  parâmetro `keycloak-segredo-client-gestao-usuarios`, que o Keycloak recebe como `SEGREDO_CLIENT_GESTAO_USUARIOS`).
+  `Realm` e `ClientId` ficam no `appsettings.json` da Api. Sem `UrlBase` ou `ClientSecret`, a Api não sobe: as opções
+  são validadas na subida.
 - **Bff:** o AppHost passa `Autenticacao__Authority`, `Autenticacao__ClientId` (`integrationhub-web`),
   `Autenticacao__ClientSecret` (o parâmetro `keycloak-segredo-client-web`) e `Api__UrlBase` (o endpoint da Api). A porta
   `https://localhost:7110` vem do `launchSettings.json` do Bff e é fixa: o realm só aceita esse endereço na volta do
@@ -284,14 +309,15 @@ dotnet user-secrets set "Salesforce:UsarWireMock" "false" --project src/Integrat
 ```powershell
 curl -X POST https://localhost:8080/realms/integrationhub/protocol/openid-connect/token `
   -d "client_id=integrationhub-dev" -d "grant_type=password" `
-  -d "username=admin.teste" -d "password=<keycloak-senha-usuarios-teste>"
+  -d "username=admin.teste@integrationhub.local" -d "password=<keycloak-senha-usuarios-teste>"
 ```
 
-- **Senha:** a que você gravou em `Parameters:keycloak-senha-usuarios-teste` ([seção 2](#2-rodar)). O `admin.teste` tem
-  todos os papéis, inclusive `hub.admin`; o `consulta.teste` usa a mesma senha e só tem o papel `crm.leitura` (bom para
-  conferir o 403).
-- **Conferir a base:** `GET /api/v1/status` com o token do `admin.teste` responde 200 com PostgreSQL, RabbitMQ e Keycloak
-  `Conectado`.
+- **Senha:** a que você gravou em `Parameters:keycloak-senha-usuarios-teste` ([seção 2](#2-rodar)). O
+  `admin.teste@integrationhub.local` tem o `hub.admin`, que inclui o `hub.analista`; o
+  `consulta.teste@integrationhub.local` usa a mesma senha e só tem o `hub.analista` (bom para conferir o 403 em usuários
+  e auditoria).
+- **Conferir a base:** `GET /api/v1/status` com o token de qualquer um dos dois responde 200 com PostgreSQL, RabbitMQ e
+  Keycloak `Conectado`.
 - **No Swagger:** clique em "Authorize" e cole o `access_token`.
 
 ## 6. Migrations
@@ -299,10 +325,14 @@ curl -X POST https://localhost:8080/realms/integrationhub/protocol/openid-connec
 **A aplicação nunca aplica migration na subida.** Só por comando `dotnet ef`, com o projeto `Persistence`
 ([ADR-0027](adr/0027-migrations-por-comando.md)).
 
+**Migrations de hoje:** `CriarTabelaRegistrosAuditoria`, que cria a tabela `integrationhub.registros_auditoria` da
+auditoria. Sem ela no banco local, a Api sobe, mas cada ação na tela de usuários responde 500 ao gravar a auditoria (a
+mudança no Keycloak já aconteceu), e a tela de auditoria mostra erro.
+
 **Criar:**
 
 ```powershell
-dotnet ef migrations add CriarTabelasIniciais `
+dotnet ef migrations add <NomeDaMigration> `
   --project src/IntegrationHub.Persistence `
   --startup-project src/IntegrationHub.Api `
   --context IntegrationHubDbContext `
@@ -335,21 +365,84 @@ dotnet ef migrations script --idempotent `
 | Testes de integração | A fixture do teste, no container descartável |
 | Demais ambientes | O pipeline, com o script idempotente revisado e aprovado |
 
-**Tabelas das bibliotecas:** os schemas `wolverine` e `hangfire` são criados pelas próprias bibliotecas, e as filas do
-RabbitMQ, pelo Wolverine. Nada disso é migration do EF Core.
+- **Versão da ferramenta:** o `dotnet-ef` na mesma versão do EF Core do projeto (10.0.16 hoje,
+  [seção 1](#1-pré-requisitos)).
+- **Código gerado:** a migration, o `.Designer.cs` e o `IntegrationHubDbContextModelSnapshot.cs` saem do comando e não são
+  editados à mão. Revise o SQL com `dotnet ef migrations script` antes do commit.
+
+**Tabelas das bibliotecas:** o schema `wolverine` é criado pelo Wolverine na subida da Api, e o `hangfire`, pelo
+Hangfire, quando ele entrar; as filas do RabbitMQ, pelo Wolverine, quando as filas entrarem. Nada disso é migration do
+EF Core.
 
 ## 7. Segredos locais
 
-A Api não tem segredo próprio no dev: a connection string, o RabbitMQ e a autoridade do Keycloak chegam pelo AppHost, e as
-senhas do PostgreSQL e dos usuários de teste são parâmetros do AppHost ([seção 2](#2-rodar)). O Bff também não: o secret
-do client `integrationhub-web` é o parâmetro `keycloak-segredo-client-web` do AppHost. O app Angular não tem segredo.
+A Api não tem segredo próprio no dev: a connection string, o RabbitMQ, a autoridade do Keycloak e o secret da conta de
+serviço da gestão de usuários (parâmetro `keycloak-segredo-client-gestao-usuarios`) chegam pelo AppHost, e as senhas do
+PostgreSQL e dos usuários de teste são parâmetros do AppHost ([seção 2](#2-rodar)). Os User Secrets da Api só recebem o
+`Bootstrap:*` para testar o primeiro administrador ([seção 8](#primeiro-administrador)). O Bff também não: o secret do
+client `integrationhub-web` é o parâmetro `keycloak-segredo-client-web` do AppHost. O app Angular não tem segredo.
 
 As credenciais do Salesforce só são necessárias no modo org Developer Edition ([seção 4](#org-developer-edition)). A
 Api e o Jobs chamam o Salesforce, então os dois precisam delas.
 
 ## 8. Testar os fluxos
 
-Com o token da [seção 5](#5-token-para-testar-no-swagger) em `$token`:
+### Gestão de usuários
+
+Pelo app, com o `admin.teste@integrationhub.local`: em "Usuários", crie um usuário com o perfil Analista e copie a senha
+temporária (ela aparece uma única vez); numa janela anônima, entre com o e-mail dele e essa senha, e o Keycloak pede a
+senha nova. De volta ao administrador, troque o perfil, desative, reative, redefina a senha e exclua; cada ação aparece
+em "Auditoria", com o resultado. Tentar desativar o próprio `admin.teste@integrationhub.local` mostra a recusa.
+
+Pela Api, com o token de um `hub.admin` ([seção 5](#5-token-para-testar-no-swagger)) em `$token`:
+
+```powershell
+# Lista os usuários cujo nome ou e-mail contém "teste"
+curl "http://localhost:5000/api/v1/usuarios?busca=teste" -H "Authorization: Bearer $token"
+
+# Cria um usuário com o perfil Analista; a resposta traz a senha temporária, uma única vez
+curl -i -X POST http://localhost:5000/api/v1/usuarios `
+  -H "Authorization: Bearer $token" -H "Content-Type: application/json" `
+  -d '{"nome":"Ana","sobrenome":"Teste","email":"ana.teste@integrationhub.local","perfil":"Analista"}'
+
+# Auditoria dos últimos 7 dias
+curl http://localhost:5000/api/v1/auditoria -H "Authorization: Bearer $token"
+```
+
+Com o token do `consulta.teste@integrationhub.local`, as mesmas chamadas respondem 403.
+
+### Primeiro administrador
+
+Na subida, se nenhum usuário ativo do realm tiver o `hub.admin` direto, a Api cria o administrador da configuração. No
+dev, o `admin.teste@integrationhub.local` já é administrador, então nada acontece. Para testar:
+
+1. Grave nos User Secrets da Api o `Bootstrap:EmailAdministrador` e a `Bootstrap:SenhaTemporaria`:
+
+   ```powershell
+   dotnet user-secrets set "Bootstrap:EmailAdministrador" "primeiro.admin@integrationhub.local" --project src/IntegrationHub.Api
+   dotnet user-secrets set "Bootstrap:SenhaTemporaria" "<senha temporária>" --project src/IntegrationHub.Api
+   ```
+
+2. Com o AppHost no ar, tire o `hub.admin` do `admin.teste@integrationhub.local` no console de administração do Keycloak
+   (`https://localhost:8080`, realm `integrationhub`); a tela de usuários do app não deixa, porque ele é o último
+   administrador ativo.
+3. Reinicie o recurso `integrationhub-api` no painel do Aspire. Na subida, a Api cria o usuário ativo, com o perfil
+   Administrador e a senha temporária; se o e-mail já existir, devolve o perfil Administrador e reativa, sem trocar a
+   senha. O log mostra "Administrador inicial criado (id ...)", e a auditoria, a ação com o autor "Sistema (subida)".
+4. Entre com o e-mail e a senha temporária: o Keycloak pede a senha nova. O usuário nasce sem nome, que se completa pela
+   tela de usuários.
+5. Ao terminar, devolva o `hub.admin` ao `admin.teste@integrationhub.local` e apague as chaves
+   (`dotnet user-secrets remove "Bootstrap:EmailAdministrador" --project src/IntegrationHub.Api`, e o mesmo para a
+   `Bootstrap:SenhaTemporaria`).
+
+- **Configuração vazia:** sem administrador ativo e com uma das chaves vazia, a Api só registra um `Warning` com o nome
+  da chave, nunca o valor, e sobe.
+- **Keycloak fora na subida:** a Api tenta de novo quatro vezes, com espera crescente; esgotadas, registra um `Warning`
+  e segue no ar. A subida seguinte tenta de novo.
+
+### Integrações (Fases 2 a 4)
+
+Quando as rotas das integrações existirem, com o token da [seção 5](#5-token-para-testar-no-swagger) em `$token`:
 
 ```powershell
 # Dispara o sincronismo das contas e mostra o Location da execução
@@ -401,7 +494,13 @@ curl -o contas.csv http://localhost:5000/api/v1/exportacoes/<id>/arquivo -H "Aut
 | 503 nas consultas de leads, casos ou produtos | WireMock sem a resposta configurada, ou org fora do ar |
 | Erro de tabela inexistente | Migrations não aplicadas |
 | Job recorrente não aparece | O Jobs registra os recorrentes na subida; confira se ele iniciou |
-| Mudança no realm do Keycloak não aparece (por exemplo, 403 no status ou "Acesso negado" no app com o `admin.teste` porque o papel `hub.admin` não existe) | O Keycloak pula a importação quando o realm já existe. Com o AppHost parado, apague o volume do Keycloak (`docker volume ls` mostra o nome, `integrationhub.apphost-<hash>-keycloak-data`; `docker volume rm <nome>`) e suba de novo |
+| Mudança no realm do Keycloak não aparece (por exemplo, o login pelo e-mail recusado, ou o "Acesso negado" na `/rest` porque o papel `hub.analista` não existe) | O Keycloak pula a importação quando o realm já existe. Com o AppHost parado, apague o volume do Keycloak (`docker volume ls` mostra o nome, `integrationhub.apphost-<hash>-keycloak-data`; `docker volume rm <nome>`) e suba de novo |
+| 500 ao abrir Usuários, com "O Keycloak recusou a credencial da gestão de usuários" no log da Api | Volume do Keycloak criado antes do client `integrationhub-gestao-usuarios`, ou com outro valor de `keycloak-segredo-client-gestao-usuarios`. Apague o volume do Keycloak (linha acima) e suba de novo |
+| 503 na tela de usuários ("Não foi possível falar com o Keycloak") | Keycloak fora do ar, reiniciando ou lento: confira o recurso `keycloak` no painel do Aspire |
+| A Api não sobe, com erro de validação de `Identidade:Keycloak` no log | Falta o parâmetro `keycloak-segredo-client-gestao-usuarios` nos User Secrets do AppHost ([seção 2](#2-rodar)) |
+| A Api não sobe, com erro de conexão com o PostgreSQL | A Api depende do banco na subida (o Wolverine cria o schema `wolverine`): confira o recurso `postgres` no painel do Aspire |
+| 500 numa ação de usuário, com a tabela `registros_auditoria` inexistente no log | Migration `CriarTabelaRegistrosAuditoria` não aplicada no banco local ([seção 6](#6-migrations)); a mudança no Keycloak já aconteceu |
+| `dotnet ef` avisa que as ferramentas são mais antigas que o runtime, ou falha ao gerar a migration | `dotnet-ef` numa versão diferente do EF Core do projeto: `dotnet tool update --global dotnet-ef --version 10.0.16` |
 | Login termina em erro do Keycloak (`invalid_client`, `unauthorized_client` ou "Invalid redirect uri") | Volume do Keycloak criado antes do client confidencial `integrationhub-web`, ou com outro valor de `keycloak-segredo-client-web`; ou o Bff fora da porta 7110. Apague o volume do Keycloak (linha acima) e suba pelo AppHost |
 | Login cai numa exceção ao ler a configuração do Keycloak | Keycloak fora do ar ou reiniciando: confira o recurso `keycloak` no painel do Aspire. Fora do `Development`, a mesma falha mostra a página de erro com o código de rastreio |
 | Parâmetros `ValueMissing` no painel, mesmo com os User Secrets gravados | O AppHost subiu fora do ambiente `Development` (falta o `Properties/launchSettings.json` dele), e os User Secrets só são lidos em `Development` |
