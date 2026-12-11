@@ -25,6 +25,7 @@
     <ProjectReference Include="..\..\src\IntegrationHub.Application\IntegrationHub.Application.csproj" />
     <ProjectReference Include="..\..\src\IntegrationHub.Persistence\IntegrationHub.Persistence.csproj" />
     <ProjectReference Include="..\..\src\IntegrationHub.Infrastructure\IntegrationHub.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\IntegrationHub.Identity\IntegrationHub.Identity.csproj" />
     <ProjectReference Include="..\..\src\Connectors\IntegrationHub.Connectors.Salesforce\IntegrationHub.Connectors.Salesforce.csproj" />
     <ProjectReference Include="..\..\src\IntegrationHub.Api\IntegrationHub.Api.csproj" />
     <ProjectReference Include="..\..\src\IntegrationHub.Jobs\IntegrationHub.Jobs.csproj" />
