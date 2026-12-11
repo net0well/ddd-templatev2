@@ -296,7 +296,145 @@ public sealed class KeycloakUsuarioAdapterTests : IDisposable
         falha.ToString().ShouldNotContain("unknown_error");
     }
 
+    [Fact]
+    public async Task DeveAdicionarAntesDeTirarEEncerrarAsSessoes_QuandoTrocarOPerfil()
+    {
+        ResponderAosPapeis();
+        foreach (var id in new[] { IdAna, IdBruno })
+        {
+            _keycloak.ResponderAdmin("POST", $"users/{id}/role-mappings/realm", 204);
+            _keycloak.ResponderAdmin("DELETE", $"users/{id}/role-mappings/realm", 204);
+        }
+        _keycloak.ResponderAdmin("POST", $"users/{IdAna}/logout", 204);
+        _keycloak.ResponderAdmin("POST", $"users/{IdBruno}/logout", 503);
+        using var host = _keycloak.CriarHost(_logs);
+
+        await Adapter(host).TrocarPerfilAsync(IdAna, PerfilUsuario.Administrador, TestContext.Current.CancellationToken);
+        await Adapter(host).TrocarPerfilAsync(IdBruno, PerfilUsuario.Analista, TestContext.Current.CancellationToken);
+
+        Escritas(IdAna).ShouldBe(
+        [
+            ("POST", $"users/{IdAna}/role-mappings/realm", """[{"id":"id-admin","name":"hub.admin"}]"""),
+            ("DELETE", $"users/{IdAna}/role-mappings/realm", """[{"id":"id-analista","name":"hub.analista"}]"""),
+            ("POST", $"users/{IdAna}/logout", "")
+        ]);
+        Escritas(IdBruno).ShouldBe(
+        [
+            ("POST", $"users/{IdBruno}/role-mappings/realm", """[{"id":"id-analista","name":"hub.analista"}]"""),
+            ("DELETE", $"users/{IdBruno}/role-mappings/realm", """[{"id":"id-admin","name":"hub.admin"}]"""),
+            ("POST", $"users/{IdBruno}/logout", "")
+        ]);
+        var aviso = _logs.Da<KeycloakUsuarioAdapter>().ShouldHaveSingleItem();
+        aviso.Nivel.ShouldBe(LogLevel.Warning);
+        aviso.Texto.ShouldStartWith($"As sessões do usuário {IdBruno} não foram encerradas (ServiceUnavailableException).");
+    }
+
+    [Fact]
+    public async Task DeveDesativarEEncerrarAsSessoes_QuandoDesativar()
+    {
+        _keycloak.ResponderAdmin("PUT", $"users/{IdAna}", 204);
+        _keycloak.ResponderAdmin("POST", $"users/{IdAna}/logout", 204);
+        using var host = _keycloak.CriarHost();
+
+        await Adapter(host).DesativarAsync(IdAna, TestContext.Current.CancellationToken);
+
+        Escritas(IdAna).ShouldBe(
+        [
+            ("PUT", $"users/{IdAna}", """{"enabled":false}"""),
+            ("POST", $"users/{IdAna}/logout", "")
+        ]);
+    }
+
+    [Fact]
+    public async Task DeveDesativarSemLancar_QuandoSoOEncerramentoDasSessoesFalhar()
+    {
+        _keycloak.ResponderAdmin("PUT", $"users/{IdAna}", 204);
+        _keycloak.ResponderAdmin("POST", $"users/{IdAna}/logout", 403);
+        using var host = _keycloak.CriarHost(_logs);
+
+        await Adapter(host).DesativarAsync(IdAna, TestContext.Current.CancellationToken);
+
+        ChamadasA($"users/{IdAna}").ShouldHaveSingleItem().Method.ShouldBe("PUT");
+        var aviso = _logs.Da<KeycloakUsuarioAdapter>().ShouldHaveSingleItem();
+        aviso.Nivel.ShouldBe(LogLevel.Warning);
+        aviso.Texto.ShouldStartWith($"As sessões do usuário {IdAna} não foram encerradas (status 403).");
+    }
+
+    [Fact]
+    public async Task DeveReativarSemTocarEmPapelNemSenha_QuandoReativar()
+    {
+        _keycloak.ResponderAdmin("PUT", $"users/{IdAna}", 204);
+        using var host = _keycloak.CriarHost();
+
+        await Adapter(host).ReativarAsync(IdAna, TestContext.Current.CancellationToken);
+
+        Escritas(IdAna).ShouldBe([("PUT", $"users/{IdAna}", """{"enabled":true}""")]);
+        _keycloak.ChamadasAdmin().Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task DeveRedefinirComTrocaObrigatoriaEEncerrarAsSessoes_QuandoRedefinirASenha()
+    {
+        _keycloak.ResponderAdmin("PUT", $"users/{IdAna}/reset-password", 204);
+        _keycloak.ResponderAdmin("POST", $"users/{IdAna}/logout", 204);
+        using var host = _keycloak.CriarHost();
+
+        await Adapter(host).RedefinirSenhaAsync(IdAna, SenhaTemporaria, TestContext.Current.CancellationToken);
+
+        Escritas(IdAna).ShouldBe(
+        [
+            ("PUT", $"users/{IdAna}/reset-password", $$"""{"type":"password","value":"{{SenhaTemporaria}}","temporary":true}"""),
+            ("POST", $"users/{IdAna}/logout", "")
+        ]);
+    }
+
+    [Fact]
+    public async Task DeveExcluirComDelete_QuandoExcluir()
+    {
+        _keycloak.ResponderAdmin("DELETE", $"users/{IdAna}", 204);
+        using var host = _keycloak.CriarHost();
+
+        await Adapter(host).ExcluirAsync(IdAna, TestContext.Current.CancellationToken);
+
+        Escritas(IdAna).ShouldBe([("DELETE", $"users/{IdAna}", "")]);
+    }
+
+    [Fact]
+    public async Task DeveLancarNaoEncontrado_QuandoAlterarUmUsuarioInexistente()
+    {
+        ResponderAosPapeis();
+        _keycloak.ResponderAdmin("*", $"users/{IdCarla}*", 404, new { error = "User not found" });
+        using var host = _keycloak.CriarHost();
+        var adapter = Adapter(host);
+        var cancelamento = TestContext.Current.CancellationToken;
+
+        var falhas = new[]
+        {
+            await Should.ThrowAsync<NotFoundException>(() => adapter.TrocarPerfilAsync(IdCarla, PerfilUsuario.Analista, cancelamento)),
+            await Should.ThrowAsync<NotFoundException>(() => adapter.DesativarAsync(IdCarla, cancelamento)),
+            await Should.ThrowAsync<NotFoundException>(() => adapter.ReativarAsync(IdCarla, cancelamento)),
+            await Should.ThrowAsync<NotFoundException>(() => adapter.RedefinirSenhaAsync(IdCarla, SenhaTemporaria, cancelamento)),
+            await Should.ThrowAsync<NotFoundException>(() => adapter.ExcluirAsync(IdCarla, cancelamento))
+        };
+
+        falhas.ShouldAllBe(falha => falha.Codigo == "usuarios.usuario_nao_encontrado" && falha.Message == "Usuário não encontrado.");
+        ChamadasA($"users/{IdCarla}/logout").ShouldBeEmpty();
+    }
+
     public void Dispose() => _keycloak.Dispose();
+
+    private void ResponderAosPapeis()
+    {
+        _keycloak.ResponderAdmin("GET", "roles/hub.admin", 200, new { id = "id-admin", name = "hub.admin", composite = true, clientRole = false });
+        _keycloak.ResponderAdmin("GET", "roles/hub.analista", 200, new { id = "id-analista", name = "hub.analista", composite = false, clientRole = false });
+    }
+
+    // Chamadas que mudam algo no usuário, na ordem em que chegaram, com o caminho relativo e o corpo.
+    private List<(string Metodo, string Caminho, string Corpo)> Escritas(string id) =>
+        _keycloak.ChamadasAdmin()
+            .Where(chamada => chamada.Method != "GET" && chamada.Path.StartsWith($"{KeycloakFalso.CaminhoAdmin}users/{id}", StringComparison.Ordinal))
+            .Select(chamada => (chamada.Method, chamada.Path[KeycloakFalso.CaminhoAdmin.Length..], chamada.Body ?? string.Empty))
+            .ToList();
 
     private void ResponderACriacao() =>
         _keycloak.Servidor.Given(Request.Create().WithPath(KeycloakFalso.CaminhoAdmin + "users").UsingPost())

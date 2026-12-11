@@ -105,25 +105,43 @@ public sealed class KeycloakUsuarioAdapter(
         return new ResultadoCriacaoUsuarioDto(id, PerfilAtribuido: true);
     }
 
-    public async Task EditarAsync(string id, string nome, string sobrenome, string email, CancellationToken cancellationToken)
-    {
-        var dados = new UserRepresentation { FirstName = nome, LastName = sobrenome, Email = email };
+    public Task EditarAsync(string id, string nome, string sobrenome, string email, CancellationToken cancellationToken) =>
+        EscreverAsync(
+            HttpMethod.Put, $"users/{Uri.EscapeDataString(id)}",
+            new UserRepresentation { FirstName = nome, LastName = sobrenome, Email = email }, cancellationToken);
 
-        using var resposta = await keycloak.EnviarAsync(HttpMethod.Put, $"users/{Uri.EscapeDataString(id)}", dados, cancellationToken);
-        await GarantirEscritaAsync(resposta, cancellationToken);
+    // O papel novo entra antes de o antigo sair: uma falha no meio deixa os dois (Administrador), nunca nenhum.
+    public async Task TrocarPerfilAsync(string id, PerfilUsuario perfil, CancellationToken cancellationToken)
+    {
+        var novo = await LerPapelAsync(UsuarioMapper.NomePapel(perfil), cancellationToken);
+        var antigo = await LerPapelAsync(
+            perfil == PerfilUsuario.Administrador ? UsuarioMapper.PapelAnalista : UsuarioMapper.PapelAdministrador, cancellationToken);
+
+        await EscreverAsync(HttpMethod.Post, $"users/{Uri.EscapeDataString(id)}/role-mappings/realm", new[] { novo }, cancellationToken);
+        await EscreverAsync(HttpMethod.Delete, $"users/{Uri.EscapeDataString(id)}/role-mappings/realm", new[] { antigo }, cancellationToken);
+        await EncerrarSessoesAsync(id, cancellationToken);
     }
 
-    public Task TrocarPerfilAsync(string id, PerfilUsuario perfil, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task DesativarAsync(string id, CancellationToken cancellationToken)
+    {
+        await EscreverAsync(HttpMethod.Put, $"users/{Uri.EscapeDataString(id)}", new UserRepresentation { Enabled = false }, cancellationToken);
+        await EncerrarSessoesAsync(id, cancellationToken);
+    }
 
-    public Task DesativarAsync(string id, CancellationToken cancellationToken) => throw new NotImplementedException();
+    public Task ReativarAsync(string id, CancellationToken cancellationToken) =>
+        EscreverAsync(HttpMethod.Put, $"users/{Uri.EscapeDataString(id)}", new UserRepresentation { Enabled = true }, cancellationToken);
 
-    public Task ReativarAsync(string id, CancellationToken cancellationToken) => throw new NotImplementedException();
+    public async Task RedefinirSenhaAsync(string id, string senhaTemporaria, CancellationToken cancellationToken)
+    {
+        await EscreverAsync(
+            HttpMethod.Put, $"users/{Uri.EscapeDataString(id)}/reset-password",
+            new CredentialRepresentation("password", senhaTemporaria, Temporary: true), cancellationToken);
+        await EncerrarSessoesAsync(id, cancellationToken);
+    }
 
-    public Task RedefinirSenhaAsync(string id, string senhaTemporaria, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
-
-    public Task ExcluirAsync(string id, CancellationToken cancellationToken) => throw new NotImplementedException();
+    // O Keycloak encerra as sessões do usuário excluído junto.
+    public Task ExcluirAsync(string id, CancellationToken cancellationToken) =>
+        EscreverAsync(HttpMethod.Delete, $"users/{Uri.EscapeDataString(id)}", null, cancellationToken);
 
     // Páginas de 100 até vir uma incompleta ou chegar ao máximo configurado.
     private async Task<(List<UserRepresentation> Usuarios, bool ChegouAoMaximo)> LerPaginasAsync(
@@ -170,14 +188,38 @@ public sealed class KeycloakUsuarioAdapter(
         return papeis is null ? null : UsuarioMapper.Converter(usuario, papeis.Select(papel => papel.Name).OfType<string>());
     }
 
-    private async Task AdicionarPapelAsync(string id, string papel, CancellationToken cancellationToken)
+    private async Task AdicionarPapelAsync(string id, string papel, CancellationToken cancellationToken) =>
+        await EscreverAsync(
+            HttpMethod.Post, $"users/{Uri.EscapeDataString(id)}/role-mappings/realm",
+            new[] { await LerPapelAsync(papel, cancellationToken) }, cancellationToken);
+
+    // O Keycloak só dá ou tira o papel com o id e o nome dele.
+    private async Task<RoleRepresentation> LerPapelAsync(string papel, CancellationToken cancellationToken)
     {
         var representacao = await LerAsync<RoleRepresentation>($"roles/{Uri.EscapeDataString(papel)}", cancellationToken)
             ?? throw new InvalidOperationException("O papel do perfil não existe no realm.");
 
-        using var resposta = await keycloak.EnviarAsync(
-            HttpMethod.Post, $"users/{Uri.EscapeDataString(id)}/role-mappings/realm",
-            new[] { new RoleRepresentation(representacao.Id, representacao.Name) }, cancellationToken);
+        return new RoleRepresentation(representacao.Id, representacao.Name);
+    }
+
+    // Último passo, de melhor esforço: se só ele falhar, a mudança já valeu e a sessão cai na renovação seguinte.
+    private async Task EncerrarSessoesAsync(string id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var resposta = await keycloak.EnviarAsync(HttpMethod.Post, $"users/{Uri.EscapeDataString(id)}/logout", null, cancellationToken);
+            if (!resposta.IsSuccessStatusCode)
+                logger.LogWarning("As sessões do usuário {Id} não foram encerradas (status {Status}).", id, (int)resposta.StatusCode);
+        }
+        catch (Exception excecao) when (excecao is not OperationCanceledException)
+        {
+            logger.LogWarning("As sessões do usuário {Id} não foram encerradas ({Falha}).", id, excecao.GetType().Name);
+        }
+    }
+
+    private async Task EscreverAsync(HttpMethod metodo, string caminho, object? corpo, CancellationToken cancellationToken)
+    {
+        using var resposta = await keycloak.EnviarAsync(metodo, caminho, corpo, cancellationToken);
         await GarantirEscritaAsync(resposta, cancellationToken);
     }
 

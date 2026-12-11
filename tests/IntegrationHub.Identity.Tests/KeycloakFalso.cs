@@ -48,10 +48,12 @@ public sealed class KeycloakFalso : IDisposable
             .RespondWith(Json(200, CorpoDoToken(segundo)));
     }
 
-    // Responde na Admin API ao método e caminho (relativo a /admin/realms/integrationhub/), com os parâmetros de query pedidos.
+    // Responde na Admin API ao método ("*" para qualquer um) e caminho (relativo a /admin/realms/integrationhub/), com os
+    // parâmetros de query pedidos.
     public void ResponderAdmin(string metodo, string caminho, int status, object? corpo = null, params (string Nome, string Valor)[] parametros)
     {
-        var requisicao = Request.Create().WithPath(CaminhoAdmin + caminho).UsingMethod(metodo);
+        var requisicao = Request.Create().WithPath(CaminhoAdmin + caminho);
+        requisicao = metodo == "*" ? requisicao.UsingAnyMethod() : requisicao.UsingMethod(metodo);
         foreach (var (nome, valor) in parametros)
             requisicao = requisicao.WithParam(nome, valor);
 
