@@ -234,7 +234,6 @@ public static class DependencyInjection
     private static void ConfigurarLimites(RateLimiterOptions opcoes, IConfiguration configuracao)
     {
         var porUsuario = configuracao.GetSection("Seguranca:RateLimit:PorUsuario");
-        var salesforce = configuracao.GetSection("Seguranca:RateLimit:Salesforce");
 
         opcoes.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
         opcoes.OnRejected = ResponderLimiteExcedidoAsync;
@@ -245,14 +244,6 @@ public static class DependencyInjection
                 TokenLimit = porUsuario.GetValue<int>("Limite"),
                 TokensPerPeriod = porUsuario.GetValue<int>("Reposicao"),
                 ReplenishmentPeriod = porUsuario.GetValue<TimeSpan>("PeriodoReposicao"),
-                QueueLimit = 0
-            }));
-
-        opcoes.AddPolicy(RateLimitPolicies.Salesforce, contexto =>
-            RateLimitPartition.GetFixedWindowLimiter(Particao(RateLimitPolicies.Salesforce, contexto), _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = salesforce.GetValue<int>("Limite"),
-                Window = salesforce.GetValue<TimeSpan>("Janela"),
                 QueueLimit = 0
             }));
     }

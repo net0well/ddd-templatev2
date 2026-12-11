@@ -5,7 +5,6 @@ using IntegrationHub.SharedKernel.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Polly;
 
 namespace IntegrationHub.Api.ErrorHandling;
 
@@ -15,7 +14,6 @@ public sealed class ProblemDetailsExceptionHandler(
     ILogger<ProblemDetailsExceptionHandler> logger) : IExceptionHandler
 {
     private const string DetalheDaConcorrencia = "O registro foi alterado por outra operação. Tente de novo.";
-    private const string DetalheDoSistemaExterno = "Não foi possível consultar o CRM no momento.";
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
@@ -51,8 +49,6 @@ public sealed class ProblemDetailsExceptionHandler(
             Problema(TitulosErro.RegraDeNegocioViolada, regra.Code, regra.Message)),
         ServiceUnavailableException indisponivel => (StatusCodes.Status503ServiceUnavailable,
             Problema(TitulosErro.SistemaExternoIndisponivel, indisponivel.Codigo, indisponivel.Message)),
-        HttpRequestException or ExecutionRejectedException => (StatusCodes.Status503ServiceUnavailable,
-            Problema(TitulosErro.SistemaExternoIndisponivel, CodigosErro.SistemaExternoIndisponivel, DetalheDoSistemaExterno)),
         _ => (StatusCodes.Status500InternalServerError,
             Problema(TitulosErro.ErroInterno, CodigosErro.ErroInterno, ambiente.IsDevelopment() ? exception.Message : null))
     };

@@ -6,8 +6,6 @@ public enum ErroExemplo
     Conflito,
     RegraDeNegocio,
     Concorrencia,
-    FalhaHttp,
-    ExecucaoRecusada,
     SistemaIndisponivel,
     Inesperado
 }

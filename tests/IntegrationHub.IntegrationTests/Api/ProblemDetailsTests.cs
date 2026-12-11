@@ -51,20 +51,6 @@ public sealed class ProblemDetailsTests(AppTeste app, Infraestrutura infraestrut
     }
 
     [Fact]
-    public async Task DeveResponder503_QuandoOSistemaExternoFalhar()
-    {
-        var falhaHttp = await ProblemaAsync(app.Host, "/teste/erros/FalhaHttp", 503);
-        var execucaoRecusada = await ProblemaAsync(app.Host, "/teste/erros/ExecucaoRecusada", 503);
-
-        foreach (var problema in new[] { falhaHttp, execucaoRecusada })
-        {
-            problema.GetProperty("codigo").GetString().ShouldBe("comum.sistema_externo_indisponivel");
-            problema.GetProperty("title").GetString().ShouldBe("Sistema externo indisponível");
-            problema.GetProperty("detail").GetString().ShouldBe("Não foi possível consultar o CRM no momento.");
-        }
-    }
-
-    [Fact]
     public async Task DeveResponder503ComOCodigoEOTextoDoSistema_QuandoOSistemaEstiverIndisponivel()
     {
         var problema = await ProblemaAsync(app.Host, "/teste/erros/SistemaIndisponivel", 503);
@@ -103,7 +89,7 @@ public sealed class ProblemDetailsTests(AppTeste app, Infraestrutura infraestrut
     public async Task DeveOmitirAMensagemInterna_QuandoOCorpoNaoPuderSerLidoForaDoDev()
     {
         await using var producao = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
-        string[] corposIlegiveis = ["{\"registros\":[{\"idCrm\":123}]}", "{\"registros\":\"x\"}"];
+        string[] corposIlegiveis = ["{\"registros\":[{\"idUsuario\":123}]}", "{\"registros\":\"x\"}"];
 
         foreach (var corpoIlegivel in corposIlegiveis)
         {
