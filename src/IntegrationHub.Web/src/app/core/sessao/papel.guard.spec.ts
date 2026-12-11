@@ -8,10 +8,10 @@ import { papelGuard } from './papel.guard';
 import { SessaoService } from './sessao.service';
 
 // Página protegida que, como a /rest, chama a Api assim que abre.
-@Component({ selector: 'ih-pagina-protegida-falsa', template: 'Status' })
+@Component({ selector: 'ih-pagina-protegida-falsa', template: 'Protegida' })
 class PaginaProtegidaFalsaComponent {
   constructor() {
-    inject(HttpClient).get('/api/v1/status').subscribe();
+    inject(HttpClient).get('/api/v1/protegida').subscribe();
   }
 }
 
@@ -27,7 +27,8 @@ describe('papelGuard', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([
-          { path: 'rest', canActivate: [papelGuard('hub.admin')], component: PaginaProtegidaFalsaComponent },
+          { path: 'do-admin', canActivate: [papelGuard('hub.admin')], component: PaginaProtegidaFalsaComponent },
+          { path: 'do-analista', canActivate: [papelGuard('hub.analista')], component: PaginaProtegidaFalsaComponent },
           { path: 'acesso-negado', component: AcessoNegadoFalsoComponent },
         ]),
       ],
@@ -49,26 +50,31 @@ describe('papelGuard', () => {
     await carga;
   }
 
-  it('deve mandar para acesso negado quem nao tem hub admin', async () => {
-    await entrarCom(['crm.leitura']);
+  it('deve mandar para acesso negado com o papel exigido quem nao tem o papel', async () => {
+    await entrarCom(['hub.analista']);
     const harness = await RouterTestingHarness.create();
 
-    const pagina = await harness.navigateByUrl('/rest');
+    const pagina = await harness.navigateByUrl('/do-admin');
+    const urlDoAdmin = TestBed.inject(Router).url;
+    await entrarCom([]);
+    await harness.navigateByUrl('/do-analista');
 
-    expect(TestBed.inject(Router).url).toBe('/acesso-negado');
+    expect(urlDoAdmin).toBe('/acesso-negado?papel=hub.admin');
+    expect(TestBed.inject(Router).url).toBe('/acesso-negado?papel=hub.analista');
     expect(pagina).toBeInstanceOf(AcessoNegadoFalsoComponent);
     expect(harness.routeNativeElement?.textContent).toBe('Acesso negado');
-    controle.expectNone('/api/v1/status');
+    // A página negada nem abre: nada chega à Api.
+    controle.expectNone('/api/v1/protegida');
   });
 
-  it('deve deixar entrar quem tem hub admin', async () => {
-    await entrarCom(['hub.admin']);
+  it('deve deixar entrar quem tem o papel', async () => {
+    await entrarCom(['hub.analista']);
     const harness = await RouterTestingHarness.create();
 
-    const pagina = await harness.navigateByUrl('/rest');
+    const pagina = await harness.navigateByUrl('/do-analista');
 
-    expect(TestBed.inject(Router).url).toBe('/rest');
+    expect(TestBed.inject(Router).url).toBe('/do-analista');
     expect(pagina).toBeInstanceOf(PaginaProtegidaFalsaComponent);
-    controle.expectOne('/api/v1/status').flush({});
+    controle.expectOne('/api/v1/protegida').flush({});
   });
 });

@@ -7,7 +7,7 @@ import { SessaoService } from './sessao.service';
 
 const sessaoDoAdmin: Sessao = {
   login: 'admin.teste',
-  papeis: ['hub.admin', 'crm.leitura'],
+  papeis: ['hub.admin', 'hub.analista'],
   ambiente: 'Development',
   intervaloDeAtualizacaoSegundos: 30,
   tokenAntiforgery: 'token-do-logout',
@@ -47,10 +47,10 @@ describe('SessaoService', () => {
 
   it('deve dizer se o usuario tem o papel', async () => {
     const carga = service.carregar();
-    http.expectOne('/bff/sessao').flush({ ...sessaoDoAdmin, papeis: ['crm.leitura'] });
+    http.expectOne('/bff/sessao').flush({ ...sessaoDoAdmin, papeis: ['hub.analista'] });
     await carga;
 
-    expect(service.temPapel('crm.leitura')).toBe(true);
+    expect(service.temPapel('hub.analista')).toBe(true);
     expect(service.temPapel('hub.admin')).toBe(false);
   });
 
