@@ -162,8 +162,11 @@ Papéis planejados das rotas novas: consultas da cópia local (`GET /contas`, `/
       (filtro, limite, download por outro usuário); painel sem sessão (login) e sem o papel (403).
 - [ ] App Angular: tela de exportações, para pedir a exportação de dados, acompanhar e baixar o CSV, habilitando o item
       "Exportações" do menu.
-- [ ] App Angular: tela de consulta dos lotes, habilitando o item "Lotes" do menu (em discussão: ver "Logs de erro no
-      app" nas decisões em aberto).
+- [ ] App Angular: tela de Lotes, habilitando o item "Lotes" do menu (mantida pelo usuário; detalhes a discutir no
+      início da Fase 3): lista com objeto, via, situação, total, processados, com falha, quem pediu e quando, e o
+      detalhe com as falhas registro a registro (`IdCrm` e mensagem do Salesforce), para quem precisa corrigir e
+      reenviar. Complementa os logs de erro: as falhas de um lote são, em geral, de negócio (um registro recusado), e
+      os logs cobrem as falhas técnicas.
 
 Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`, `GET /exportacoes` e o download) e
 `GET /atualizacoes-em-lote` com `hub.analista` ou `hub.admin`; `POST /<objeto>/atualizacoes-em-lote` e
@@ -267,7 +270,7 @@ Cobre dois tipos de problema, que podem ficar juntos ou separados (a decidir jun
 - **aplicação:** qualquer erro do próprio hub (exceção não tratada na Api, no Jobs ou no Bff, mensagem que vai para a
   DLQ, job do Hangfire que falha, erro de configuração na subida).
 
-Com isso, as telas de Sincronizações e Lotes talvez não sejam necessárias; a de Exportações fica (AD-051). O
+Com isso, a tela de Sincronizações talvez não seja necessária; as de Exportações (AD-051) e Lotes (AD-056) ficam. O
 acompanhamento dos jobs fica no painel do Hangfire.
 
 **Pesquisa antes da Fase 3**, para escolher a melhor forma junto com o usuário, sempre com pacote não comercial e
@@ -350,7 +353,7 @@ sem limite (prazo definido pelo usuário; configurável).
 | Tabelas do Wolverine e do Hangfire em produção: criadas na subida (exige permissão de DDL) ou por script aplicado pelo pipeline | Fase 5 |
 | Org Salesforce de produção e quem administra o usuário de integração | Antes da Fase 5 |
 | Como o Bff registra o armazenamento do Hangfire sem referenciar o `Infrastructure` (o Bff não referencia nenhum projeto de `src/`) | Fase 4, antes do painel |
-| **Logs de erro no app** (integração e aplicação): pesquisa, forma final das tabelas, da captura e da tela ([proposta acima](#proposta-logs-de-erro-no-app-integração-e-aplicação)) e se as telas de Sincronizações e Lotes deixam de existir | Início da Fase 3 |
+| **Logs de erro no app** (integração e aplicação): pesquisa, forma final das tabelas, da captura e da tela ([proposta acima](#proposta-logs-de-erro-no-app-integração-e-aplicação)) e se a tela de Sincronizações deixa de existir | Início da Fase 3 |
 | Auditoria das integrações: tabela única (quem - `sub` -, quando, ação, objeto, `IdCrm`, resultado e `traceId`, sem valores de campos pessoais), gravada pela atualização imediata, pelos lotes, pelo sincronismo manual, pelas exportações e pela gestão de usuários (criar usuário, dar e tirar papel), com a tela "Administração › Auditoria" no app só para `hub.admin` e a retenção definida na Fase 5; hoje só a `AtualizacaoEmLote` e a `Exportacao` guardam quem pediu, o sincronismo manual e a atualização imediata não guardam, e o sincronismo agendado é registrado na `ExecucaoSincronizacao` (gatilho `Agendado`, totais, erro e horários) | No início da gestão de usuários |
 | Plataforma de deploy (containers, Kubernetes, nuvem) | Fase 5 |
 | RabbitMQ em produção: gerenciado (CloudAMQP, Amazon MQ), Kubernetes (Cluster Operator) ou VMs; cluster de 3 nós ou nó único | Fase 5, junto com o deploy |
