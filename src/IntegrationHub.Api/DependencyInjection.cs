@@ -48,7 +48,7 @@ public static class DependencyInjection
             .AddSalesforceConnector()
             .AddInjectableServices(typeof(DependencyInjection).Assembly);
 
-        builder.Host.UseWolverine(opts => opts.ConfigurarWolverineComum());
+        builder.Host.UseWolverine(opts => opts.ConfigurarWolverineComum(builder.Configuration, builder.Environment));
 
         builder.Services.AddControllers().AddJsonOptions(opcoes => ConfigurarJson(opcoes.JsonSerializerOptions));
         builder.Services.AddApiVersioning(opcoes =>

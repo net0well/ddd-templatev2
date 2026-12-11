@@ -9,8 +9,11 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddPersistence(this IServiceCollection services, IConfiguration configuracao)
     {
-        services.AddDbContext<IntegrationHubDbContext>(opcoes => IntegrationHubDbContextOptions.Configurar(
-            opcoes, configuracao.GetConnectionString(IntegrationHubDbContextOptions.NomeDaConnectionString)));
+        // Opções singleton: o Wolverine monta o DbContext do handler com transação sem buscar no contêiner.
+        services.AddDbContext<IntegrationHubDbContext>(
+            opcoes => IntegrationHubDbContextOptions.Configurar(
+                opcoes, configuracao.GetConnectionString(IntegrationHubDbContextOptions.NomeDaConnectionString)),
+            optionsLifetime: ServiceLifetime.Singleton);
 
         return services.AddInjectableServices(typeof(DependencyInjection).Assembly);
     }

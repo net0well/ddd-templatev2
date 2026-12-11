@@ -1,6 +1,10 @@
 using Alba;
 using IntegrationHub.Api.HealthChecks;
+using IntegrationHub.Persistence.Context;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace IntegrationHub.IntegrationTests.Api;
@@ -49,13 +53,14 @@ public sealed class HealthTests(AppTeste app, Infraestrutura infraestrutura) : I
         ]);
     }
 
-    // PostgreSQL e RabbitMQ recusam a senha; o Keycloak falso não conhece o realm.
+    // PostgreSQL e RabbitMQ recusam a senha; o Keycloak falso não conhece o realm. A Api só sobe com o banco no ar (o
+    // Wolverine guarda as mensagens nele), então a senha errada vai só para a conexão do DbContext, que o health check usa.
     private Task<IAlbaHost> IniciarComDependenciasForaAsync(params string[] fora) =>
         AppTeste.IniciarAsync(infraestrutura, builder =>
         {
             if (fora.Contains(Dependencias.PostgreSql))
-                builder.UseSetting("ConnectionStrings:integrationhub-db",
-                    new NpgsqlConnectionStringBuilder(infraestrutura.ConnectionStringDoPostgres) { Password = SenhaErrada }.ConnectionString);
+                builder.ConfigureTestServices(services => services.ConfigureDbContext<IntegrationHubDbContext>(opcoes =>
+                    opcoes.UseNpgsql(new NpgsqlConnectionStringBuilder(infraestrutura.ConnectionStringDoPostgres) { Password = SenhaErrada }.ConnectionString)));
             if (fora.Contains(Dependencias.RabbitMq))
                 builder.UseSetting("ConnectionStrings:rabbitmq",
                     new UriBuilder(infraestrutura.ConnectionStringDoRabbitMq) { Password = SenhaErrada }.Uri.ToString());

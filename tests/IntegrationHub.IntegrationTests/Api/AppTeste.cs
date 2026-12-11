@@ -27,10 +27,14 @@ public sealed class AppTeste(Infraestrutura infraestrutura) : IAsyncLifetime
             await _host.DisposeAsync();
     }
 
-    public static async Task<IAlbaHost> IniciarAsync(Infraestrutura infraestrutura, Action<IWebHostBuilder>? configurar = null) =>
-        await AlbaHost.For<Program>(builder =>
+    // Cada host ganha um banco vazio: o Wolverine cria o schema dele na subida, e hosts em paralelo no mesmo banco colidiriam.
+    public static async Task<IAlbaHost> IniciarAsync(Infraestrutura infraestrutura, Action<IWebHostBuilder>? configurar = null)
+    {
+        var banco = await infraestrutura.CriarBancoAsync(TestContext.Current.CancellationToken);
+
+        return await AlbaHost.For<Program>(builder =>
         {
-            builder.UseSetting("ConnectionStrings:integrationhub-db", infraestrutura.ConnectionStringDoPostgres);
+            builder.UseSetting("ConnectionStrings:integrationhub-db", banco);
             builder.UseSetting("ConnectionStrings:rabbitmq", infraestrutura.ConnectionStringDoRabbitMq);
             builder.UseSetting("Autenticacao:Authority", infraestrutura.AuthorityDoKeycloak);
             builder.UseSetting("Autenticacao:Audience", TokenTeste.Audience);
@@ -53,4 +57,5 @@ public sealed class AppTeste(Infraestrutura infraestrutura) : IAsyncLifetime
             });
             configurar?.Invoke(builder);
         });
+    }
 }

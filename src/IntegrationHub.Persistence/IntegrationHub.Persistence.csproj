@@ -7,7 +7,10 @@
   <ItemGroup>
     <PackageReference Include="EFCore.NamingConventions" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <!-- Chega pelo WolverineFx.EntityFrameworkCore; a referência direta só fixa a versão do projeto, sem os props de build. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" ExcludeAssets="build;analyzers" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="WolverineFx.EntityFrameworkCore" />
   </ItemGroup>
 
 </Project>
