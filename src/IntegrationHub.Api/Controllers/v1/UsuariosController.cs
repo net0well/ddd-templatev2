@@ -1,6 +1,7 @@
 using Asp.Versioning;
 using IntegrationHub.Api.Authorization;
 using IntegrationHub.Application.Commands.Usuarios.CriarUsuario;
+using IntegrationHub.Application.Commands.Usuarios.EditarUsuario;
 using IntegrationHub.Application.Common.Pagination;
 using IntegrationHub.Application.Queries.Usuarios.ListarUsuarios;
 using IntegrationHub.Application.Queries.Usuarios.ObterUsuario;
@@ -40,5 +41,15 @@ public sealed class UsuariosController(IMessageBus bus) : ApiControllerBase
             new CriarUsuarioRequest(dto.Nome.Trim(), dto.Sobrenome.Trim(), dto.Email.Trim(), dto.Perfil, Autor), cancellationToken);
 
         return CreatedAtAction(nameof(Obter), new { id = criado.Id }, criado);
+    }
+
+    [HttpPut("{id}")]
+    [EndpointSummary("Edita o nome, o sobrenome e o e-mail (que é o login) do usuário no Keycloak")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<NoContentResult> Editar(string id, DadosUsuarioDto dto, CancellationToken cancellationToken)
+    {
+        await bus.InvokeAsync(new EditarUsuarioRequest(id, dto.Nome.Trim(), dto.Sobrenome.Trim(), dto.Email.Trim(), Autor), cancellationToken);
+
+        return NoContent();
     }
 }
