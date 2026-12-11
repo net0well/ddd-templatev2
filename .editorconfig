@@ -20,6 +20,10 @@ dotnet_diagnostic.IDE0161.severity = warning
 dotnet_style_namespace_match_folder = true:warning
 dotnet_diagnostic.IDE0130.severity = warning
 
+# Membro privado sem uso (IDE0051) ou só atribuído e nunca lido (IDE0052) quebra o build.
+dotnet_diagnostic.IDE0051.severity = error
+dotnet_diagnostic.IDE0052.severity = error
+
 # Migrations são geradas pelo dotnet ef: não recebem as regras de estilo do código escrito à mão.
 [src/IntegrationHub.Persistence/Migrations/*.cs]
 generated_code = true
