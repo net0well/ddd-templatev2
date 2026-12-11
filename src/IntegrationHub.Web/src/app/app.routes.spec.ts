@@ -13,6 +13,11 @@ const papelDeCadaRota: [string, string][] = [
   ['/usuarios', 'hub.admin'],
 ];
 
+// Resposta sem dados para a página que a rota abriu.
+function respostaVazia(url: string): object {
+  return url === '/api/v1/usuarios' ? { itens: [], pagina: 1, tamanhoPagina: 20, temProximaPagina: false } : {};
+}
+
 describe('routes', () => {
   let controle: HttpTestingController;
   let harness: RouterTestingHarness;
@@ -78,6 +83,18 @@ describe('routes', () => {
     controle.expectNone('/api/v1/status');
   });
 
+  it('deve negar usuarios ao analista sem chamar a api', async () => {
+    await entrarCom(['hub.analista']);
+
+    const tela = await abrir('/usuarios');
+
+    expect(url()).toBe('/acesso-negado?papel=hub.admin');
+    expect(tela.querySelector('h1')?.textContent).toBe('Acesso negado');
+    expect(tela.querySelector('ih-cartao-aviso code')?.textContent).toBe('hub.admin');
+    expect(tela.querySelector('ih-pagina-usuarios')).toBeNull();
+    controle.expectNone((pedido) => pedido.url.startsWith('/api/v1/usuarios'));
+  });
+
   it('deve declarar o papel de cada rota pelo guard', async () => {
     const filhasDoLayout = routes.find((rota) => rota.loadComponent)?.children ?? [];
     const semGuard = filhasDoLayout.filter((rota) => !rota.canActivate?.length);
@@ -96,7 +113,7 @@ describe('routes', () => {
       await abrir(caminho);
       vistas.push(`${caminho}: sem papel ${semPapel}, com ${papel} ${url()}`);
       // A página aberta pode chamar a Api; aqui só importa a rota.
-      controle.match(() => true).forEach((pedido) => pedido.flush({}));
+      controle.match(() => true).forEach((pedido) => pedido.flush(respostaVazia(pedido.request.url)));
     }
 
     expect(filhasDoLayout.filter((rota) => rota.canActivate?.length).map((rota) => `/${rota.path}`)).toEqual(

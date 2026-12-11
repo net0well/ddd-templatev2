@@ -1,5 +1,5 @@
 import { ProblemaApi } from '../../../shared/regras/problema-api';
-import { mensagemDoErro } from './mensagens-usuario';
+import { mensagemDaFalhaNaLista, mensagemDoErro } from './mensagens-usuario';
 
 function problema(status: number, codigo: string | null = null): ProblemaApi {
   return { status, codigo, erros: {} };
@@ -40,5 +40,18 @@ describe('mensagensUsuario', () => {
     ].map(mensagemDoErro);
 
     expect(mensagens).toEqual(mensagens.map(() => 'Não foi possível concluir a ação.'));
+  });
+
+  it('deve dar o texto do keycloak ou o da lista quando a lista falhar', () => {
+    const mensagens = [problema(503, 'usuarios.keycloak_indisponivel'), problema(500), problema(400), problema(0)].map(
+      mensagemDaFalhaNaLista,
+    );
+
+    expect(mensagens).toEqual([
+      'Não foi possível falar com o Keycloak. Tente de novo em alguns minutos.',
+      'Não foi possível carregar os usuários.',
+      'Não foi possível carregar os usuários.',
+      'Não foi possível carregar os usuários.',
+    ]);
   });
 });

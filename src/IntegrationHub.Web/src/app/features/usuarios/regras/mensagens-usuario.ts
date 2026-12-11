@@ -1,6 +1,7 @@
 import { ProblemaApi } from '../../../shared/regras/problema-api';
 
 const naoConcluida = 'Não foi possível concluir a ação.';
+const keycloakIndisponivel = 'Não foi possível falar com o Keycloak. Tente de novo em alguns minutos.';
 
 // Texto de cada trava, pelo código do 422.
 const travas = new Map([
@@ -18,8 +19,13 @@ export function mensagemDoErro(problema: ProblemaApi): string {
     case 422:
       return travas.get(problema.codigo ?? '') ?? naoConcluida;
     case 503:
-      return 'Não foi possível falar com o Keycloak. Tente de novo em alguns minutos.';
+      return keycloakIndisponivel;
     default:
       return naoConcluida;
   }
+}
+
+// Falha ao carregar a lista de usuários.
+export function mensagemDaFalhaNaLista(problema: ProblemaApi): string {
+  return problema.status === 503 ? keycloakIndisponivel : 'Não foi possível carregar os usuários.';
 }

@@ -13,7 +13,7 @@ public sealed partial class FrontEndTests
 
     private static readonly string[] PastasDaRaiz = ["core", "shared", "features"];
 
-    private static readonly string[] AreasAtuais = ["status", "avisos"];
+    private static readonly string[] AreasAtuais = ["status", "avisos", "usuarios"];
 
     private static readonly string[] ExtensoesDeTexto = [".cs", ".csproj", ".json", ".js", ".css", ".html", ".props"];
 
