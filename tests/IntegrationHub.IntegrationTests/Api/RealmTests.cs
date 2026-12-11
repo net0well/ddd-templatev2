@@ -114,6 +114,34 @@ public sealed class RealmTests
     }
 
     [Fact]
+    public async Task DeveUsarOEmailComoLogin_QuandoLerORealm()
+    {
+        using var realm = await LerORealmAsync();
+
+        var raiz = realm.RootElement;
+
+        raiz.GetProperty("registrationEmailAsUsername").GetBoolean().ShouldBeTrue();
+        raiz.GetProperty("loginWithEmailAllowed").GetBoolean().ShouldBeTrue();
+        raiz.GetProperty("duplicateEmailsAllowed").GetBoolean().ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task DeveMapearONomeCompletoNoEscopoProfile_QuandoLerORealm()
+    {
+        using var realm = await LerORealmAsync();
+
+        var nomeCompleto = realm.RootElement.GetProperty("clientScopes").EnumerateArray()
+            .Single(escopo => escopo.GetProperty("name").GetString() == "profile")
+            .GetProperty("protocolMappers").EnumerateArray()
+            .Single(mapper => mapper.GetProperty("name").GetString() == "full name");
+        var configuracao = nomeCompleto.GetProperty("config");
+
+        nomeCompleto.GetProperty("protocolMapper").GetString().ShouldBe("oidc-full-name-mapper");
+        configuracao.GetProperty("access.token.claim").GetString().ShouldBe("true");
+        configuracao.GetProperty("introspection.token.claim").GetString().ShouldBe("true");
+    }
+
+    [Fact]
     public async Task DeveTerNomeExibidoEPortugues_QuandoLerORealm()
     {
         using var realm = await LerORealmAsync();

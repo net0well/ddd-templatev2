@@ -55,6 +55,16 @@ public sealed class RealmImportadoTests(KeycloakTeste keycloak) : IClassFixture<
         PapeisDoHub(token).ShouldBe(["hub.analista"]);
     }
 
+    [Fact]
+    public async Task DeveTrazerONomeCompletoNoToken_QuandoPedirOTokenAoKeycloak()
+    {
+        var token = await keycloak.PedirTokenDoUsuarioAsync("admin.teste", TestContext.Current.CancellationToken);
+
+        using var conteudo = Conteudo(token);
+
+        conteudo.RootElement.GetProperty("name").GetString().ShouldBe("Admin Teste");
+    }
+
     // Os papéis do realm no token, sem os padrões do Keycloak (offline_access, uma_authorization e default-roles-*).
     private static List<string?> PapeisDoHub(string token)
     {
