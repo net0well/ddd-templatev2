@@ -48,6 +48,16 @@ public sealed class KeycloakFalso : IDisposable
             .RespondWith(Json(200, CorpoDoToken(segundo)));
     }
 
+    // Responde na Admin API ao método e caminho (relativo a /admin/realms/integrationhub/), com os parâmetros de query pedidos.
+    public void ResponderAdmin(string metodo, string caminho, int status, object? corpo = null, params (string Nome, string Valor)[] parametros)
+    {
+        var requisicao = Request.Create().WithPath(CaminhoAdmin + caminho).UsingMethod(metodo);
+        foreach (var (nome, valor) in parametros)
+            requisicao = requisicao.WithParam(nome, valor);
+
+        _servidor.Given(requisicao).RespondWith(corpo is null ? Response.Create().WithStatusCode(status) : Json(status, corpo));
+    }
+
     public void ResponderAoTokenComStatus(int status, object corpo) =>
         _servidor.Given(Request.Create().WithPath(CaminhoDoToken).UsingPost()).RespondWith(Json(status, corpo));
 
@@ -68,13 +78,14 @@ public sealed class KeycloakFalso : IDisposable
             .Single();
 
     // Host do Development com a gestão de usuários apontada para este Keycloak falso (ou para outro endereço).
-    public IHost CriarHost(ColetorLogs? logs = null, string? urlBase = null)
+    public IHost CriarHost(ColetorLogs? logs = null, string? urlBase = null, int maximoUsuarios = 1000)
     {
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = Environments.Development });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             [$"{KeycloakOptions.Secao}:UrlBase"] = urlBase ?? Url,
-            [$"{KeycloakOptions.Secao}:ClientSecret"] = ClientSecret
+            [$"{KeycloakOptions.Secao}:ClientSecret"] = ClientSecret,
+            [$"{KeycloakOptions.Secao}:MaximoUsuarios"] = $"{maximoUsuarios}"
         });
         if (logs is not null)
             builder.Logging.AddProvider(logs);
