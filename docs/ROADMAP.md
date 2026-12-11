@@ -37,16 +37,18 @@ precisa existir como referência, fica um exemplo só (como a mensageria, abaixo
 
 ## Fase 1: Núcleo, persistência e API base
 
-- [x] `SharedKernel` (`Entity`, regras e exceções de domínio) e `Domain/Crm` (`ObjetoCrm`), com nada solto na raiz dos
-      projetos ([ADR-0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md)).
+- [x] `SharedKernel` (`Entity`, regras e exceções de domínio) e `Domain/Crm` (`ObjetoCrm`, retirado sem uso na gestão
+      de usuários; volta na Fase 3), com nada solto na raiz dos projetos
+      ([ADR-0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md)).
 - [x] `Persistence`: `IntegrationHubDbContext`, `SchemaHelper`, `LikeHelper`, factory (com as mesmas opções do runtime).
 - [x] `Api`:
-  - autenticação Keycloak, policies (`crm.leitura`, `crm.atualizacao`, `crm.sincronizacao`, `crm.exportacao` e
-    `hub.admin`), rate limit (429), CORS, forwarded headers e ProblemDetails;
+  - autenticação Keycloak, policies (os papéis por assunto da época e o `hub.admin`, trocados por `hub.analista` e
+    `hub.admin` na gestão de usuários), rate limit (429), CORS, forwarded headers e ProblemDetails;
   - versionamento e Swagger por ambiente;
   - telemetria e health checks anônimos (`/alive` e `/health`);
   - `GET /api/v1/status` ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)).
-- [x] `Application/Common`: exceções, `PagedResponse`, `RuleBuilderExtensions`, options, FluentValidation em pt-BR.
+- [x] `Application/Common`: exceções, `PagedResponse`, `RuleBuilderExtensions`, options, FluentValidation em pt-BR (o
+      que ficou sem uso saiu na gestão de usuários; cada fase recria o que precisar).
 
 ## Página de status (projeto Web)
 
@@ -89,22 +91,30 @@ Funcionalidade própria, antes da gestão de usuários ([ADR-0040](adr/0040-fron
 
 ## Gestão de usuários e permissões (app Angular e Api)
 
-Próxima funcionalidade, com as telas no app Angular e protótipo no mesmo visual.
+Funcionalidade própria, depois do front-end em Angular, com as telas no app e protótipo no mesmo visual
+([ADR-0041](adr/0041-gestao-de-usuarios-papeis-e-auditoria.md)).
 
-- [ ] Telas de usuários no app Angular, só para `hub.admin`: listar, ver, criar usuário e dar papéis, pela API de
-      administração do Keycloak com uma conta de serviço restrita ao realm; habilita o item "Usuários" do menu.
-- [ ] Bootstrap seguro do primeiro `hub.admin` em produção: na subida, se nenhum usuário do realm tiver o papel, o hub
-      cria um com o e-mail da configuração e uma senha temporária do cofre de segredos, e o Keycloak obriga a troca no
-      primeiro login. Idempotente. Nunca o `admin.teste` nem o `consulta.teste`, que ficam só no realm do dev.
-- [ ] Papéis simplificados para dois: `hub.admin` (tudo: status, Swagger, Hangfire, usuários e as operações que alteram
-      dados) e `hub.analista` (só leitura: a `/rest`, os dados de integração e a exportação de relatórios). Os papéis
-      `crm.*` saem do realm, da Api, dos testes e dos docs. A decidir no início: se o `hub.admin` inclui tudo o que o
-      `hub.analista` pode, clientes de máquina e exportação de dados pessoais.
-- [ ] Papel definitivo de cada rota da Api, do Bff e das telas do app, com a tabela de
-      [SEGURANCA.md](SEGURANCA.md#1-keycloak) refeita.
-- [ ] Análise de código morto da solução (tipos, membros, policies, options e testes sem uso, como as policies e
-      constantes `crm.*` e helpers sem chamador), com cada remoção provada pelo build e pelos testes, e os testes
-      ajustados sem perder cobertura de comportamento.
+- [x] Dois papéis: `hub.analista` (status, consultas, acompanhamento e exportações; não altera nada) e `hub.admin`,
+      composto, que inclui o `hub.analista` e dá também alterar dados, o Swagger, o Hangfire, os usuários e a auditoria.
+      Os papéis por assunto saíram do realm, da Api, do Bff, do app, dos testes e dos docs. Clientes de máquina ficam de
+      fora por enquanto.
+- [x] Papel de cada rota da Api, do Bff e das telas do app, hoje e nas Fases 2 a 4, na tabela de
+      [SEGURANCA.md](SEGURANCA.md#1-keycloak): a `/rest` e o `GET /api/v1/status` passaram ao `hub.analista`, o repasse
+      do Bff exige o `hub.analista` e deixa o papel de cada rota para a Api, e o "Acesso negado" diz o papel que falta.
+- [x] Telas de usuários no app, só para `hub.admin`: listar com busca, ver, criar com senha temporária (mostrada uma
+      vez), editar nome e e-mail, trocar o perfil, desativar, reativar, redefinir a senha e excluir, pela Admin API do
+      Keycloak com uma conta de serviço restrita (`manage-users` e `view-realm`) que só a Api tem, no projeto
+      `IntegrationHub.Identity`; travas contra tirar o próprio acesso e o último administrador ativo; o e-mail como
+      login.
+- [x] Auditoria: tabela `registros_auditoria` com cada ação na gestão de usuários (sucesso e falha), gravada pelo
+      `RegistrarAuditoriaRequest`, e a tela "Auditoria" do app, só para `hub.admin`.
+- [x] Persistência e transação automática do Wolverine em uso (schema `wolverine`), sem o RabbitMQ; a Api passa a
+      depender do PostgreSQL na subida.
+- [x] Primeiro administrador: na subida, se nenhum usuário ativo do realm tiver o `hub.admin`, a Api cria (ou reativa)
+      o do e-mail da configuração, com a senha temporária do cofre, e o Keycloak obriga a troca no primeiro login.
+      Idempotente. Nunca os usuários de teste, que ficam só no realm do dev.
+- [x] Código morto removido (papéis antigos, options, helpers e exceções sem chamador da base das Fases 2 a 4), cada
+      remoção provada pelo build e pelos testes; as próximas fases recriam o que precisarem, a partir destes docs.
 
 ## Fase 2: Conector Salesforce, consultas na hora e atualização imediata
 
@@ -114,11 +124,15 @@ Próxima funcionalidade, com as telas no app Angular e protótipo no mesmo visua
 - [ ] Ports, adapters e endpoints de leads, casos e produtos/preços (200, 404, 400 de página, 503).
 - [ ] Atualização imediata (`PATCH`) de contas, contatos e oportunidades (204, 404, 422, 503).
 - [ ] Testes de conector com WireMock (token, SOQL, escape, `PATCH`, resiliência).
+- [ ] Recriar o que saiu sem uso e a fase usa: a política de limite das rotas que gastam cota do Salesforce, a exceção
+      da recusa do Salesforce (422), as validações do CRM (`IdCrm()`, `TextoAlteravel`, limite de página) e o 503 com o
+      código do Salesforce (`ServiceUnavailableException` traduzida num `DelegatingHandler` do conector).
+- [ ] Atualização imediata gravada na auditoria, no padrão da gestão de usuários.
 - [ ] Sem health check do Salesforce: o conector não entra no `/health` nem nas dependências do `GET /api/v1/status`
       (gastaria cota de API a cada verificação); o status só o lista em `conectores`.
 
-Papéis planejados das rotas novas (os definitivos saem da gestão de usuários): consultas de leads, casos e produtos com
-`hub.analista` ou `hub.admin`; `PATCH` de contas, contatos e oportunidades com `hub.admin`.
+Papéis das rotas novas ([SEGURANCA.md](SEGURANCA.md#1-keycloak)): consultas de leads, casos e produtos com
+`hub.analista` (que o `hub.admin` inclui); `PATCH` de contas, contatos e oportunidades com `hub.admin`.
 
 ## Fase 3: Filas e sincronismo
 
@@ -129,11 +143,13 @@ Papéis planejados das rotas novas (os definitivos saem da gestão de usuários)
 > sincronismo pela fila, serão revistos no estudo.
 
 - [ ] `Infrastructure`: Wolverine com RabbitMQ, filas quorum, DLQ, políticas de erro, circuit breaker e consumidor único
-      nas filas de sincronismo.
+      nas filas de sincronismo (a persistência e a transação já estão em uso desde a gestão de usuários).
 - [ ] Processos separados por papel ([proposta abaixo](#proposta-processos-api-workers-e-scheduler)): `Workers`
       consumindo as filas e o atual `Jobs` renomeado para `Scheduler`, só com o Hangfire.
 - [ ] Entidades `Conta`, `Contato`, `Oportunidade` e `ExecucaoSincronizacao`, com configurações, repositórios, queries e
-      a migration.
+      a migration; o `ObjetoCrm`, o `SincronismoOptions` e as constantes das tabelas (e do schema do Hangfire) no
+      `SchemaHelper` voltam com elas.
+- [ ] Sincronismo manual gravado na auditoria.
 - [ ] Leitura incremental nos adapters; `Sincronizar<Objetos>`, `Gravar<Objetos>Sincronizadas` e
       `ConcluirSincronizacaoDe<Objetos>`; sincronização completa.
 - [ ] Endpoints: `POST /<objeto>/sincronizacoes`, `GET /sincronizacoes`, consultas da cópia local.
@@ -142,8 +158,8 @@ Papéis planejados das rotas novas (os definitivos saem da gestão de usuários)
 - [ ] App Angular: tela de consulta das execuções de sincronismo, habilitando o item "Sincronizações" do menu (em
       discussão: ver "Logs de erro no app" nas decisões em aberto).
 
-Papéis planejados das rotas novas: consultas da cópia local (`GET /contas`, `/contatos`, `/oportunidades`) e
-`GET /sincronizacoes` com `hub.analista` ou `hub.admin`; `POST /<objeto>/sincronizacoes` com `hub.admin`.
+Papéis das rotas novas: consultas da cópia local (`GET /contas`, `/contatos`, `/oportunidades`) e `GET /sincronizacoes`
+com `hub.analista`; `POST /<objeto>/sincronizacoes` com `hub.admin`.
 
 ## Fase 4: Lotes, exportações e jobs do Hangfire
 
@@ -157,7 +173,9 @@ Papéis planejados das rotas novas: consultas da cópia local (`GET /contas`, `/
 - [ ] Endpoints `POST /<objeto>/atualizacoes-em-lote` (Collections), `POST /<objeto>/atualizacoes-em-massa` (Bulk) e
       `GET /atualizacoes-em-lote` (com falhas).
 - [ ] Fila `enviar-atualizacao-em-lote`, `AcompanharAtualizacoesEmLoteJob`, envio interrompido e expiração.
-- [ ] `Exportacao` com a migration, `IGeradorCsv`, fila `gerar-exportacao`, endpoints e `ExpirarExportacoesJob`.
+- [ ] `Exportacao` com a migration, `IGeradorCsv`, fila `gerar-exportacao`, endpoints e `ExpirarExportacoesJob`; o
+      `AtualizacoesEmLoteOptions` e o `ExportacoesOptions` voltam com os lotes e as exportações.
+- [ ] Lotes e exportações gravados na auditoria.
 - [ ] Testes: lote por Collections e por Bulk (concluído, com falhas, rejeitado, interrompido, expirado); exportação
       (filtro, limite, download por outro usuário); painel sem sessão (login) e sem o papel (403).
 - [ ] App Angular: tela de exportações, para pedir a exportação de dados, acompanhar e baixar o CSV, habilitando o item
@@ -168,9 +186,9 @@ Papéis planejados das rotas novas: consultas da cópia local (`GET /contas`, `/
       reenviar. Complementa os logs de erro: as falhas de um lote são, em geral, de negócio (um registro recusado), e
       os logs cobrem as falhas técnicas.
 
-Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`, `GET /exportacoes` e o download) e
-`GET /atualizacoes-em-lote` com `hub.analista` ou `hub.admin`; `POST /<objeto>/atualizacoes-em-lote` e
-`/atualizacoes-em-massa` com `hub.admin`; painel do Hangfire com `hub.admin`.
+Papéis das rotas novas: exportações (`POST /<objeto>/exportacoes`, `GET /exportacoes` e o download) e
+`GET /atualizacoes-em-lote` com `hub.analista`; `POST /<objeto>/atualizacoes-em-lote` e `/atualizacoes-em-massa` com
+`hub.admin`; painel do Hangfire com `hub.admin`.
 
 ## Fase 5: Endurecimento
 
@@ -184,8 +202,11 @@ Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`,
 - [ ] CI: build, testes, testes de arquitetura, build, lint, `knip` e testes do app Angular, script idempotente de
       migrations e pacotes vulneráveis (NuGet e npm).
 - [ ] Produção: HTTPS, restrição de rede do `/hangfire` e do `/health` (só a rede interna), `AllowedHosts` com o domínio
-      real, org e usuário de integração de produção, retenção (logs, DLQ,
-      histórico do Hangfire, execuções, lotes e exportações).
+      real, org e usuário de integração de produção, retenção (logs, DLQ, histórico do Hangfire, execuções, lotes,
+      exportações e auditoria).
+- [ ] Gestão de usuários em produção: o client `integrationhub-gestao-usuarios` no Keycloak de produção, com o secret no
+      cofre e a troca periódica; o `Bootstrap:*` no cofre; a Api chamando o Keycloak pelo mesmo endereço do token (a
+      audiência da Admin API depende dele); os eventos de administração do Keycloak sem a representação do usuário.
 - [ ] Bff em produção: chaves do Data Protection compartilhadas (várias instâncias e reinício do container), cabeçalhos
       de segurança, HSTS e CSP completa (cobrindo o app e a tela do Swagger em `/swagger`, com o `frame-ancestors 'self'`
       que o app e a `/erro` já têm e a `/swagger` ainda não), `AllowedHosts` com o domínio do Bff, as
@@ -205,8 +226,9 @@ Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`,
 - Tabela nova declarada no `SchemaHelper`, com mapeamento em `Configurations/`.
 - Migration gerada quando muda o banco, e nunca aplicada fora do ambiente local.
 - Nenhuma chamada nova ao Salesforce sem pensar no custo de cota.
-- Toda rota nova ou alterada (Api, Bff ou tela do app) com a policy do papel que exige, o papel no realm e na tabela do
-  [SEGURANCA.md](SEGURANCA.md#1-keycloak), e teste de 401 e 403.
+- Toda rota nova ou alterada (Api, Bff ou tela do app) com a policy do papel que exige (`hub.analista` ou `hub.admin`), na
+  tabela do [SEGURANCA.md](SEGURANCA.md#1-keycloak), e teste de 401 e 403.
+- Ação que muda dado a pedido de uma pessoa gravada na auditoria.
 - Mudança no front-end com o build, o lint, o `knip` e os testes do Angular verdes, sem warnings.
 - [Checklist de revisão](GUIA-DE-IMPLEMENTACAO.md#12-checklist-de-revisão) cumprido.
 - Documentação e ADR atualizados quando a decisão muda.
@@ -270,7 +292,7 @@ Cobre dois tipos de problema, que podem ficar juntos ou separados (a decidir jun
 - **aplicação:** qualquer erro do próprio hub (exceção não tratada na Api, no Jobs ou no Bff, mensagem que vai para a
   DLQ, job do Hangfire que falha, erro de configuração na subida).
 
-Com isso, a tela de Sincronizações talvez não seja necessária; as de Exportações (AD-051) e Lotes (AD-056) ficam. O
+Com isso, a tela de Sincronizações talvez não seja necessária; as de Exportações e Lotes ficam. O
 acompanhamento dos jobs fica no painel do Hangfire.
 
 **Pesquisa antes da Fase 3**, para escolher a melhor forma junto com o usuário, sempre com pacote não comercial e
@@ -354,7 +376,6 @@ sem limite (prazo definido pelo usuário; configurável).
 | Org Salesforce de produção e quem administra o usuário de integração | Antes da Fase 5 |
 | Como o Bff registra o armazenamento do Hangfire sem referenciar o `Infrastructure` (o Bff não referencia nenhum projeto de `src/`) | Fase 4, antes do painel |
 | **Logs de erro no app** (integração e aplicação): pesquisa, forma final das tabelas, da captura e da tela ([proposta acima](#proposta-logs-de-erro-no-app-integração-e-aplicação)) e se a tela de Sincronizações deixa de existir | Início da Fase 3 |
-| Auditoria das integrações: tabela única (quem - `sub` -, quando, ação, objeto, `IdCrm`, resultado e `traceId`, sem valores de campos pessoais), gravada pela atualização imediata, pelos lotes, pelo sincronismo manual, pelas exportações e pela gestão de usuários (criar usuário, dar e tirar papel), com a tela "Administração › Auditoria" no app só para `hub.admin` e a retenção definida na Fase 5; hoje só a `AtualizacaoEmLote` e a `Exportacao` guardam quem pediu, o sincronismo manual e a atualização imediata não guardam, e o sincronismo agendado é registrado na `ExecucaoSincronizacao` (gatilho `Agendado`, totais, erro e horários) | No início da gestão de usuários |
 | Plataforma de deploy (containers, Kubernetes, nuvem) | Fase 5 |
 | RabbitMQ em produção: gerenciado (CloudAMQP, Amazon MQ), Kubernetes (Cluster Operator) ou VMs; cluster de 3 nós ou nó único | Fase 5, junto com o deploy |
 | Grafana auto-hospedado ou Grafana Cloud | Fase 5 |

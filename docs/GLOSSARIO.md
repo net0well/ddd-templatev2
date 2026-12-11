@@ -8,16 +8,17 @@ acrescente-o aqui.
 | Termo | Significado no projeto |
 |---|---|
 | **Hexagonal (ports e adapters)** | O núcleo (`SharedKernel`, `Domain` e `Application`) não conhece tecnologia. Ele declara **ports** (interfaces) e o mundo de fora entra e sai por **adapters** (controllers, jobs, banco, Salesforce) |
-| **Port** | Interface que o núcleo usa para falar com algo de fora. Ex.: `ICrmLeadPort` (Salesforce), `IContaRepository` (banco). Fica no `Application/Ports`, no `Application/Abstractions` ou no `Domain` |
-| **Adapter** | Implementação de um port com uma tecnologia. Ex.: `SalesforceLeadAdapter` (HTTP + SOQL), `ContaRepository` (EF Core) |
+| **Port** | Interface que o núcleo usa para falar com algo de fora. Ex.: `IUsuarioPort` (Keycloak), `ICrmLeadPort` (Salesforce), `IRegistroAuditoriaRepository` (banco). Fica no `Application/Ports`, no `Application/Abstractions` ou no `Domain` |
+| **Adapter** | Implementação de um port com uma tecnologia. Ex.: `KeycloakUsuarioAdapter` (Admin API do Keycloak), `SalesforceLeadAdapter` (HTTP + SOQL), `RegistroAuditoriaRepository` (EF Core) |
 | **Domínio** | Entidades e regras de negócio, sem dependência de pacote nenhum |
 | **SharedKernel** | Projeto com a base do domínio, usada por todas as entidades: `Entity`, `IBusinessRule` e as exceções de domínio. Não tem pacote nem referência ([ADR-0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md)) |
 | **Health checks** | Rotas anônimas que a plataforma consulta: `/alive` (o processo responde) e `/health` (PostgreSQL, RabbitMQ e Keycloak respondem), só com `Healthy` ou `Unhealthy` |
-| **Status da aplicação** | `GET /api/v1/status`: aplicação, ambiente, versão com o commit, data do build, situação de cada dependência (`Conectado` ou `Erro`) e os conectores instalados. Só com o papel `hub.admin` |
+| **Status da aplicação** | `GET /api/v1/status`: aplicação, ambiente, versão com o commit, data do build, situação de cada dependência (`Conectado` ou `Erro`) e os conectores instalados. Com o papel `hub.analista` |
 | **Conectores (no status)** | Lista `conectores` do status: os conectores ligados à Api, tirados dos assemblies `IntegrationHub.Connectors.<Nome>`, sem health check e sem chamar o sistema externo |
-| **`hub.admin`** | Papel do Keycloak para a parte administrativa: status, tela do Swagger do Bff (em `Development` e `Production`) e painel do Hangfire (Fase 4). Não dá acesso aos dados do CRM |
+| **`hub.analista`** | Papel do Keycloak de quem só lê: status, consultas dos dados de integração, acompanhamento das execuções e dos lotes e exportações. Não altera nada ([ADR-0041](adr/0041-gestao-de-usuarios-papeis-e-auditoria.md)) |
+| **`hub.admin`** | Papel composto do Keycloak: inclui o `hub.analista` e dá também alterar dados, a tela do Swagger do Bff, o painel do Hangfire, a gestão de usuários e a auditoria. O token de quem o tem traz os dois papéis |
 | **BFF** | *Backend for frontend*: o `IntegrationHub.Bff`, terceiro processo, host sem telas que faz o login no Keycloak, guarda a sessão em cookie, entrega o app Angular e repassa as chamadas dele para a Api com o token do usuário, que nunca vai para o navegador; serve também a tela do Swagger e, na Fase 4, o painel do Hangfire ([ADR-0040](adr/0040-front-end-angular-com-bff.md)) |
-| **App Angular** | `IntegrationHub.Web`, o front-end: página `/rest` com o status, menu, tema e páginas de aviso. Roda no navegador e fala só com o Bff ([ADR-0040](adr/0040-front-end-angular-com-bff.md)) |
+| **App Angular** | `IntegrationHub.Web`, o front-end: página `/rest` com o status, usuários, auditoria, menu, tema e páginas de aviso. Roda no navegador e fala só com o Bff ([ADR-0040](adr/0040-front-end-angular-com-bff.md)) |
 | **Sessão do app** | `GET /bff/sessao`: login, papéis, ambiente, intervalo de atualização, token antiforgery do logout e links de observabilidade (a URL só para `hub.admin`), carregados uma vez na subida do app |
 | **Repasse** | No Bff, a passagem das chamadas do app e da tela do Swagger para a Api (YARP), com o token do usuário no lugar do cookie |
 | **Entidade** | Classe do domínio com identidade (`Id`) e métodos que mudam o estado respeitando as regras. Ex.: `Conta`, `AtualizacaoEmLote` |
@@ -27,6 +28,19 @@ acrescente-o aqui.
 | **DTO** | Record só com dados, usado na API e nos ports de consulta. Fica em `TransferObjects/<Assunto>/` |
 | **CQRS (aqui)** | Separação simples entre escrever (repositório + entidade) e ler (query service + DTO), com o mesmo banco |
 | **Mediator** | O `IMessageBus` do Wolverine usado para chamar um caso de uso **na hora** (`InvokeAsync`), sem fila |
+| **Identity** | O projeto `IntegrationHub.Identity`: o adapter da Admin API do Keycloak para a gestão de usuários, com a estrutura de um conector, mas fora da lista de conectores. Só a Api o referencia ([ADR-0041](adr/0041-gestao-de-usuarios-papeis-e-auditoria.md)) |
+
+## Usuários e acesso
+
+| Termo | Significado no projeto |
+|---|---|
+| **Perfil** | O acesso de um usuário na língua do hub (`PerfilUsuario`): **Administrador** (tem o `hub.admin`), **Analista** (só o `hub.analista`) ou **Sem perfil** (nenhum dos dois). A tela de usuários dá e troca o perfil; o adapter traduz para os papéis do Keycloak |
+| **Conta de serviço** | O usuário técnico do client confidencial `integrationhub-gestao-usuarios`, com que a Api chama a Admin API do Keycloak: só os papéis `manage-users` e `view-realm` e o escopo `kc-admin-api`. O secret dela fica só na Api |
+| **Senha temporária** | Senha forte que o hub gera ao criar um usuário ou redefinir a senha, mostrada uma única vez ao administrador; o Keycloak obriga a troca no primeiro login. Nunca vai para log, banco ou auditoria |
+| **Administrador inicial** | O primeiro `hub.admin`, criado (ou reativado) pela Api na subida quando o realm não tem nenhum `hub.admin` ativo, com o e-mail de `Bootstrap:EmailAdministrador` e a senha temporária de `Bootstrap:SenhaTemporaria`. O autor na auditoria é "Sistema (subida)" |
+| **Trava de acesso** | Regra que recusa (422) tirar o próprio acesso ou tirar, desativar ou excluir o último `hub.admin` ativo |
+| **Auditoria** | Trilha de quem fez o quê no hub: a tabela `registros_auditoria` (quando, ação, autor, alvo como estava na hora, resultado `Sucesso` ou `Falha`, campos alterados sem valores, perfil dado e `traceId`), gravada só pelo `RegistrarAuditoriaRequest`, e a tela "Auditoria" do app, só para `hub.admin` |
+| **Login pelo e-mail** | No realm, o e-mail é o login (`registrationEmailAsUsername`): trocar o e-mail troca o login, e os usuários de teste entram como `admin.teste@integrationhub.local` e `consulta.teste@integrationhub.local` |
 
 ## Mensageria e processamento
 
