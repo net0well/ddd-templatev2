@@ -67,7 +67,7 @@ public sealed class ProblemDetailsExceptionHandler(
             .GroupBy(erro => NomeEmCamelCase(erro.PropertyName))
             .ToDictionary(grupo => grupo.Key, grupo => grupo.Select(erro => erro.ErrorMessage).ToArray());
 
-    // "Registros[3].IdCrm" vira "registros[3].idCrm", no mesmo formato do JSON.
+    // "Registros[3].IdUsuario" vira "registros[3].idUsuario", no mesmo formato do JSON.
     private static string NomeEmCamelCase(string propriedade) =>
         string.Join('.', propriedade.Split('.').Select(JsonNamingPolicy.CamelCase.ConvertName));
 }
