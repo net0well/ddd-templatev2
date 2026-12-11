@@ -1,4 +1,4 @@
-import { rotuloAcao, rotuloCampos, rotuloResultado } from './rotulos-auditoria';
+import { acoesAuditoria, rotuloAcao, rotuloCampos, rotuloResultado } from './rotulos-auditoria';
 
 describe('rotulosAuditoria', () => {
   it('deve rotular cada acao', () => {
@@ -12,6 +12,18 @@ describe('rotulosAuditoria', () => {
       'Reativar',
       'Redefinir senha',
       'Excluir',
+    ]);
+  });
+
+  it('deve oferecer as sete acoes no filtro na ordem da gestao de usuarios', () => {
+    expect(acoesAuditoria.map(({ valor, rotulo }) => `${valor}:${rotulo}`)).toEqual([
+      'Criar:Criar',
+      'Editar:Editar',
+      'TrocarPerfil:Trocar perfil',
+      'Desativar:Desativar',
+      'Reativar:Reativar',
+      'RedefinirSenha:Redefinir senha',
+      'Excluir:Excluir',
     ]);
   });
 

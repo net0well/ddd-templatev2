@@ -12,6 +12,12 @@ const rotulosAcao: Record<AcaoAuditoria, string> = {
   Excluir: 'Excluir',
 };
 
+// Opções do filtro de ação, na ordem acima.
+export const acoesAuditoria = (Object.keys(rotulosAcao) as AcaoAuditoria[]).map((valor) => ({
+  valor,
+  rotulo: rotulosAcao[valor],
+}));
+
 const rotulosCampo: Record<string, string> = { nome: 'nome', sobrenome: 'sobrenome', email: 'e-mail' };
 
 // Com o perfil dado, quando o registro tem: "Trocar perfil → Administrador".

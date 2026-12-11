@@ -1,6 +1,32 @@
-import { limitesUtc, periodoPadrao } from './periodo-auditoria';
+import { dataDoCalendario, diaDoCalendario, limitesUtc, periodoPadrao } from './periodo-auditoria';
+
+// Fuso do processo de testes, trocado em tempo de execução.
+const ambiente = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
 
 describe('periodoAuditoria', () => {
+  const fusoOriginal = ambiente['TZ'];
+
+  afterEach(() => {
+    ambiente['TZ'] = fusoOriginal;
+  });
+
+  it('deve converter o dia do calendario sem o fuso do navegador', () => {
+    const vistos = ['Australia/Sydney', 'America/Sao_Paulo', 'UTC'].map((fuso) => {
+      ambiente['TZ'] = fuso;
+      // O seletor de datas cria o dia escolhido à meia-noite local.
+      const escolhido = new Date(2026, 11, 4);
+      const mostrado = dataDoCalendario('2026-12-31');
+
+      return [fuso, diaDoCalendario(escolhido), mostrado.getFullYear(), mostrado.getMonth(), mostrado.getDate()];
+    });
+
+    expect(vistos).toEqual([
+      ['Australia/Sydney', '2026-12-04', 2026, 11, 31],
+      ['America/Sao_Paulo', '2026-12-04', 2026, 11, 31],
+      ['UTC', '2026-12-04', 2026, 11, 31],
+    ]);
+  });
+
   it('deve sugerir os ultimos 7 dias e converter os dias em limites utc', () => {
     const padrao = periodoPadrao(new Date('2026-12-10T16:02:57Z'));
 

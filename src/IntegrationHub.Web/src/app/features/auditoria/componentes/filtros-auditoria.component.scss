@@ -1,0 +1,20 @@
+.periodo {
+  width: 250px;
+}
+
+.acao {
+  width: 190px;
+}
+
+.quem {
+  width: 220px;
+}
+
+// No celular, um campo por linha e "Limpar filtros" embaixo.
+@media (max-width: 600px) {
+  .periodo,
+  .acao,
+  .quem {
+    width: 100%;
+  }
+}
