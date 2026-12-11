@@ -316,6 +316,18 @@ code {
   }
 }
 
+// O "Cancelar" dos diálogos na altura e na fonte dos outros botões.
+.mat-mdc-dialog-actions {
+  @include mat.button-overrides(
+    (
+      text-container-height: 30px,
+      text-horizontal-padding: 10px,
+      text-label-text-size: 0.875rem,
+      text-label-text-weight: 600,
+    )
+  );
+}
+
 // Nome e e-mail do usuário no alto dos diálogos.
 .identidade {
   margin: 0 0 12px;

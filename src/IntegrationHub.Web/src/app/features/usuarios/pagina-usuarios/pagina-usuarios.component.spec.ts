@@ -5,8 +5,12 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatDialogHarness } from '@angular/material/dialog/testing';
+import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatProgressBarHarness } from '@angular/material/progress-bar/testing';
+import { MatRadioButtonHarness } from '@angular/material/radio/testing';
 import { MatTableHarness } from '@angular/material/table/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -55,6 +59,7 @@ describe('PaginaUsuariosComponent', () => {
           { path: 'acesso-negado', component: AcessoNegadoFalsoComponent },
         ]),
         { provide: WINDOW_LOCATION, useValue: { assign: vi.fn(), pathname: '/usuarios', search: '' } },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -194,6 +199,49 @@ describe('PaginaUsuariosComponent', () => {
     expect(depoisDo500).toBe('Não foi possível carregar os usuários.');
     expect(texto('ih-cartao-aviso p span')).toBe('Não foi possível carregar os usuários.');
     expect(await linhasDaTabela()).toEqual([]);
+  });
+
+  it('deve criar pelo novo usuario e recarregar a lista na mesma pagina', async () => {
+    await responder(consulta('pagina=1&tamanhoPagina=20'), pagina(1, usuarios(20), true));
+    await clicar(/Próxima/);
+    await responder(consulta('pagina=2&tamanhoPagina=20'), pagina(2, usuarios(5, 21), false));
+
+    await clicar(/Novo usuário/);
+    const documento = TestbedHarnessEnvironment.documentRootLoader(roteador.fixture);
+    const dialogo = await documento.getHarness(MatDialogHarness);
+    const titulo = await dialogo.getTitleText();
+    for (const [rotulo, valor] of [
+      [/^Nome/, 'Usuário'],
+      [/^Sobrenome/, '26'],
+      [/^E-mail/, 'usuario26@exemplo.com'],
+    ] as const) {
+      const campo = await dialogo.getHarness(MatFormFieldHarness.with({ floatingLabelText: rotulo }));
+      await (await campo.getControl(MatInputHarness))?.setValue(valor);
+    }
+    await (await dialogo.getHarness(MatRadioButtonHarness.with({ label: /^Analista/ }))).check();
+    await (await dialogo.getHarness(MatButtonHarness.with({ text: 'Criar usuário' }))).click();
+    http
+      .expectOne({ method: 'POST', url: '/api/v1/usuarios' })
+      .flush({ id: 'novo', senhaTemporaria: 'Qv7#mT2p!Lx9@Rb4', perfilAtribuido: true }, { status: 201, statusText: 'Created' });
+    await new Promise((pronto) => setTimeout(pronto));
+    await responder(consulta('pagina=2&tamanhoPagina=20'), pagina(2, usuarios(6, 21), false));
+
+    expect(titulo).toBe('Novo usuário');
+    expect(await linhasDaTabela()).toEqual(usuarios(6, 21).map((usuario) => `${usuario.nome} Teste`));
+    expect(await (await documento.getHarness(MatDialogHarness)).getTitleText()).toBe('Senha temporária');
+  });
+
+  it('deve manter a lista sem recarregar quando cancelar o novo usuario', async () => {
+    await responder(consulta('pagina=1&tamanhoPagina=20'), pagina(1, usuarios(20), true));
+
+    await clicar(/Novo usuário/);
+    const documento = TestbedHarnessEnvironment.documentRootLoader(roteador.fixture);
+    const dialogo = await documento.getHarness(MatDialogHarness);
+    await (await dialogo.getHarness(MatButtonHarness.with({ text: 'Cancelar' }))).click();
+
+    http.expectNone('/api/v1/usuarios?pagina=1&tamanhoPagina=20');
+    expect(await documento.getAllHarnesses(MatDialogHarness)).toHaveLength(0);
+    expect(await linhasDaTabela()).toHaveLength(20);
   });
 
   it('deve levar ao acesso negado quando a api recusar a lista', async () => {
