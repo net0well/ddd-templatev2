@@ -1,0 +1,17 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: block;
+
+  @include mat.progress-bar-overrides(
+    (
+      active-indicator-color: var(--ih-primaria),
+      track-color: color-mix(in srgb, var(--ih-primaria) 25%, transparent),
+    )
+  );
+}
+
+// A barra fica logo abaixo da linha do cabeçalho, sem empurrar a página.
+.progresso {
+  margin: -16px 0 12px;
+}

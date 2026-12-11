@@ -33,16 +33,14 @@
 // No celular, cada registro vira um bloco: quando e resultado no alto, a ação e, com o nome da coluna à esquerda, quem,
 // alvo e traceId.
 @media (max-width: 600px) {
+  // Em flex, o thead e o tbody que a tabela cria viram blocos, e cada linha ocupa a largura toda.
   .tabela {
-    display: block;
+    display: flex;
+    flex-direction: column;
+  }
 
-    thead {
-      display: none;
-    }
-
-    tbody {
-      display: block;
-    }
+  .mat-mdc-header-row {
+    display: none;
   }
 
   .mat-mdc-row {
@@ -53,7 +51,8 @@
     border-bottom: 1px solid var(--ih-linhas-tabela);
   }
 
-  .tabela .mat-mdc-cell {
+  .tabela .mat-mdc-cell,
+  .tabela .mat-mdc-row:last-child .mat-mdc-cell {
     padding: 0;
     border: 0;
     background: none;

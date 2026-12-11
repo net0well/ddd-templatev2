@@ -3,6 +3,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { Routes } from '@angular/router';
 import { providePtBrDateAdapter } from '../../shared/datas/pt-br-date-adapter';
+import { PaginaAuditoriaComponent } from './pagina-auditoria/pagina-auditoria.component';
 
 const routes: Routes = [
   {
@@ -15,7 +16,7 @@ const routes: Routes = [
       { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline', subscriptSizing: 'dynamic' } },
       providePtBrDateAdapter(),
     ],
-    children: [],
+    component: PaginaAuditoriaComponent,
   },
 ];
 

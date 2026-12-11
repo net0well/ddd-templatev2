@@ -22,7 +22,10 @@ function rotaDoGuard(caminho: string): string {
 
 // Resposta sem dados para a página que a rota abriu.
 function respostaVazia(url: string): object {
-  return url === '/api/v1/usuarios' ? { itens: [], pagina: 1, tamanhoPagina: 20, temProximaPagina: false } : {};
+  if (url === '/api/v1/usuarios') return { itens: [], pagina: 1, tamanhoPagina: 20, temProximaPagina: false };
+  if (url === '/api/v1/auditoria') return { itens: [], pagina: 1, tamanhoPagina: 50, temProximaPagina: false };
+
+  return {};
 }
 
 describe('routes', () => {
@@ -100,6 +103,18 @@ describe('routes', () => {
     expect(tela.querySelector('ih-cartao-aviso code')?.textContent).toBe('hub.admin');
     expect(tela.querySelector('ih-pagina-usuarios')).toBeNull();
     controle.expectNone((pedido) => pedido.url.startsWith('/api/v1/usuarios'));
+  });
+
+  it('deve negar auditoria ao analista sem chamar a api', async () => {
+    await entrarCom(['hub.analista']);
+
+    const tela = await abrir('/auditoria');
+
+    expect(url()).toBe('/acesso-negado?papel=hub.admin');
+    expect(tela.querySelector('h1')?.textContent).toBe('Acesso negado');
+    expect(tela.querySelector('ih-cartao-aviso code')?.textContent).toBe('hub.admin');
+    expect(tela.querySelector('ih-pagina-auditoria')).toBeNull();
+    controle.expectNone((pedido) => pedido.url.startsWith('/api/v1/auditoria'));
   });
 
   it('deve declarar o papel de cada rota pelo guard', async () => {
