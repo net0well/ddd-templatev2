@@ -20,6 +20,12 @@ public static class RuleBuilderExtensions
             .WithMessage($"'{{PropertyName}}' não aceita o valor {ValorQueApagaNoBulk}.")
             .MaximumLength(tamanho);
 
+    // O id do usuário no Keycloak é um GUID com hífens; qualquer outra forma não chega ao caminho da Admin API. O tamanho
+    // fixo recusa os espaços nas pontas, que o TryParseExact aceitaria.
+    public static IRuleBuilderOptions<T, string> IdUsuario<T>(this IRuleBuilder<T, string> regra) =>
+        regra.Must(valor => valor is { Length: 36 } && Guid.TryParseExact(valor, "D", out _))
+            .WithMessage("Informe um id de usuário válido.");
+
     // Conta em long para uma página muito alta não estourar o int e passar pelo limite.
     public static IRuleBuilderOptions<T, int> PaginaDentroDoLimiteDoCrm<T>(
         this IRuleBuilder<T, int> regra, Func<T, int> tamanhoPagina) =>
