@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using IntegrationHub.Api.Authorization;
+using IntegrationHub.Application.Commands.Usuarios.CriarUsuario;
 using IntegrationHub.Application.Common.Pagination;
 using IntegrationHub.Application.Queries.Usuarios.ListarUsuarios;
 using IntegrationHub.Application.Queries.Usuarios.ObterUsuario;
@@ -29,4 +30,15 @@ public sealed class UsuariosController(IMessageBus bus) : ApiControllerBase
     [ProducesResponseType<UsuarioDto>(StatusCodes.Status200OK)]
     public Task<UsuarioDto> Obter(string id, CancellationToken cancellationToken) =>
         bus.InvokeAsync<UsuarioDto>(new ObterUsuarioRequest(id), cancellationToken);
+
+    [HttpPost]
+    [EndpointSummary("Cria o usuário no Keycloak com o perfil escolhido e devolve a senha temporária, uma única vez")]
+    [ProducesResponseType<UsuarioCriadoDto>(StatusCodes.Status201Created)]
+    public async Task<CreatedAtActionResult> Criar(NovoUsuarioDto dto, CancellationToken cancellationToken)
+    {
+        var criado = await bus.InvokeAsync<UsuarioCriadoDto>(
+            new CriarUsuarioRequest(dto.Nome.Trim(), dto.Sobrenome.Trim(), dto.Email.Trim(), dto.Perfil, Autor), cancellationToken);
+
+        return CreatedAtAction(nameof(Obter), new { id = criado.Id }, criado);
+    }
 }

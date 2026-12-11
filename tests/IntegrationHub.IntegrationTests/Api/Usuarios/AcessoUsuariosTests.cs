@@ -37,6 +37,7 @@ public sealed class AcessoUsuariosTests(Infraestrutura infraestrutura)
         [
             "GET /api/v1/usuarios: 403",
             $"GET /api/v1/usuarios/{IdExemplo}: 403",
+            "POST /api/v1/usuarios: 403",
         ], ignoreOrder: true);
         keycloak.Chamadas().ShouldBeEmpty();
     }

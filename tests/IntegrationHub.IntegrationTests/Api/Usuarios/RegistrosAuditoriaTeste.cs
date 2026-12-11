@@ -1,0 +1,34 @@
+using Alba;
+using IntegrationHub.Persistence.Context;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+
+namespace IntegrationHub.IntegrationTests.Api.Usuarios;
+
+// Lê os registros de auditoria gravados no banco do host, do mais antigo ao mais novo.
+public static class RegistrosAuditoriaTeste
+{
+    // Cada linha como "acao|resultado|autor_id|autor_nome|alvo_id|alvo_nome|alvo_email|campos_alterados|perfil".
+    public static async Task<List<string>> LinhasAsync(IAlbaHost host)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var conexao = new NpgsqlConnection(Banco(host));
+        await conexao.OpenAsync(cancellationToken);
+        await using var comando = new NpgsqlCommand("""
+            SELECT concat_ws('|', acao, resultado, coalesce(autor_id, ''), autor_nome, coalesce(alvo_id, ''), coalesce(alvo_nome, ''),
+                             coalesce(alvo_email, ''), array_to_string(campos_alterados, ','), coalesce(perfil, ''))
+            FROM integrationhub.registros_auditoria
+            ORDER BY quando, id
+            """, conexao);
+        await using var leitor = await comando.ExecuteReaderAsync(cancellationToken);
+        var linhas = new List<string>();
+        while (await leitor.ReadAsync(cancellationToken))
+            linhas.Add(leitor.GetString(0));
+
+        return linhas;
+    }
+
+    private static string Banco(IAlbaHost host) =>
+        host.Services.GetRequiredService<IConfiguration>().GetConnectionString(IntegrationHubDbContextOptions.NomeDaConnectionString)!;
+}
