@@ -40,12 +40,13 @@ public sealed class UsuariosController(IMessageBus bus) : ApiControllerBase
     [HttpPost]
     [EndpointSummary("Cria o usuário no Keycloak com o perfil escolhido e devolve a senha temporária, uma única vez")]
     [ProducesResponseType<UsuarioCriadoDto>(StatusCodes.Status201Created)]
-    public async Task<CreatedAtActionResult> Criar(NovoUsuarioDto dto, CancellationToken cancellationToken)
+    public async Task<CreatedResult> Criar(NovoUsuarioDto dto, CancellationToken cancellationToken)
     {
         var criado = await bus.InvokeAsync<UsuarioCriadoDto>(
             new CriarUsuarioRequest(dto.Nome.Trim(), dto.Sobrenome.Trim(), dto.Email.Trim(), dto.Perfil, Autor), cancellationToken);
 
-        return CreatedAtAction(nameof(Obter), new { id = criado.Id }, criado);
+        // Relativo: o endereço interno da Api não chega ao navegador pelo Bff.
+        return Created($"/api/v1/usuarios/{criado.Id}", criado);
     }
 
     [HttpPut("{id}")]

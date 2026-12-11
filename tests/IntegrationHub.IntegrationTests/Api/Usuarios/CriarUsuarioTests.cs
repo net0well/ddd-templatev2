@@ -109,6 +109,26 @@ public sealed class CriarUsuarioTests(Infraestrutura infraestrutura)
         ]);
     }
 
+    // O endereço interno da Api (esquema, host e porta) não vai para o navegador pelo Bff.
+    [Fact]
+    public async Task DeveDevolverLocationRelativo_QuandoCriarUmUsuario()
+    {
+        using var keycloak = new KeycloakFalso();
+        CriacaoAceita(keycloak);
+        await using var host = await AppTeste.IniciarAsync(infraestrutura, keycloak.Configurar);
+
+        var resultado = await host.Scenario(cenario =>
+        {
+            cenario.Post.Json(new { nome = "Ana", sobrenome = "Teste", email = "ana.teste@exemplo.com", perfil = "Analista" })
+                .ToUrl("/api/v1/usuarios");
+            cenario.WithRequestHeader("Host", "api.interna:5000");
+            cenario.WithBearerToken(TokenAdmin);
+            cenario.StatusCodeShouldBe(201);
+        });
+
+        resultado.Context.Response.Headers.Location.ToString().ShouldBe($"/api/v1/usuarios/{NovoId}");
+    }
+
     // O Keycloak cria o usuário, devolve o endereço dele e aceita o papel.
     private static void CriacaoAceita(KeycloakFalso keycloak)
     {
