@@ -10,7 +10,9 @@ using IntegrationHub.Api.HealthChecks;
 using IntegrationHub.Api.Swagger;
 using IntegrationHub.Application;
 using IntegrationHub.Application.Common.Lifetimes;
+using IntegrationHub.Application.Ports;
 using IntegrationHub.Connectors.Salesforce;
+using IntegrationHub.Identity;
 using IntegrationHub.Infrastructure;
 using IntegrationHub.Persistence;
 using IntegrationHub.Persistence.Context;
@@ -46,9 +48,15 @@ public static class DependencyInjection
             .AddPersistence(builder.Configuration)
             .AddInfrastructure()
             .AddSalesforceConnector()
+            .AddKeycloakIdentity(builder.Configuration)
             .AddInjectableServices(typeof(DependencyInjection).Assembly);
 
-        builder.Host.UseWolverine(opts => opts.ConfigurarWolverineComum(builder.Configuration, builder.Environment));
+        builder.Host.UseWolverine(opts =>
+        {
+            opts.ConfigurarWolverineComum(builder.Configuration, builder.Environment);
+            // O adapter do Keycloak depende de um HttpClient tipado, que o código gerado pelo Wolverine não sabe montar.
+            opts.CodeGeneration.AlwaysUseServiceLocationFor<IUsuarioPort>();
+        });
 
         builder.Services.AddControllers().AddJsonOptions(opcoes => ConfigurarJson(opcoes.JsonSerializerOptions));
         builder.Services.AddApiVersioning(opcoes =>

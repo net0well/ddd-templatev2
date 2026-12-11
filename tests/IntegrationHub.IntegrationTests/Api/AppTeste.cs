@@ -45,6 +45,10 @@ public sealed class AppTeste(Infraestrutura infraestrutura) : IAsyncLifetime
             builder.UseSetting("Autenticacao:Audience", TokenTeste.Audience);
             builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", infraestrutura.EnderecoDoColetorDeTelemetria);
             builder.UseSetting("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf");
+            // Endereço https que nenhum teste chama, para o host de Production subir; os testes de usuários apontam
+            // para o próprio Keycloak falso (KeycloakFalso.Configurar).
+            builder.UseSetting("Identidade:Keycloak:UrlBase", "https://keycloak.teste");
+            builder.UseSetting("Identidade:Keycloak:ClientSecret", "segredo-de-teste");
             builder.ConfigureTestServices(services =>
             {
                 services.AddControllers().AddApplicationPart(typeof(AppTeste).Assembly);
