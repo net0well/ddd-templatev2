@@ -129,7 +129,7 @@ Papéis planejados das rotas novas (os definitivos saem da gestão de usuários)
 - [ ] Testes: carga inicial em páginas, alteração, exclusão, volta da lixeira, completa com registro sumido, 409,
       execução sem progresso.
 - [ ] App Angular: tela de consulta das execuções de sincronismo, habilitando o item "Sincronizações" do menu (em
-      discussão: ver "Log de integração" nas decisões em aberto).
+      discussão: ver "Logs de erro no app" nas decisões em aberto).
 
 Papéis planejados das rotas novas: consultas da cópia local (`GET /contas`, `/contatos`, `/oportunidades`) e
 `GET /sincronizacoes` com `hub.analista` ou `hub.admin`; `POST /<objeto>/sincronizacoes` com `hub.admin`.
@@ -151,8 +151,8 @@ Papéis planejados das rotas novas: consultas da cópia local (`GET /contas`, `/
       (filtro, limite, download por outro usuário); painel sem sessão (login) e sem o papel (403).
 - [ ] App Angular: tela de exportações, para pedir a exportação de dados, acompanhar e baixar o CSV, habilitando o item
       "Exportações" do menu.
-- [ ] App Angular: tela de consulta dos lotes, habilitando o item "Lotes" do menu (em discussão: ver "Log de integração"
-      nas decisões em aberto).
+- [ ] App Angular: tela de consulta dos lotes, habilitando o item "Lotes" do menu (em discussão: ver "Logs de erro no
+      app" nas decisões em aberto).
 
 Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`, `GET /exportacoes` e o download) e
 `GET /atualizacoes-em-lote` com `hub.analista` ou `hub.admin`; `POST /<objeto>/atualizacoes-em-lote` e
@@ -197,22 +197,58 @@ Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`,
 - [Checklist de revisão](GUIA-DE-IMPLEMENTACAO.md#12-checklist-de-revisão) cumprido.
 - Documentação e ADR atualizados quando a decisão muda.
 
-## Proposta: Log de integração
+## Proposta: logs de erro no app (integração e aplicação)
 
 Proposta para discutir no início da Fase 3. O app continua como ponto central de status, com os caminhos para o
-Hangfire, o Swagger e o Grafana, e ganha uma tabela geral de log de integração: quando algo dá errado, a falha fica
-registrada com detalhes, para o analista não precisar abrir o Grafana ou o Hangfire, mas com os links para eles. Com
-ela, as telas de Sincronizações e Lotes talvez não sejam necessárias; a de Exportações fica (AD-051). O acompanhamento
-dos jobs fica no painel do Hangfire.
+Hangfire, o Swagger e o Grafana, e passa a mostrar os erros: quando algo dá errado, a falha fica registrada com
+detalhes, para o analista não precisar abrir o Grafana ou o Hangfire, mas com os links para eles. O objetivo é ninguém
+precisar entrar no servidor nem abrir os logs da Api ou do contêiner para saber se aconteceu algum erro: o problema
+aparece no app, com o detalhe e a origem.
+
+Cobre dois tipos de problema, que podem ficar juntos ou separados (a decidir junto com o usuário):
+
+- **integração:** falhas ao falar com um sistema externo (Salesforce hoje, outros conectores amanhã);
+- **aplicação:** qualquer erro do próprio hub (exceção não tratada na Api, no Jobs ou no Bff, mensagem que vai para a
+  DLQ, job do Hangfire que falha, erro de configuração na subida).
+
+Com isso, as telas de Sincronizações e Lotes talvez não sejam necessárias; a de Exportações fica (AD-051). O
+acompanhamento dos jobs fica no painel do Hangfire.
+
+**Pesquisa antes da Fase 3**, para escolher a melhor forma junto com o usuário, sempre com pacote não comercial e
+sem dado pessoal:
+
+- uma tabela ou duas (integração e aplicação), e o que cada uma guarda;
+- como capturar sem `catch` espalhado: middleware e políticas de erro do Wolverine, `IExceptionHandler` do ASP.NET Core,
+  filtro do Hangfire, `DelegatingHandler`, ou um provedor de `ILogger` que grava só `Error` e acima no banco;
+- gravar pelo próprio hub ou reaproveitar o que a Fase 5 já traz (OpenTelemetry com Loki e Grafana, alertas) e mostrar
+  no app só um resumo com o link;
+- ferramentas de rastreio de erros auto-hospedadas e livres (por exemplo, compatíveis com o protocolo do Sentry) frente
+  a uma tabela própria: custo de operar, agrupamento de erros repetidos, alertas;
+- como agrupar o mesmo erro repetido (contagem e última ocorrência, em vez de mil linhas iguais);
+- desempenho: gravação assíncrona, sem atrasar a requisição nem derrubar o processo se o banco do log falhar.
+- padrões de projeto que deixem a captura limpa, num lugar só e fácil de testar, comparando:
+  - **Decorator** nos ports dos conectores (`ICrm*Port` e os próximos), registrado pelo `Decorate` do Scrutor, que já
+    está no projeto: envolve cada chamada ao conector e sabe a origem (conector, port e método) sem tocar no adapter;
+  - **Chain of Responsibility** no pipeline do `HttpClient` (`DelegatingHandler`), para o que é HTTP (status, rota,
+    duração, novas tentativas);
+  - **Middleware/Pipeline** do Wolverine nos handlers e nas filas;
+  - interceptadores e proxies dinâmicos (AOP), só para registrar por que ficariam de fora, se ficarem;
+  - logging de alto desempenho do .NET (`LoggerMessage` gerado em compilação) para a parte que vai ao `ILogger`.
 
 **Captura num ponto só, sem `catch` espalhado:**
 
 | Onde a falha acontece | Quem registra |
 |---|---|
 | Handler de mediator ou de fila (inclusive a mensagem que vai para a DLQ) | Middleware do Wolverine |
-| Chamada HTTP de saída (Salesforce, Keycloak) | `DelegatingHandler` do conector |
+| Chamada HTTP de saída de qualquer conector (hoje Salesforce e Keycloak) | Um `DelegatingHandler` comum, registrado no `HttpClient` de cada conector com o nome dele |
 | Requisição que falha na Api | Tratamento central de exceções (o mesmo que monta o ProblemDetails) |
 | Job do Hangfire | Filtro do Hangfire |
+| Exceção não tratada no Bff ou erro na subida de um processo | Tratamento central de exceções do processo |
+
+**Serve a qualquer conector.** Hoje só existe o Salesforce, mas a tabela, as categorias e a captura não citam nenhum
+sistema: um conector novo grava no mesmo log só por registrar o `DelegatingHandler` comum e usar os handlers do
+Wolverine, sem migration nem tela nova, e aparece no filtro "Sistema" assim que registrar a primeira falha. Um teste de
+arquitetura confere que todo `HttpClient` de conector tem o handler do log.
 
 **Campos de cada registro** (estruturados, para filtrar e agrupar):
 
@@ -220,24 +256,27 @@ dos jobs fica no painel do Hangfire.
 |---|---|---|
 | Quando e gravidade | `Quando` (UTC), `Nivel` | `Erro`, `Aviso` |
 | Origem | `Processo`, `Camada`, `Componente`, `Operacao` | `Jobs` · `Connectors.Salesforce` · `SalesforceContaAdapter` · `LerContasAlteradas` |
-| Sistema externo | `Sistema` | `Salesforce`, `Keycloak`, nenhum |
-| Assunto | `Objeto`, `Referencia` (execução, lote ou exportação) e `IdCrm` | `Conta` · lote `0193a5d0-...` · `001...` |
-| Falha | `Categoria`, `Codigo`, `Mensagem` (sem dado pessoal), `TipoExcecao` | `Indisponivel`, `RejeitadoPeloCrm`, `LimiteDeApi`, `Timeout`, `Validacao`, `ErroInterno` |
+| Sistema externo | `Sistema` (nome do conector, texto livre, não uma lista fixa) | `Salesforce`, `Keycloak`, um conector futuro, nenhum |
+| Assunto | `Objeto`, `Referencia` (execução, lote ou exportação) e `IdExterno` (id do registro no sistema de origem) | `Conta` · lote `0193a5d0-...` · `001...` |
+| Falha | `Categoria`, `Codigo`, `Mensagem` (sem dado pessoal), `TipoExcecao` | `Indisponivel`, `RejeitadoPeloSistema`, `LimiteDeApi`, `Timeout`, `Validacao`, `Autenticacao`, `ErroInterno` |
 | HTTP | `Metodo`, `Rota` (modelo, sem valores), `StatusHttp`, `DuracaoMs` | `PATCH` · `sobjects/Account/{id}` · `503` · `5012` |
 | Mensageria | `Fila`, `MensagemId`, `Tentativa` e `TotalTentativas`, `FoiParaDlq` | `sincronizar-contas` · `3/3` · sim |
 | Rastreio | `TraceId`, `JobHangfireId`, `VersaoAplicacao` | link para o Grafana e para o job no Hangfire |
 
-**Tela "Log de integração":** do mais recente ao mais antigo, com filtros por período, nível, processo, camada,
+**Tela de erros:** do mais recente ao mais antigo, com o tipo (integração ou aplicação) quando ficarem juntos, com filtros por período, nível, processo, camada,
 componente, sistema, objeto, categoria e status HTTP, e o detalhe de cada registro com os links. Exemplo de leitura:
 "Jobs › Connectors.Salesforce › SalesforceContaAdapter: 503 do Salesforce ao ler contas alteradas, 3ª tentativa,
 foi para a DLQ".
+
+**Limpeza:** um job do Hangfire, uma vez por dia, apaga os registros com mais de 90 dias, para a tabela não crescer
+sem limite (prazo definido pelo usuário; configurável).
 
 **A discutir:**
 
 - o Hangfire mostra só o disparo: o `SincronizarCrmJob` só enfileira, a leitura roda na fila do Wolverine e o
   sincronismo manual nem passa pelo Hangfire, então o resultado de cada execução depende do log;
 - o painel do Hangfire e o Grafana são só `hub.admin`; o papel da tela (o analista vê, mas os links são do admin);
-- o que entra (só falhas ou também avisos) e a retenção;
+- o que entra (só falhas ou também avisos);
 - novas tentativas: uma linha por tentativa ou só a falha final;
 - gravação fora da transação que falhou, senão o registro some junto com o rollback;
 - detalhe sem corpo, SOQL, CSV ou JSON enviado, como nos logs;
@@ -255,7 +294,7 @@ foi para a DLQ".
 | Tabelas do Wolverine e do Hangfire em produção: criadas na subida (exige permissão de DDL) ou por script aplicado pelo pipeline | Fase 5 |
 | Org Salesforce de produção e quem administra o usuário de integração | Antes da Fase 5 |
 | Como o Bff registra o armazenamento do Hangfire sem referenciar o `Infrastructure` (o Bff não referencia nenhum projeto de `src/`) | Fase 4, antes do painel |
-| **Log de integração**: forma final da tabela, da captura e da tela ([proposta abaixo](#proposta-log-de-integração)) e se as telas de Sincronizações e Lotes deixam de existir | Início da Fase 3 |
+| **Logs de erro no app** (integração e aplicação): pesquisa, forma final das tabelas, da captura e da tela ([proposta acima](#proposta-logs-de-erro-no-app-integração-e-aplicação)) e se as telas de Sincronizações e Lotes deixam de existir | Início da Fase 3 |
 | Auditoria das integrações: tabela única (quem - `sub` -, quando, ação, objeto, `IdCrm`, resultado e `traceId`, sem valores de campos pessoais), gravada pela atualização imediata, pelos lotes, pelo sincronismo manual, pelas exportações e pela gestão de usuários (criar usuário, dar e tirar papel), com a tela "Administração › Auditoria" no app só para `hub.admin` e a retenção definida na Fase 5; hoje só a `AtualizacaoEmLote` e a `Exportacao` guardam quem pediu, o sincronismo manual e a atualização imediata não guardam, e o sincronismo agendado é registrado na `ExecucaoSincronizacao` (gatilho `Agendado`, totais, erro e horários) | No início da gestão de usuários |
 | Plataforma de deploy (containers, Kubernetes, nuvem) | Fase 5 |
 | RabbitMQ em produção: gerenciado (CloudAMQP, Amazon MQ), Kubernetes (Cluster Operator) ou VMs; cluster de 3 nós ou nó único | Fase 5, junto com o deploy |
