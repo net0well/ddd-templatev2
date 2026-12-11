@@ -2,6 +2,7 @@ using Asp.Versioning;
 using IntegrationHub.Api.Authorization;
 using IntegrationHub.Application.Commands.Usuarios.CriarUsuario;
 using IntegrationHub.Application.Commands.Usuarios.EditarUsuario;
+using IntegrationHub.Application.Commands.Usuarios.TrocarPerfilUsuario;
 using IntegrationHub.Application.Common.Pagination;
 using IntegrationHub.Application.Queries.Usuarios.ListarUsuarios;
 using IntegrationHub.Application.Queries.Usuarios.ObterUsuario;
@@ -49,6 +50,16 @@ public sealed class UsuariosController(IMessageBus bus) : ApiControllerBase
     public async Task<NoContentResult> Editar(string id, DadosUsuarioDto dto, CancellationToken cancellationToken)
     {
         await bus.InvokeAsync(new EditarUsuarioRequest(id, dto.Nome.Trim(), dto.Sobrenome.Trim(), dto.Email.Trim(), Autor), cancellationToken);
+
+        return NoContent();
+    }
+
+    [HttpPut("{id}/perfil")]
+    [EndpointSummary("Troca o perfil do usuário no Keycloak e encerra as sessões dele")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<NoContentResult> TrocarPerfil(string id, NovoPerfilDto dto, CancellationToken cancellationToken)
+    {
+        await bus.InvokeAsync(new TrocarPerfilUsuarioRequest(id, dto.Perfil, Autor), cancellationToken);
 
         return NoContent();
     }
