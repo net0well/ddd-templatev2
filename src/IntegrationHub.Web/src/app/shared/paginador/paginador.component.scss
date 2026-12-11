@@ -1,0 +1,19 @@
+:host {
+  display: block;
+}
+
+// Rodapé da tabela, alinhado à direita como o paginador do Material.
+.paginador {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 8px;
+}
+
+.pagina {
+  padding: 0 8px;
+  font-size: 0.75rem;
+  color: var(--ih-texto-secundario);
+}

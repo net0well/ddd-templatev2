@@ -1,0 +1,11 @@
+<nav class="paginador" aria-label="Paginação">
+  <button matButton type="button" [disabled]="pagina() <= 1" (click)="paginaMudou.emit(pagina() - 1)">
+    <mat-icon fontSet="material-icons-outlined">chevron_left</mat-icon>
+    <span>Anterior</span>
+  </button>
+  <span class="pagina">Página {{ pagina() }}</span>
+  <button matButton type="button" [disabled]="!temProximaPagina()" (click)="paginaMudou.emit(pagina() + 1)">
+    <span>Próxima</span>
+    <mat-icon iconPositionEnd fontSet="material-icons-outlined">chevron_right</mat-icon>
+  </button>
+</nav>
