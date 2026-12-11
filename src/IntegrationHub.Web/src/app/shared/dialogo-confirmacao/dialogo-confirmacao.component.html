@@ -1,0 +1,10 @@
+<h2 mat-dialog-title>{{ dados.titulo }}</h2>
+<mat-dialog-content>
+  <p>{{ dados.texto }}</p>
+</mat-dialog-content>
+<mat-dialog-actions>
+  <button matButton type="button" [mat-dialog-close]="false">Cancelar</button>
+  <button matButton="filled" type="button" [class.botao-perigo]="dados.perigo" [mat-dialog-close]="true">
+    {{ dados.botao }}
+  </button>
+</mat-dialog-actions>

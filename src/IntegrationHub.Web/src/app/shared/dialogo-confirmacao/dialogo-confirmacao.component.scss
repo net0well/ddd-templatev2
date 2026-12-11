@@ -1,0 +1,35 @@
+@use '@angular/material' as mat;
+
+// Título, texto e ações no visual aprovado; o fundo e os cantos do diálogo vêm do tema.
+:host {
+  display: block;
+
+  @include mat.dialog-overrides(
+    (
+      subhead-size: 1.1rem,
+      subhead-weight: 600,
+      subhead-line-height: 1.43,
+      supporting-text-color: var(--ih-texto),
+      supporting-text-size: 0.875rem,
+      supporting-text-line-height: 1.43,
+      headline-padding: 6px 24px 6px,
+      with-actions-content-padding: 12px 24px 0,
+      actions-padding: 16px 24px,
+    )
+  );
+}
+
+p {
+  margin: 0;
+}
+
+.botao-perigo {
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--ih-erro),
+      filled-label-text-color: var(--ih-texto-primaria),
+      filled-state-layer-color: var(--ih-texto-primaria),
+      filled-ripple-color: color-mix(in srgb, var(--ih-texto-primaria) 12%, transparent),
+    )
+  );
+}
