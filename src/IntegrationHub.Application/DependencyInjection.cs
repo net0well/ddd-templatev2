@@ -26,6 +26,9 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        services.AddOptions<BootstrapOptions>()
+            .Bind(configuracao.GetSection(BootstrapOptions.Secao));
+
         ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("pt-BR");
 
         return services.AddInjectableServices(typeof(DependencyInjection).Assembly);

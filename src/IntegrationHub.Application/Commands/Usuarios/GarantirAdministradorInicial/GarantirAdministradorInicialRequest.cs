@@ -1,0 +1,3 @@
+namespace IntegrationHub.Application.Commands.Usuarios.GarantirAdministradorInicial;
+
+public sealed record GarantirAdministradorInicialRequest;
