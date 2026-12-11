@@ -6,7 +6,7 @@ import { MatButtonHarness } from '@angular/material/button/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
-import { DadosConfirmacao, DialogoConfirmacaoComponent } from './dialogo-confirmacao.component';
+import { DadosConfirmacao, DialogoConfirmacaoComponent, confirmar } from './dialogo-confirmacao.component';
 
 // Só dá a fixture que o carregador do documento precisa: o diálogo abre fora dela, no overlay.
 @Component({ selector: 'ih-pagina-falsa', template: '' })
@@ -73,5 +73,29 @@ describe('DialogoConfirmacaoComponent', () => {
       ['Desativar', 'filled', true],
       ['Redefinir senha', 'filled', false],
     ]);
+  });
+
+  it('deve mostrar o nome e o email do alvo e o aviso vermelho quando houver', async () => {
+    confirmar(TestBed.inject(MatDialog), {
+      titulo: 'Excluir usuário',
+      alvo: { nome: 'Ana Souza', email: 'ana.souza@exemplo.com' },
+      texto: 'O usuário é apagado do Keycloak e perde o acesso ao hub.',
+      aviso: 'Esta ação não tem volta.',
+      botao: 'Excluir',
+      perigo: true,
+    });
+    const dialogo = await documento.getHarness(MatDialogHarness);
+
+    const texto = await dialogo.getContentText();
+    const alvo = document.querySelector('ih-dialogo-confirmacao .identidade');
+    const aviso = document.querySelector('ih-dialogo-confirmacao ih-aviso');
+
+    expect([alvo?.querySelector('strong')?.textContent, alvo?.querySelector('span')?.textContent]).toEqual([
+      'Ana Souza',
+      'ana.souza@exemplo.com',
+    ]);
+    expect(texto).toContain('O usuário é apagado do Keycloak e perde o acesso ao hub.');
+    expect(aviso?.querySelector('span')?.textContent).toBe('Esta ação não tem volta.');
+    expect(aviso?.className).toBe('aviso-erro');
   });
 });

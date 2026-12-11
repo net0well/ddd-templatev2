@@ -16,7 +16,7 @@
           matButton="outlined"
           type="button"
           [class.botao-perigo]="botao.acao === 'excluir'"
-          [disabled]="carregando()"
+          [disabled]="carregando() || agindo()"
           (click)="agir(botao.acao, usuario)"
         >
           <mat-icon fontSet="material-icons-outlined">{{ botao.icone }}</mat-icon>
@@ -28,6 +28,9 @@
 </header>
 @if (carregando()) {
   <mat-progress-bar class="progresso" mode="indeterminate" aria-label="Carregando o usuário" />
+}
+@if (recusa(); as recusa) {
+  <ih-aviso class="recusa" tipo="erro">{{ recusa }}</ih-aviso>
 }
 @if (naoEncontrado()) {
   <ih-cartao-aviso tipo="atencao">

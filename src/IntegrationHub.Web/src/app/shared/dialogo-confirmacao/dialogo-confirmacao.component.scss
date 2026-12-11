@@ -1,26 +1,20 @@
 @use '@angular/material' as mat;
 
-// Título, texto e ações no visual aprovado; o fundo e os cantos do diálogo vêm do tema.
+// O fundo, os cantos, o título e o texto do diálogo vêm do tema e do styles.scss.
 :host {
   display: block;
-
-  @include mat.dialog-overrides(
-    (
-      subhead-size: 1.1rem,
-      subhead-weight: 600,
-      subhead-line-height: 1.43,
-      supporting-text-color: var(--ih-texto),
-      supporting-text-size: 0.875rem,
-      supporting-text-line-height: 1.43,
-      headline-padding: 6px 24px 6px,
-      with-actions-content-padding: 12px 24px 0,
-      actions-padding: 16px 24px,
-    )
-  );
 }
 
 p {
   margin: 0;
+}
+
+p.identidade {
+  margin-bottom: 12px;
+}
+
+ih-aviso {
+  margin-top: 12px;
 }
 
 .botao-perigo {

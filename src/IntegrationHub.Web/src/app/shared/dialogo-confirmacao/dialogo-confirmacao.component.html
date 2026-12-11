@@ -1,6 +1,15 @@
 <h2 mat-dialog-title>{{ dados.titulo }}</h2>
 <mat-dialog-content>
+  @if (dados.alvo; as alvo) {
+    <p class="identidade">
+      <strong>{{ alvo.nome }}</strong>
+      <span>{{ alvo.email }}</span>
+    </p>
+  }
   <p>{{ dados.texto }}</p>
+  @if (dados.aviso; as aviso) {
+    <ih-aviso tipo="erro">{{ aviso }}</ih-aviso>
+  }
 </mat-dialog-content>
 <mat-dialog-actions>
   <button matButton type="button" [mat-dialog-close]="false">Cancelar</button>

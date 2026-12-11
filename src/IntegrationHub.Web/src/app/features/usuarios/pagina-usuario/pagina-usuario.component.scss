@@ -33,6 +33,11 @@
   }
 }
 
+// A recusa de uma ação fica entre o cabeçalho e os dados.
+.recusa {
+  margin-bottom: 16px;
+}
+
 // Excluir apaga o usuário: o botão contornado fica vermelho.
 .botao-perigo {
   @include mat.button-overrides(
