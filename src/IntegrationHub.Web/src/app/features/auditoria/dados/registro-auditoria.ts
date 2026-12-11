@@ -1,9 +1,9 @@
 import { Perfil } from '../../usuarios/dados/usuario';
 
 // JSON da auditoria da Api (/api/v1/auditoria); os valores vêm como o nome do enum.
-type AcaoAuditoria = 'Criar' | 'Editar' | 'TrocarPerfil' | 'Desativar' | 'Reativar' | 'RedefinirSenha' | 'Excluir';
+export type AcaoAuditoria = 'Criar' | 'Editar' | 'TrocarPerfil' | 'Desativar' | 'Reativar' | 'RedefinirSenha' | 'Excluir';
 
-type ResultadoAuditoria = 'Sucesso' | 'Falha';
+export type ResultadoAuditoria = 'Sucesso' | 'Falha';
 
 export interface RegistroAuditoria {
   id: string;
