@@ -1,5 +1,5 @@
 // JSON dos usuários da Api (/api/v1/usuarios). "SemPerfil": usuário sem nenhum dos dois papéis do hub.
-type Perfil = 'Administrador' | 'Analista' | 'SemPerfil';
+export type Perfil = 'Administrador' | 'Analista' | 'SemPerfil';
 
 // Perfil que o admin escolhe ao criar ou ao trocar.
 export type PerfilEscolhido = Exclude<Perfil, 'SemPerfil'>;
