@@ -4,6 +4,13 @@ Todo trabalho assíncrono é um **comando** enviado para uma **fila com nome pr�
 handler no processo `Jobs`. Não há eventos nem pub/sub ([ADR-0005](adr/0005-sem-eventos-somente-comandos.md),
 [ADR-0006](adr/0006-rabbitmq-filas-de-comando.md)).
 
+**Hoje:** as filas chegam na Fase 3 (e a divisão dos processos será revista no início dela, pelo
+[ROADMAP.md](ROADMAP.md#proposta-processos-api-workers-e-scheduler)). O que já está em uso é a persistência
+(`PersistMessagesWithPostgresql`, no schema `wolverine`) e a transação automática (`UseEntityFrameworkCoreTransactions` e
+`AutoApplyTransactions`) do Wolverine, sem o RabbitMQ, desde a gestão de usuários
+([ADR-0041](adr/0041-gestao-de-usuarios-papeis-e-auditoria.md)): a auditoria é gravada pelo `RegistrarAuditoriaRequest`,
+com transação ([seção 3](#3-transação-e-outbox)).
+
 ## 1. Modelo
 
 ```
@@ -55,9 +62,43 @@ comando salvo se perde.
   depois que o handler termina e a descarta se essa gravação falhar. Quem precisa enviar é um `Request` com transação.
 - **Inbox:** cada mensagem recebida é gravada antes do processamento, e uma mensagem repetida (mesmo ID) é descartada.
 
+**Em uso hoje, sem fila:** os handlers da gestão de usuários são `[NonTransactional]` (chamam o Keycloak) e gravam a
+auditoria com `bus.InvokeAsync(new RegistrarAuditoriaRequest(...))`. O `RegistrarAuditoriaHandler` depende do
+repositório, que depende do `DbContext`: o Wolverine abre a transação, o handler só adiciona o registro, e o Wolverine
+faz o `SaveChangesAsync` e o commit no fim. Se o handler lançar, nada é gravado. O `ListarRegistrosAuditoriaHandler` (só
+leitura) também roda na transação automática.
+
 ## 4. Configuração (Infrastructure/DependencyInjection.cs)
 
-APIs confirmadas no spike da Fase 0 ([ADR-0033](adr/0033-wolverinefx-6-67.md)).
+**Hoje** (sem o RabbitMQ; a Api chama o método, e o Jobs ainda não usa o Wolverine):
+
+```csharp
+public static void ConfigurarWolverineComum(this WolverineOptions opts, IConfiguration configuracao, IHostEnvironment ambiente)
+{
+    var banco = configuracao.GetConnectionString(IntegrationHubDbContextOptions.NomeDaConnectionString)!;
+
+    opts.PersistMessagesWithPostgresql(banco, SchemaHelper.SchemaWolverine);
+    opts.UseEntityFrameworkCoreTransactions();
+    opts.Policies.AutoApplyTransactions();
+    opts.UseFluentValidation();
+    opts.Discovery.IncludeAssembly(typeof(Application.DependencyInjection).Assembly);
+
+    if (ambiente.IsDevelopment())
+        opts.Durability.Mode = DurabilityMode.Solo;
+}
+```
+
+- **`DbContext` simples:** o `AddPersistence` registra o contexto com `AddDbContext` e
+  `optionsLifetime: ServiceLifetime.Singleton`, a forma da documentação do Wolverine; com as opções `Scoped`, o Wolverine
+  recusa gerar o handler com transação. O Jobs usa o mesmo registro sem depender do Wolverine.
+- **A Api depende do PostgreSQL para subir:** na subida, o Wolverine cria o schema `wolverine` e registra o nó nele; sem o
+  banco, a Api não sobe. Se o banco cair depois, a Api segue no ar, e o health check e a `/rest` mostram o erro.
+- **Handler com `HttpClient` tipado:** o código que o Wolverine gera não sabe montar um serviço que vem de uma fábrica
+  opaca, como o `KeycloakAdminClient`. A Api registra
+  `opts.CodeGeneration.AlwaysUseServiceLocationFor<IUsuarioPort>()`, e o handler recebe o adapter pelo contêiner.
+
+**Com as filas** (Fase 3), a configuração completa, com as APIs confirmadas no spike da Fase 0
+([ADR-0033](adr/0033-wolverinefx-6-67.md)):
 
 ```csharp
 private static readonly string[] Filas =

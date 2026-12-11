@@ -1,7 +1,8 @@
 # Testes
 
 Bibliotecas: **xUnit v3**, **FakeItEasy** e **Shouldly** ([ADR-0026](adr/0026-bibliotecas-de-teste.md)). Integração
-com **Testcontainers** (PostgreSQL e RabbitMQ) e **Alba**. O Salesforce é simulado com **WireMock.Net**. O app Angular
+com **Testcontainers** (PostgreSQL, RabbitMQ e o Keycloak dos testes do realm) e **Alba**. O Salesforce e a Admin API do
+Keycloak são simulados com **WireMock.Net**. O app Angular
 tem testes unitários com o **Vitest**, o runner padrão do Angular CLI ([seção 9](#9-projeto-bff-e-app-angular)).
 Arquitetura verificada por testes próprios (leitura dos `.csproj` e dos arquivos do app, reflexão e Roslyn), sem
 ArchUnitNET ([ADR-0037](adr/0037-testes-de-arquitetura-proprios.md)).
@@ -14,13 +15,14 @@ dados de uma org.
 | Nível | Projeto | Cobre |
 |---|---|---|
 | Base do domínio | `IntegrationHub.SharedKernel.Tests` | `Entity` (ID e verificação de regras) |
-| Domínio | `IntegrationHub.Domain.Tests` | `AplicarDoCrm` de cada cópia local; transições e regras da `ExecucaoSincronizacao` e da `AtualizacaoEmLote` |
-| Aplicação | `IntegrationHub.Application.Tests` | Cada handler (sucesso, conflito, não encontrado, ignorado) e cada validator |
-| Conector | `IntegrationHub.Connectors.Tests` | Token em cache, SOQL gerado e escapado, leitura incremental, Bulk API e CSV, com WireMock |
-| Integração | `IntegrationHub.IntegrationTests` | Endpoint → banco → fila → Jobs → Salesforce simulado → banco; ProblemDetails; autenticação, policies, rate limit, CORS, proxy, health checks, status (com os conectores) e o realm do dev |
+| Domínio | `IntegrationHub.Domain.Tests` | `RegistroAuditoria` e as travas de acesso (`ProprioAcessoNaoPodeMudarRule`, `HubMantemAdministradorAtivoRule`, `TravaAcessoHelper`); nas próximas fases, `AplicarDoCrm` de cada cópia local e as transições da `ExecucaoSincronizacao` e da `AtualizacaoEmLote` |
+| Aplicação | `IntegrationHub.Application.Tests` | Cada handler (sucesso, conflito, não encontrado, trava, sistema fora, ignorado) com o registro de auditoria certo, cada validator e o gerador da senha temporária |
+| Identity | `IntegrationHub.Identity.Tests` | Adapter da Admin API do Keycloak, token da conta de serviço, handlers HTTP, mapper e options, com o Keycloak falso no WireMock, sem Docker |
+| Conector | `IntegrationHub.Connectors.Tests` (Fase 2) | Token em cache, SOQL gerado e escapado, leitura incremental, Bulk API e CSV, com WireMock |
+| Integração | `IntegrationHub.IntegrationTests` | Endpoint → banco (com a transação do Wolverine) → Admin API simulada; ProblemDetails; autenticação, policies, rate limit, CORS, proxy, health checks, status (com os conectores), o primeiro administrador, os logs sem dado pessoal e o realm do dev (lido do arquivo e importado num Keycloak de verdade). Nas próximas fases, fila → Jobs → Salesforce simulado → banco |
 | Bff | `IntegrationHub.Bff.Tests` | Pipeline HTTP do `IntegrationHub.Bff` com Alba (login e o destino depois dele, `/bff/sessao` e o 404 dos outros `/bff/...`, sair, 401 e 403, entrega do app com sessão, cache e `frame-ancestors`, rotas com ponto, repasse, renovação do token com o `sub` conferido, Swagger, `/alive`, erro), options e rótulos do ambiente, com o Keycloak e a Api falsos |
 | App Angular | `src/IntegrationHub.Web/src/app/**/*.spec.ts` | Regras de tela em TypeScript puro, serviços, interceptors, guard e componentes, com o Vitest e os harnesses do Angular Material e do CDK |
-| Arquitetura | `IntegrationHub.ArchitectureTests` | Dependências entre projetos, regras de organização e a estrutura e as regras do app Angular (`FrontEndTests`) |
+| Arquitetura | `IntegrationHub.ArchitectureTests` | Dependências entre projetos, regras de organização, handlers, injeção, DTOs, segredos, papéis e a estrutura e as regras do app Angular (`FrontEndTests`) |
 
 Sem meta numérica de cobertura. O critério é cada regra, handler e adapter ter teste.
 
@@ -37,7 +39,10 @@ Sem meta numérica de cobertura. O critério é cada regra, handler e adapter te
 
 | Alvo | Casos |
 |---|---|
-| `Conta`, `Contato`, `Oportunidade` | Mais novo → `Atualizado`; igual → `Ignorado` (incremental) ou `Atualizado` (completa, `regravarIguais`); mais antigo → `Ignorado` sem mudar nada; excluído → `Excluido`; voltou da lixeira → `Atualizado` com `ExcluidoNoCrm = false` |
+| `RegistroAuditoria` | `Registrar` com o id v7 pela hora, a hora em UTC e todos os campos, inclusive os campos alterados e o perfil |
+| `ProprioAcessoNaoPodeMudarRule` e `HubMantemAdministradorAtivoRule` | Quebra no caso que a regra barra (o próprio autor; o único administrador ativo) e passa nos outros (outro alvo, alvo que não é administrador, dois administradores, sem autor na subida) |
+| `TravaAcessoHelper` | Confere as duas regras, nessa ordem, e lança a `BusinessRuleViolationException` com o código de cada uma |
+| `Conta`, `Contato`, `Oportunidade` (Fase 3) | Mais novo → `Atualizado`; igual → `Ignorado` (incremental) ou `Atualizado` (completa, `regravarIguais`); mais antigo → `Ignorado` sem mudar nada; excluído → `Excluido`; voltou da lixeira → `Atualizado` com `ExcluidoNoCrm = false` |
 | `ExecucaoSincronizacao` | Totais somados por página; `Concluir` soma os não encontrados em `Excluidos`; `Concluir` e `Falhar` só em andamento; `EstaSemProgresso` antes e depois do limite |
 | `AtualizacaoEmLote` | `RegistrarJob` mantém `Recebida`; `RegistrarEnvio` apaga o conteúdo; `Finalizar` com e sem falhas e com erro; mudar depois de finalizada viola a regra |
 | `Exportacao` | `Concluir` define `ExpiraEm`; `Falhar`; finalizar duas vezes viola a regra |
@@ -85,12 +90,17 @@ public sealed class ContaTests
 
 | Handler | Casos |
 |---|---|
+| Handlers das ações de usuário (`CriarUsuario`, `EditarUsuario`, `TrocarPerfilUsuario`, `DesativarUsuario`, `ReativarUsuario`, `RedefinirSenhaUsuario`, `ExcluirUsuario`) | Sucesso com o `RegistrarAuditoriaRequest` `Sucesso`; 404, 409, 422 e 503 com o registro `Falha` e a mesma exceção; ação sem mudança sem alteração pelo port e sem registro; a senha entregue ao port igual à devolvida e fora do registro; dois registros quando o perfil não pôde ser dado na criação; os nomes dos campos alterados na edição |
+| `ListarUsuariosHandler` | Ordem pelo nome em pt-BR (acentos e maiúsculas), desempate pelo e-mail e pelo id, item a mais para a próxima página |
+| `GarantirAdministradorInicialHandler` | Nada com um administrador ativo; cria com o e-mail novo; devolve o perfil e reativa o existente sem trocar a senha; `Warning` com o nome da chave vazia, sem o valor; autor "Sistema (subida)" |
+| `RegistrarAuditoriaHandler` e `ListarRegistrosAuditoriaHandler` | `traceId` da atividade atual e a hora do relógio; período padrão de 7 dias |
+| `SenhaTemporariaHelper` | 16 caracteres, as quatro classes, sem os caracteres ambíguos, duas chamadas diferentes |
 | `GravarContasSincronizadasHandler` | Insere a nova; ignora a excluída nunca vista; atualiza a existente; regrava a igual só na completa; soma os totais na execução |
 | `SincronizarContasHandler` | Ignora execução que não está em andamento; aplica a margem na marca d'água; lê sem filtro na completa e com a cópia vazia; continua do último `(SystemModstamp, Id)`; para na página incompleta; chama a conclusão no fim |
 | `ConcluirSincronizacaoDeContasHandler` | Na completa, marca os não sincronizados como excluídos e soma no total; na incremental, não marca nada |
 | `IniciarSincronizacaoHandler` | Cria e envia o comando; 409 com execução progredindo; encerra a execução sem progresso e cria outra; repassa `completa` |
 | `IniciarSincronizacoesAgendadasHandler` | Cria uma por objeto, sempre incremental; pula o objeto com execução progredindo |
-| `AtualizarContaHandler` e `CamposContaValidator` | 204 quando atualizado; 404 quando não encontrado; `RejeitadoPeloCrmException` com a mensagem; recusa corpo sem campo, texto vazio e `#N/A` |
+| `AtualizarContaHandler` e `CamposContaValidator` | 204 quando atualizado; 404 quando não encontrado; a recusa do Salesforce com a mensagem dele; recusa corpo sem campo, texto vazio e `#N/A` |
 | `Atualizar<Objetos>EmLoteHandler` e validator | Cria o lote com a via recebida e o conteúdo gerado para ela, e envia o comando; recusa lote vazio, acima do limite da via (2.000 no Collections, 10.000 no Bulk) e com `idCrm` repetido |
 | `EnviarAtualizacaoEmLoteHandler` | Envia só lote `Recebida`; Collections finaliza com as falhas; Bulk grava o job antes de enviar o CSV; com job já fechado só registra o envio; com job aberto aborta e cria outro; rejeição na criação finaliza como `Falhou` |
 | `AcompanharAtualizacoesEmLoteHandler` | Não grava nada enquanto o job processa; baixa falhas só quando há falhas; em `Failed` baixa também os não processados; em `Aborted` calcula os não processados pelos `IdsCrm` do lote menos o `successfulResults` e o `failedResults`; resolve lote `Recebida` com job antigo |
@@ -125,11 +135,25 @@ public sealed class GravarContasSincronizadasHandlerTests
 }
 ```
 
+Os handlers das cópias locais, dos lotes e das exportações (as linhas depois de `SenhaTemporariaHelper`) chegam nas
+Fases 2 a 4.
+
 **Jobs:** as classes de job só chamam o mediator, então o teste fica nos handlers que elas chamam.
 
 ## 5. Conector
 
-Cada teste sobe um `WireMockServer` e aponta o `SalesforceClient` para ele.
+**Identity** (`IntegrationHub.Identity.Tests`, sem Docker): o `KeycloakFalso` sobe um `WireMockServer` com o endpoint de
+token do realm e a Admin API, guarda cada chamada, e o teste monta o `AddKeycloakIdentity` apontado para ele.
+
+| Tema | Casos |
+|---|---|
+| Token | Pedido uma vez para três chamadas e uma vez para dez simultâneas, com `scope=kc-admin-api`; 401 → token novo e uma repetição; dois 401 → erro; erro de servidor no token → indisponível |
+| Chamadas | Busca `*termo*` sem `*` nem `"`; páginas de 100 até a incompleta ou o máximo; perfil pelos papéis; id do `Location` na criação; id escapado no caminho; trocar o perfil dá o novo antes de tirar o antigo; falha só no encerramento das sessões não lança |
+| Respostas | 404 → `null` na leitura e `NotFoundException` na escrita; 409 → `ConflictException`; 400 → `ValidationException`, com só o `errorMessage` no log; 401 e 403 → erro de configuração, sem o corpo |
+| Indisponível | Erro de servidor, conexão recusada e demora → `ServiceUnavailableException`; `GET` repetido, `POST`, `PUT` e `DELETE` não |
+| Mapper e options | `UsuarioMapper` (papéis → perfil, data de criação, troca de senha pendente); `KeycloakOptions` (faixas e `https` fora do `Development`) |
+
+**Salesforce** (Fase 2): cada teste sobe um `WireMockServer` e aponta o `SalesforceClient` para ele.
 
 | Tema | Casos |
 |---|---|
@@ -145,13 +169,29 @@ Cada teste sobe um `WireMockServer` e aponta o `SalesforceClient` para ele.
 ## 6. Integração
 
 - **Fixture:**
-  - sobe PostgreSQL e RabbitMQ com Testcontainers e aplica as migrations no container (a aplicação nunca migra sozinha);
-  - sobe o WireMock com as respostas do Salesforce;
-  - inicia a Api e o Jobs com **Alba**.
+  - sobe PostgreSQL e RabbitMQ com Testcontainers; cada host da Api ganha um banco próprio (`CriarBancoAsync`), com a
+    migration aplicada pelo teste (a aplicação nunca migra sozinha), para os hosts em paralelo não criarem o schema
+    `wolverine` no mesmo banco. As conexões ociosas fecham em 2 s, para os muitos hosts não esgotarem as conexões do
+    PostgreSQL;
+  - sobe o WireMock com as respostas da Admin API do Keycloak (e, nas próximas fases, as do Salesforce);
+  - inicia a Api (e, nas próximas fases, o Jobs) com **Alba**; o `Identidade:Keycloak:UrlBase` de teste aponta para o
+    WireMock.
+- **Keycloak de verdade:** os testes do realm importado (`RealmImportadoTests`) sobem o `quay.io/keycloak/keycloak:26.8`,
+  a mesma imagem do AppHost, com o realm do dev e segredos gerados a cada execução (`KeycloakTeste`), e conferem o login
+  pelo e-mail, os papéis no token e o token da conta de serviço com `scope=kc-admin-api` listando os usuários.
+- **Logs sem dado pessoal:** o `ColetorLogs` captura os logs de criar e redefinir a senha e confere que nenhum, de
+  `Information` para cima, traz a senha, o e-mail ou o nome usados no teste.
+- **Transação do Wolverine:** os testes das rotas de usuários conferem a linha gravada em `registros_auditoria`; um
+  teste próprio (`TransacaoWolverineTests`) confere que o handler que só adiciona grava sem `SaveChanges` e o que lança
+  não deixa linha.
 - **Sessões rastreadas do Wolverine (`TrackActivity()`):** esperam todos os comandos enviados e processados antes de
   verificar o resultado.
 - **Jobs do Hangfire:** o teste chama o handler do job pelo mediator, sem esperar o agendamento.
-- **Cenários mínimos:**
+- **Cenários mínimos de hoje:** cada rota de usuários e de auditoria com o caminho feliz, 400, 401, 403 (o analista),
+  404, 409, 422 e 503, o registro gravado e o `Cache-Control: no-store,no-cache`; a auditoria com os filtros, a ordem, a
+  página de 50 e o período padrão; o `GET /api/v1/status` com `hub.analista` e 403 sem papel; o primeiro administrador
+  pelo serviço da subida.
+- **Cenários mínimos das Fases 2 a 4:**
   - `POST /contas/sincronizacoes` → 202 → contas gravadas a partir de duas páginas do WireMock → execução `Concluida`
     com os totais;
   - segunda sincronização com um registro alterado e um excluído → `Atualizado` e `Excluido`; os demais `Ignorado`;
@@ -180,22 +220,26 @@ regra já é conferida ou em que fase entra, junto com o código que ela protege
 | `Domain` depende só do `SharedKernel`, sem pacote | Em vigor |
 | `Application` não depende de `Persistence`, `Infrastructure`, conector, EF Core nem ASP.NET Core | Em vigor |
 | O conector depende só de `Application` e não usa pacote de banco nem de web | Em vigor |
+| O `Identity` depende só de `Application`, não usa pacote de banco nem de web e só a Api o referencia | Em vigor |
 | `Api` e `Jobs` não se referenciam | Em vigor |
 | Nenhuma interface tem mais de uma classe marcada com `IInject*` | Em vigor |
 | Controllers da Api ficam em `Controllers.v<n>`, herdam `ApiControllerBase` e têm `[ApiVersion]` | Em vigor |
 | Na raiz de cada projeto de `src/` só ficam `DependencyInjection.cs` e `Program.cs` | Em vigor |
-| Os tipos-base ficam nas pastas combinadas (`SharedKernel`, `Domain/Crm`, `Application/Common/*`, `Persistence/Context` e `Helpers`) | Em vigor |
+| Os tipos-base ficam nas pastas combinadas (`SharedKernel`, `Domain/Usuarios` e `Domain/Auditoria`, `Application/Common/*`, `Application/Ports`, `Persistence/Context` e `Helpers`) | Em vigor |
 | No máximo um tipo de primeiro nível por arquivo, com o nome do arquivo | Em vigor |
 | Nenhum nome de tipo de `src/` e `tests/` usa "De", "Da", "Do", "Dos" ou "Das" como palavra ([ADR-0039](adr/0039-regras-de-nomes.md)) | Em vigor |
-| Tipos em `TransferObjects` terminam em `Dto` e são `record` | Fase 2 |
-| Tipos em `ExternalModels` só são usados dentro do conector | Fase 2 |
-| Handlers que recebem um `I*Port` (ou o `IGeradorCsv`) têm `[NonTransactional]` | Fase 2 |
-| Repositórios, queries e adapters são marcados com `IInjectScoped` | Fase 2 |
-| Handlers são classes `sealed` com um método `Handle` | Fase 3 |
+| Tipos em `TransferObjects` terminam em `Dto` e são `record` (`TransferObjectsTests`) | Em vigor |
+| Tipos em `ExternalModels` só são usados dentro do próprio projeto, o `Identity` ou o conector (`ExternalModelsTests`) | Em vigor |
+| Handlers que recebem um `I*Port` têm `[NonTransactional]` (`HandlersTests`); o `IGeradorCsv` entra na regra com a exportação, na Fase 4 | Em vigor |
+| Repositórios, queries e adapters são marcados com `IInjectScoped` (`InjecaoPorLifetimeTests`) | Em vigor |
+| Handlers são classes `sealed` com um método `Handle` (`HandlersTests`) | Em vigor |
+| Handlers com `[NonTransactional]` não chamam `IMessageBus.SendAsync` (`HandlersTests`) | Em vigor |
+| Handlers sem `[NonTransactional]` não chamam `IMessageBus.InvokeAsync` (`HandlersTests`) | Em vigor |
+| Nenhum arquivo de `src/` e `tests/` cita os papéis antigos por assunto (`PapeisTests`) | Em vigor |
+| Nenhum `appsettings*.json` traz `ClientSecret` ou `SenhaTemporaria` preenchido, e o AppHost declara secretos os parâmetros dos segredos (`SegredosTests`) | Em vigor |
+| O `.editorconfig` barra membro privado sem uso (`IDE0051` e `IDE0052` como erro) (`CodigoMortoTests`) | Em vigor |
 | Tipos terminados em `Command` têm rota para uma fila do RabbitMQ | Fase 3 |
 | Tipos terminados em `Request` não têm rota para fila | Fase 3 |
-| Handlers com `[NonTransactional]` não chamam `IMessageBus.SendAsync` | Fase 3 |
-| Handlers sem `[NonTransactional]` não chamam `IMessageBus.InvokeAsync` | Fase 3 |
 | Não existe repositório genérico | Fase 3 |
 | Validators de lote e de atualização imediata usam o mesmo `Campos<Objeto>Validator` | Fase 4 |
 | O app Angular fica em `src/IntegrationHub.Web`, sem projeto .NET, e o host C# em `src/IntegrationHub.Bff`, sem telas (`FrontEndTests`) | Em vigor |
@@ -264,7 +308,11 @@ O `IntegrationHub.Bff.Tests` roda sem Docker: o Keycloak e a Api são falsos, no
   `Production` (a tela e o repasse do Swagger para `hub.admin`, com o "Try it out" completo). Os logs em `Information` não
   trazem token, cookie nem o caminho repassado.
 - **Realm:** os testes de integração leem o arquivo do realm e conferem o client confidencial `integrationhub-web`, os
-  escopos, os papéis no id token e o idioma pt-BR.
+  escopos, os papéis no id token e o idioma pt-BR; e também os dois papéis (o `hub.admin` composto), os usuários de teste
+  com o e-mail como login, o client da conta de serviço com o escopo `kc-admin-api` e os papéis `manage-users` e
+  `view-realm`, e o mapper do nome completo.
+- **Repasse com o papel:** o analista e o admin são repassados; sem papel, 403 sem chamar a Api; o 403 da Api volta sem
+  mudança; o analista que abre a `/swagger` vai à `/acesso-negado` com `papel=hub.admin`.
 
 ### App Angular
 
@@ -277,8 +325,10 @@ verificacao`).
 - **Serviços, interceptors e guard:** `HttpTestingController` para as chamadas ao Bff (caminho feliz, 401, falha e o
   timeout de 10 s da Api), `RouterTestingHarness` para o guard e um `WINDOW_LOCATION` falso para as idas ao login e à
   `/erro`, sem sair da página do teste.
-- **Componentes:** `TestBed`, com os harnesses do Angular Material e do CDK (`MatButtonHarness`, `MatSidenavHarness`)
-  nos que têm interação: "Atualizar agora", menu, tema e "Sair". O teste faz o gesto (clica, abre o menu) e confere o
+- **Componentes:** `TestBed`, com os harnesses do Angular Material e do CDK (`MatButtonHarness`, `MatSidenavHarness`,
+  `MatDialogHarness`, `MatInputHarness`, `MatTableHarness`) nos que têm interação: "Atualizar agora", menu, tema, "Sair",
+  a busca e as páginas da lista de usuários, os diálogos (criar, editar, trocar perfil, confirmação e senha temporária
+  com o "Copiar") e os filtros da auditoria. O teste faz o gesto (clica, abre o menu) e confere o
   que a tela mostra depois. O intervalo da `/rest` usa os relógios falsos do Vitest (`vi.useFakeTimers`).
 - **Arquitetura do app:** o `FrontEndTests`, do `IntegrationHub.ArchitectureTests`, lê os arquivos de `src/app` e confere
   a estrutura, as separações e os nomes ([seção 7](#7-testes-de-arquitetura)).
@@ -287,10 +337,11 @@ verificacao`).
 
 ### Teste pelo navegador
 
-Tela ou rota nova também é testada com o Aspire rodando e o Keycloak de verdade: login do `admin.teste` (chega à
-`/rest`) e do `consulta.teste` (vê "Acesso negado"), a `/rest` com uma dependência parada, o Swagger com o "Try it out",
-o "Sair" e as larguras de 375 a 1920 px, sem rolagem horizontal. Os scripts ficam fora do repositório e nunca guardam
-senha ou token.
+Tela ou rota nova também é testada com o Aspire rodando e o Keycloak de verdade: login do
+`admin.teste@integrationhub.local` (chega à `/rest`, com Usuários e Auditoria) e do `consulta.teste@integrationhub.local`
+(chega à `/rest` e vê o "Acesso negado" com o papel em `/usuarios`, `/auditoria` e `/swagger`), a `/rest` com uma
+dependência parada, o Swagger com o "Try it out", as ações da gestão de usuários com o Keycloak de verdade, o "Sair" e as
+larguras de 375 a 1920 px, sem rolagem horizontal. Os scripts ficam fora do repositório e nunca guardam senha ou token.
 
 ## 10. Referências
 
