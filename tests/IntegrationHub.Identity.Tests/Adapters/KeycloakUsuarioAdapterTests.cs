@@ -1,3 +1,6 @@
+using System.Text.Json;
+using FluentValidation;
+using IntegrationHub.Application.Common.Exceptions;
 using IntegrationHub.Application.Ports;
 using IntegrationHub.Application.TransferObjects.Usuarios;
 using IntegrationHub.Domain.Usuarios;
@@ -6,6 +9,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using WireMock;
+using WireMock.RequestBuilders;
+using WireMock.ResponseBuilders;
 
 namespace IntegrationHub.Identity.Tests.Adapters;
 
@@ -14,6 +19,9 @@ public sealed class KeycloakUsuarioAdapterTests : IDisposable
     private const string IdAna = "0b9c2f4e-5d1a-4c7e-9a3b-2e8f6d1c4a77";
     private const string IdBruno = "5f1d7c2a-8e3b-4a6d-9c0f-1b2e3d4c5a6b";
     private const string IdCarla = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
+    private const string IdNovo = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
+    private const string SenhaTemporaria = "k7#Rm2Qx9!Ab4Zp_";
+    private const string EmailNovo = "zuleica.quintanilha@exemplo.com";
 
     private readonly KeycloakFalso _keycloak = new();
     private readonly ColetorLogs _logs = new();
@@ -163,7 +171,147 @@ public sealed class KeycloakUsuarioAdapterTests : IDisposable
         (chamada.Query ?? new Dictionary<string, WireMock.Types.WireMockList<string>>()).ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task DeveCriarAtivoComSenhaTemporariaEOPapel_QuandoCriar()
+    {
+        ResponderACriacao();
+        _keycloak.ResponderAdmin("GET", "roles/hub.analista", 200, new { id = "id-analista", name = "hub.analista", composite = false });
+        _keycloak.ResponderAdmin("POST", $"users/{IdNovo}/role-mappings/realm", 204);
+        using var host = _keycloak.CriarHost();
+
+        var resultado = await Adapter(host).CriarAsync(
+            EmailNovo, "Zuleica", "Quintanilha", PerfilUsuario.Analista, SenhaTemporaria, TestContext.Current.CancellationToken);
+
+        resultado.ShouldBe(new ResultadoCriacaoUsuarioDto(IdNovo, PerfilAtribuido: true));
+        using var criacao = Corpo(ChamadasA("users").ShouldHaveSingleItem());
+        criacao.RootElement.EnumerateObject().Select(campo => campo.Name)
+            .ShouldBe(["email", "firstName", "lastName", "enabled", "emailVerified", "credentials"], ignoreOrder: true);
+        criacao.RootElement.GetProperty("email").GetString().ShouldBe(EmailNovo);
+        criacao.RootElement.GetProperty("firstName").GetString().ShouldBe("Zuleica");
+        criacao.RootElement.GetProperty("lastName").GetString().ShouldBe("Quintanilha");
+        criacao.RootElement.GetProperty("enabled").GetBoolean().ShouldBeTrue();
+        criacao.RootElement.GetProperty("emailVerified").GetBoolean().ShouldBeTrue();
+        var credencial = criacao.RootElement.GetProperty("credentials").EnumerateArray().ShouldHaveSingleItem();
+        (credencial.GetProperty("type").GetString(), credencial.GetProperty("value").GetString(), credencial.GetProperty("temporary").GetBoolean())
+            .ShouldBe(("password", SenhaTemporaria, true));
+        using var papel = Corpo(ChamadasA($"users/{IdNovo}/role-mappings/realm").ShouldHaveSingleItem());
+        papel.RootElement.GetRawText().ShouldBe("""[{"id":"id-analista","name":"hub.analista"}]""");
+    }
+
+    [Fact]
+    public async Task DeveDevolverPerfilNaoAtribuido_QuandoAAtribuicaoDoPapelFalhar()
+    {
+        ResponderACriacao();
+        _keycloak.ResponderAdmin("GET", "roles/hub.admin", 200, new { id = "id-admin", name = "hub.admin", composite = true });
+        _keycloak.ResponderAdmin("POST", $"users/{IdNovo}/role-mappings/realm", 503);
+        using var host = _keycloak.CriarHost(_logs);
+
+        var resultado = await Adapter(host).CriarAsync(
+            EmailNovo, "Zuleica", "Quintanilha", PerfilUsuario.Administrador, SenhaTemporaria, TestContext.Current.CancellationToken);
+
+        resultado.ShouldBe(new ResultadoCriacaoUsuarioDto(IdNovo, PerfilAtribuido: false));
+        var aviso = _logs.Da<KeycloakUsuarioAdapter>().ShouldHaveSingleItem();
+        aviso.Nivel.ShouldBe(LogLevel.Warning);
+        aviso.Texto.ShouldStartWith($"O usuário {IdNovo} foi criado, mas o perfil não pôde ser atribuído (ServiceUnavailableException).");
+        SemDadosPessoais(aviso.Texto);
+    }
+
+    [Fact]
+    public async Task DeveRecusarSemEscreverOsValoresNoLog_QuandoOKeycloakResponder400()
+    {
+        _keycloak.ResponderAdmin("POST", "users", 400,
+            new { field = "email", errorMessage = "error-invalid-email", @params = new[] { "email", "email-invalido-zq" } });
+        using var host = _keycloak.CriarHost(_logs);
+
+        var falha = await Should.ThrowAsync<ValidationException>(() => Adapter(host).CriarAsync(
+            "email-invalido-zq", "Zuleica", "Quintanilha", PerfilUsuario.Analista, SenhaTemporaria, TestContext.Current.CancellationToken));
+
+        falha.Message.ShouldBe("O Keycloak recusou os dados do usuário.");
+        falha.Errors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("O Keycloak recusou os dados do usuário.");
+        falha.ToString().ShouldNotContain("email-invalido-zq");
+        var aviso = _logs.Da<KeycloakUsuarioAdapter>().ShouldHaveSingleItem();
+        aviso.Nivel.ShouldBe(LogLevel.Warning);
+        aviso.Texto.ShouldStartWith("O Keycloak recusou os dados do usuário: error-invalid-email.");
+        _logs.Registros.ShouldAllBe(registro => !registro.Texto.Contains("email-invalido-zq"));
+        _logs.Registros.ShouldNotBeEmpty();
+        foreach (var registro in _logs.Registros)
+            SemDadosPessoais(registro.Texto);
+    }
+
+    [Fact]
+    public async Task DeveRecusarOEmailEmUso_QuandoOKeycloakResponder409AoCriarOuEditar()
+    {
+        _keycloak.ResponderAdmin("POST", "users", 409, new { errorMessage = "User exists with same email" });
+        _keycloak.ResponderAdmin("PUT", $"users/{IdAna}", 409, new { errorMessage = "User exists with same email" });
+        using var host = _keycloak.CriarHost();
+
+        var naCriacao = await Should.ThrowAsync<ConflictException>(() => Adapter(host).CriarAsync(
+            EmailNovo, "Zuleica", "Quintanilha", PerfilUsuario.Analista, SenhaTemporaria, TestContext.Current.CancellationToken));
+        var naEdicao = await Should.ThrowAsync<ConflictException>(() => Adapter(host).EditarAsync(
+            IdAna, "Ana", "Teste", EmailNovo, TestContext.Current.CancellationToken));
+
+        foreach (var falha in new[] { naCriacao, naEdicao })
+        {
+            falha.Codigo.ShouldBe("usuarios.email_em_uso");
+            falha.Message.ShouldBe("Já existe um usuário com este e-mail.");
+        }
+        ChamadasA($"users/{IdNovo}/role-mappings/realm").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task DeveGravarSoNomeSobrenomeEEmail_QuandoEditar()
+    {
+        _keycloak.ResponderAdmin("PUT", $"users/{IdAna}", 204);
+        using var host = _keycloak.CriarHost();
+
+        await Adapter(host).EditarAsync(IdAna, "Ana Maria", "Teste", "ana.maria@exemplo.com", TestContext.Current.CancellationToken);
+
+        using var edicao = Corpo(ChamadasA($"users/{IdAna}").ShouldHaveSingleItem());
+        edicao.RootElement.GetRawText().ShouldBe("""{"email":"ana.maria@exemplo.com","firstName":"Ana Maria","lastName":"Teste"}""");
+    }
+
+    [Fact]
+    public async Task DeveLancarNaoEncontrado_QuandoEditarUmUsuarioInexistente()
+    {
+        _keycloak.ResponderAdmin("PUT", $"users/{IdAna}", 404, new { error = "User not found" });
+        using var host = _keycloak.CriarHost();
+
+        var falha = await Should.ThrowAsync<NotFoundException>(() => Adapter(host).EditarAsync(
+            IdAna, "Ana", "Teste", "ana.teste@exemplo.com", TestContext.Current.CancellationToken));
+
+        falha.Codigo.ShouldBe("usuarios.usuario_nao_encontrado");
+        falha.Message.ShouldBe("Usuário não encontrado.");
+    }
+
+    [Fact]
+    public async Task DeveLancarErroSemOCorpo_QuandoOKeycloakResponder403()
+    {
+        _keycloak.ResponderAdmin("POST", "users", 403, new { error = "unknown_error", error_description = "For more on this error consult the server log." });
+        using var host = _keycloak.CriarHost();
+
+        var falha = await Should.ThrowAsync<InvalidOperationException>(() => Adapter(host).CriarAsync(
+            EmailNovo, "Zuleica", "Quintanilha", PerfilUsuario.Analista, SenhaTemporaria, TestContext.Current.CancellationToken));
+
+        falha.Message.ShouldBe("O Keycloak recusou a chamada da gestão de usuários (status 403).");
+        falha.ToString().ShouldNotContain("unknown_error");
+    }
+
     public void Dispose() => _keycloak.Dispose();
+
+    private void ResponderACriacao() =>
+        _keycloak.Servidor.Given(Request.Create().WithPath(KeycloakFalso.CaminhoAdmin + "users").UsingPost())
+            .RespondWith(Response.Create().WithStatusCode(201)
+                .WithHeader("Location", $"{_keycloak.Url}/admin/realms/integrationhub/users/{IdNovo}"));
+
+    private static JsonDocument Corpo(IRequestMessage chamada) => JsonDocument.Parse(chamada.Body ?? string.Empty);
+
+    private static void SemDadosPessoais(string texto)
+    {
+        texto.ShouldNotContain(EmailNovo);
+        texto.ShouldNotContain("Zuleica");
+        texto.ShouldNotContain("Quintanilha");
+        texto.ShouldNotContain(SenhaTemporaria);
+    }
 
     private static IUsuarioPort Adapter(IHost host) => host.Services.CreateScope().ServiceProvider.GetRequiredService<IUsuarioPort>();
 

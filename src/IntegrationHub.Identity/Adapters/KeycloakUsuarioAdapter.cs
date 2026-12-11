@@ -1,5 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+using FluentValidation;
+using FluentValidation.Results;
+using IntegrationHub.Application.Common.Exceptions;
 using IntegrationHub.Application.Common.Lifetimes;
 using IntegrationHub.Application.Ports;
 using IntegrationHub.Application.TransferObjects.Usuarios;
@@ -20,6 +23,8 @@ public sealed class KeycloakUsuarioAdapter(
     ILogger<KeycloakUsuarioAdapter> logger) : IUsuarioPort, IInjectScoped
 {
     private const int TamanhoPagina = 100;
+    private const string CodigoNaoEncontrado = "usuarios.usuario_nao_encontrado";
+    private const string DadosRecusados = "O Keycloak recusou os dados do usuário.";
 
     public async Task<IReadOnlyList<UsuarioResumoDto>> ListarAsync(string? busca, CancellationToken cancellationToken)
     {
@@ -65,12 +70,48 @@ public sealed class KeycloakUsuarioAdapter(
         return administradores.Where(administrador => administrador.Enabled == true).Select(administrador => administrador.Id).OfType<string>().ToList();
     }
 
-    public Task<ResultadoCriacaoUsuarioDto> CriarAsync(
-        string email, string? nome, string? sobrenome, PerfilUsuario perfil, string senhaTemporaria, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<ResultadoCriacaoUsuarioDto> CriarAsync(
+        string email, string? nome, string? sobrenome, PerfilUsuario perfil, string senhaTemporaria, CancellationToken cancellationToken)
+    {
+        var papel = UsuarioMapper.NomePapel(perfil);
+        var novo = new UserRepresentation
+        {
+            Email = email,
+            FirstName = nome,
+            LastName = sobrenome,
+            Enabled = true,
+            EmailVerified = true,
+            Credentials = [new CredentialRepresentation("password", senhaTemporaria, Temporary: true)]
+        };
 
-    public Task EditarAsync(string id, string nome, string sobrenome, string email, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        string id;
+        using (var resposta = await keycloak.EnviarAsync(HttpMethod.Post, "users", novo, cancellationToken))
+        {
+            await GarantirEscritaAsync(resposta, cancellationToken);
+            id = IdCriado(resposta);
+        }
+
+        // O usuário já existe: falha ao dar o perfil vira resultado, para a senha não se perder.
+        try
+        {
+            await AdicionarPapelAsync(id, papel, cancellationToken);
+        }
+        catch (Exception excecao) when (excecao is not OperationCanceledException)
+        {
+            logger.LogWarning("O usuário {Id} foi criado, mas o perfil não pôde ser atribuído ({Falha}).", id, excecao.GetType().Name);
+            return new ResultadoCriacaoUsuarioDto(id, PerfilAtribuido: false);
+        }
+
+        return new ResultadoCriacaoUsuarioDto(id, PerfilAtribuido: true);
+    }
+
+    public async Task EditarAsync(string id, string nome, string sobrenome, string email, CancellationToken cancellationToken)
+    {
+        var dados = new UserRepresentation { FirstName = nome, LastName = sobrenome, Email = email };
+
+        using var resposta = await keycloak.EnviarAsync(HttpMethod.Put, $"users/{Uri.EscapeDataString(id)}", dados, cancellationToken);
+        await GarantirEscritaAsync(resposta, cancellationToken);
+    }
 
     public Task TrocarPerfilAsync(string id, PerfilUsuario perfil, CancellationToken cancellationToken) =>
         throw new NotImplementedException();
@@ -127,6 +168,55 @@ public sealed class KeycloakUsuarioAdapter(
             $"users/{Uri.EscapeDataString(usuario.Id ?? string.Empty)}/role-mappings/realm", cancellationToken);
 
         return papeis is null ? null : UsuarioMapper.Converter(usuario, papeis.Select(papel => papel.Name).OfType<string>());
+    }
+
+    private async Task AdicionarPapelAsync(string id, string papel, CancellationToken cancellationToken)
+    {
+        var representacao = await LerAsync<RoleRepresentation>($"roles/{Uri.EscapeDataString(papel)}", cancellationToken)
+            ?? throw new InvalidOperationException("O papel do perfil não existe no realm.");
+
+        using var resposta = await keycloak.EnviarAsync(
+            HttpMethod.Post, $"users/{Uri.EscapeDataString(id)}/role-mappings/realm",
+            new[] { new RoleRepresentation(representacao.Id, representacao.Name) }, cancellationToken);
+        await GarantirEscritaAsync(resposta, cancellationToken);
+    }
+
+    private static string IdCriado(HttpResponseMessage resposta)
+    {
+        var endereco = resposta.Headers.Location
+            ?? throw new InvalidOperationException("O Keycloak não devolveu o endereço do usuário criado.");
+        var caminho = endereco.IsAbsoluteUri ? endereco.AbsolutePath : endereco.OriginalString;
+
+        return Uri.UnescapeDataString(caminho.TrimEnd('/').Split('/')[^1]);
+    }
+
+    // Tradução das respostas de escrita. O corpo nunca vai para a exceção; do 400, só o errorMessage vai para o log.
+    private async Task GarantirEscritaAsync(HttpResponseMessage resposta, CancellationToken cancellationToken)
+    {
+        if (resposta.IsSuccessStatusCode)
+            return;
+
+        switch (resposta.StatusCode)
+        {
+            case HttpStatusCode.NotFound:
+                throw new NotFoundException(CodigoNaoEncontrado, "Usuário não encontrado.");
+            case HttpStatusCode.Conflict:
+                throw new ConflictException("usuarios.email_em_uso", "Já existe um usuário com este e-mail.");
+            case HttpStatusCode.BadRequest:
+                logger.LogWarning("O Keycloak recusou os dados do usuário: {Erro}.", await LerErroAsync(resposta, cancellationToken));
+                throw new ValidationException(DadosRecusados, [new ValidationFailure(string.Empty, DadosRecusados)]);
+            default:
+                throw Recusa(resposta);
+        }
+    }
+
+    private static async Task<string?> LerErroAsync(HttpResponseMessage resposta, CancellationToken cancellationToken)
+    {
+        if (resposta.Content.Headers.ContentType?.MediaType != "application/json")
+            return null;
+
+        var erro = await resposta.Content.ReadFromJsonAsync<ErrorRepresentation>(cancellationToken);
+        return erro?.ErrorMessage ?? string.Join(", ", erro?.Errors?.Select(item => item.ErrorMessage).OfType<string>() ?? []);
     }
 
     // 404 é "não existe"; outra resposta fora de 2xx é recusa do Keycloak (credencial ou permissão), sem o corpo.
