@@ -42,16 +42,6 @@ public sealed class ProblemDetailsTests(AppTeste app, Infraestrutura infraestrut
     }
 
     [Fact]
-    public async Task DeveResponder422RejeitadoPeloCrm_QuandoLancarRejeitadoPeloCrmException()
-    {
-        var problema = await ProblemaAsync(app.Host, "/teste/erros/RejeitadoPeloCrm", 422);
-
-        problema.GetProperty("codigo").GetString().ShouldBe("comum.rejeitado_pelo_crm");
-        problema.GetProperty("title").GetString().ShouldBe("Recusado pelo CRM");
-        problema.GetProperty("detail").GetString().ShouldBe("FIELD_CUSTOM_VALIDATION_EXCEPTION: O telefone deve ter DDD.");
-    }
-
-    [Fact]
     public async Task DeveResponder409Concorrencia_QuandoLancarDbUpdateConcurrencyException()
     {
         var problema = await ProblemaAsync(app.Host, "/teste/erros/Concorrencia", 409);

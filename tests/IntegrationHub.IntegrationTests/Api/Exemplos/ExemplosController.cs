@@ -43,7 +43,7 @@ public sealed class ExemplosController(IMessageBus bus) : ControllerBase
     public IActionResult Salesforce() => NoContent();
 
     [HttpGet("json")]
-    public RespostaExemplo Json() => new("Exemplo de resposta", ErroExemplo.RejeitadoPeloCrm, null);
+    public RespostaExemplo Json() => new("Exemplo de resposta", ErroExemplo.Conflito, null);
 
     [HttpGet("requisicao")]
     public DadosRequisicaoExemplo Requisicao() =>

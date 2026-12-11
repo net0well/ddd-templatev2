@@ -18,7 +18,7 @@ public sealed class JsonTests(AppTeste app) : IClassFixture<AppTeste>
         var propriedades = json.RootElement.EnumerateObject().ToList();
         propriedades.Select(propriedade => propriedade.Name).ShouldBe(["nomeCompleto", "ultimoErro", "finalizadoEm"]);
         propriedades[0].Value.GetString().ShouldBe("Exemplo de resposta");
-        propriedades[1].Value.GetString().ShouldBe("RejeitadoPeloCrm");
+        propriedades[1].Value.GetString().ShouldBe("Conflito");
         propriedades[2].Value.ValueKind.ShouldBe(JsonValueKind.Null);
     }
 }
