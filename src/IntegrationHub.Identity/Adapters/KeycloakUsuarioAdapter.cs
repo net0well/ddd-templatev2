@@ -180,12 +180,13 @@ public sealed class KeycloakUsuarioAdapter(
         return papeis;
     }
 
+    // Uma chamada traz os papéis do realm (o perfil) e os dos clients (administrador do Keycloak).
     private async Task<UsuarioDto?> ConverterComPapeisAsync(UserRepresentation usuario, CancellationToken cancellationToken)
     {
-        var papeis = await LerAsync<List<RoleRepresentation>>(
-            $"users/{Uri.EscapeDataString(usuario.Id ?? string.Empty)}/role-mappings/realm", cancellationToken);
+        var papeis = await LerAsync<MappingsRepresentation>(
+            $"users/{Uri.EscapeDataString(usuario.Id ?? string.Empty)}/role-mappings", cancellationToken);
 
-        return papeis is null ? null : UsuarioMapper.Converter(usuario, papeis.Select(papel => papel.Name).OfType<string>());
+        return papeis is null ? null : UsuarioMapper.Converter(usuario, papeis);
     }
 
     private async Task AdicionarPapelAsync(string id, string papel, CancellationToken cancellationToken) =>

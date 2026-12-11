@@ -125,20 +125,49 @@ public sealed class KeycloakUsuarioAdapterTests : IDisposable
         var ana = Usuario(IdAna, "Ana", "ana.teste@exemplo.com", requiredActions: ["UPDATE_PASSWORD"]);
         _keycloak.ResponderAdmin("GET", $"users/{IdAna}", 200, ana);
         _keycloak.ResponderAdmin("GET", "users", 200, new[] { ana }, ("email", "ana.teste@exemplo.com"), ("exact", "true"));
-        _keycloak.ResponderAdmin("GET", $"users/{IdAna}/role-mappings/realm", 200, new[]
-        {
-            new { id = "id-analista", name = "hub.analista" },
-            new { id = "id-padrao", name = "default-roles-integrationhub" }
-        });
+        _keycloak.ResponderAdmin("GET", $"users/{IdAna}/role-mappings", 200, PapeisDoUsuario(
+            [new { id = "id-analista", name = "hub.analista" }, new { id = "id-padrao", name = "default-roles-integrationhub" }]));
         using var host = _keycloak.CriarHost();
 
         var porId = await Adapter(host).ObterAsync(IdAna, TestContext.Current.CancellationToken);
         var porEmail = await Adapter(host).ObterPorEmailAsync("ana.teste@exemplo.com", TestContext.Current.CancellationToken);
 
         var esperado = new UsuarioDto(IdAna, "Ana", "Teste", "ana.teste@exemplo.com", PerfilUsuario.Analista, true,
-            new DateTimeOffset(2026, 12, 11, 13, 1, 40, 223, TimeSpan.Zero), TrocaSenhaPendente: true);
+            new DateTimeOffset(2026, 12, 11, 13, 1, 40, 223, TimeSpan.Zero), TrocaSenhaPendente: true, AdministradorKeycloak: false);
         porId.ShouldBe(esperado);
         porEmail.ShouldBe(esperado);
+    }
+
+    [Fact]
+    public async Task DeveMarcarAdministradorDoKeycloak_QuandoOUsuarioTiverPapelDoRealmManagement()
+    {
+        _keycloak.ResponderAdmin("GET", $"users/{IdAna}", 200, Usuario(IdAna, "Ana", "ana.teste@exemplo.com"));
+        _keycloak.ResponderAdmin("GET", $"users/{IdBruno}", 200, Usuario(IdBruno, "Bruno", "bruno.teste@exemplo.com"));
+        _keycloak.ResponderAdmin("GET", $"users/{IdCarla}", 200, Usuario(IdCarla, "Carla", "carla.teste@exemplo.com"));
+        // Ana administra usuários no Keycloak; Bruno só tem papel do client account; Carla não tem papel de client.
+        _keycloak.ResponderAdmin("GET", $"users/{IdAna}/role-mappings", 200, PapeisDoUsuario(
+            [new { id = "id-admin", name = "hub.admin" }],
+            ("realm-management", [new { id = "id-manage-users", name = "manage-users" }])));
+        _keycloak.ResponderAdmin("GET", $"users/{IdBruno}/role-mappings", 200, PapeisDoUsuario(
+            [new { id = "id-analista", name = "hub.analista" }],
+            ("account", [new { id = "id-manage-account", name = "manage-account" }])));
+        _keycloak.ResponderAdmin("GET", $"users/{IdCarla}/role-mappings", 200, new { realmMappings = new[] { new { id = "id-analista", name = "hub.analista" } } });
+        using var host = _keycloak.CriarHost();
+
+        var ana = (await Adapter(host).ObterAsync(IdAna, TestContext.Current.CancellationToken)).ShouldNotBeNull();
+        var bruno = (await Adapter(host).ObterAsync(IdBruno, TestContext.Current.CancellationToken)).ShouldNotBeNull();
+        var carla = (await Adapter(host).ObterAsync(IdCarla, TestContext.Current.CancellationToken)).ShouldNotBeNull();
+
+        (ana.AdministradorKeycloak, ana.Perfil).ShouldBe((true, PerfilUsuario.Administrador));
+        (bruno.AdministradorKeycloak, bruno.Perfil).ShouldBe((false, PerfilUsuario.Analista));
+        (carla.AdministradorKeycloak, carla.Perfil).ShouldBe((false, PerfilUsuario.Analista));
+        // Os papéis do realm e dos clients vêm na mesma chamada: duas por usuário.
+        _keycloak.ChamadasAdmin().Select(chamada => chamada.Path[KeycloakFalso.CaminhoAdmin.Length..]).ShouldBe(
+        [
+            $"users/{IdAna}", $"users/{IdAna}/role-mappings",
+            $"users/{IdBruno}", $"users/{IdBruno}/role-mappings",
+            $"users/{IdCarla}", $"users/{IdCarla}/role-mappings"
+        ]);
     }
 
     [Fact]
@@ -469,6 +498,15 @@ public sealed class KeycloakUsuarioAdapterTests : IDisposable
         enabled = ativo,
         createdTimestamp = 1796994100223,
         requiredActions = requiredActions ?? []
+    };
+
+    // Corpo do GET users/{id}/role-mappings: os papéis diretos do realm e, por client, os papéis do client.
+    private static object PapeisDoUsuario(object[] doRealm, params (string Client, object[] Papeis)[] dosClients) => new
+    {
+        realmMappings = doRealm,
+        clientMappings = dosClients.ToDictionary(
+            cliente => cliente.Client,
+            cliente => (object)new { id = $"id-{cliente.Client}", client = cliente.Client, mappings = cliente.Papeis })
     };
 
     private static object[] Usuarios(int inicio, int quantidade) =>

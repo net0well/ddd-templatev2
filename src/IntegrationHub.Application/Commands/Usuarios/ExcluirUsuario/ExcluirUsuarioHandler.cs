@@ -22,6 +22,7 @@ public sealed class ExcluirUsuarioHandler(IUsuarioPort usuarios, IMessageBus bus
                 ?? throw new NotFoundException("usuarios.usuario_nao_encontrado", "Usuário não encontrado.");
             registro = registro with { Alvo = AlvoAuditoriaDto.Usuario(alvo) };
 
+            TravaAcessoHelper.ConferirAdministradorKeycloak(alvo.AdministradorKeycloak);
             TravaAcessoHelper.ConferirRetirada(request.Autor.Id, alvo.Id, await usuarios.ListarAdministradoresAtivosAsync(cancellationToken));
             await usuarios.ExcluirAsync(alvo.Id, cancellationToken);
         }

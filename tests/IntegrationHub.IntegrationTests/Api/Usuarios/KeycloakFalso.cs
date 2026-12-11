@@ -56,11 +56,23 @@ public sealed class KeycloakFalso : IDisposable
         }
     }
 
+    // O detalhe e os papéis diretos, do realm e dos clients, no formato do GET users/{id}/role-mappings.
     public void ResponderUsuario(UsuarioFalso usuario)
     {
         Responder("GET", $"users/{usuario.Id}", 200, usuario.Representacao());
-        Responder("GET", $"users/{usuario.Id}/role-mappings/realm", 200,
-            usuario.Papeis.Select(papel => new { id = $"id-{papel}", name = papel }).ToArray());
+        var dosClients = new Dictionary<string, object>();
+        if (usuario.PapeisRealmManagement is { Length: > 0 } papeisAdministracao)
+            dosClients["realm-management"] = new
+            {
+                id = "id-realm-management",
+                client = "realm-management",
+                mappings = papeisAdministracao.Select(papel => new { id = $"id-{papel}", name = papel }).ToArray()
+            };
+        Responder("GET", $"users/{usuario.Id}/role-mappings", 200, new
+        {
+            realmMappings = usuario.Papeis.Select(papel => new { id = $"id-{papel}", name = papel }).ToArray(),
+            clientMappings = dosClients
+        });
     }
 
     // Responde na Admin API ao método e ao caminho (relativo a /admin/realms/integrationhub/).

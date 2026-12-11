@@ -10,4 +10,5 @@ public sealed record UsuarioDto(
     PerfilUsuario Perfil,
     bool Ativo,
     DateTimeOffset CriadoEm,
-    bool TrocaSenhaPendente);
+    bool TrocaSenhaPendente,
+    bool AdministradorKeycloak = false);

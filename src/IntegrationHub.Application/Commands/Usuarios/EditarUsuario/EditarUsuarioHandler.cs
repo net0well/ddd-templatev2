@@ -4,6 +4,7 @@ using IntegrationHub.Application.Ports;
 using IntegrationHub.Application.TransferObjects.Auditoria;
 using IntegrationHub.Application.TransferObjects.Usuarios;
 using IntegrationHub.Domain.Auditoria;
+using IntegrationHub.Domain.Usuarios;
 using Wolverine;
 using Wolverine.Attributes;
 
@@ -20,6 +21,7 @@ public sealed class EditarUsuarioHandler(IUsuarioPort usuarios, IMessageBus bus)
             var alvo = await usuarios.ObterAsync(request.Id, cancellationToken)
                 ?? throw new NotFoundException("usuarios.usuario_nao_encontrado", "Usuário não encontrado.");
             registro = registro with { Alvo = AlvoAuditoriaDto.Usuario(alvo), CamposAlterados = CamposAlterados(alvo, request) };
+            TravaAcessoHelper.ConferirAdministradorKeycloak(alvo.AdministradorKeycloak);
             if (registro.CamposAlterados.Count == 0)
                 return;
 

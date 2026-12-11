@@ -20,6 +20,7 @@ public sealed class DesativarUsuarioHandler(IUsuarioPort usuarios, IMessageBus b
             var alvo = await usuarios.ObterAsync(request.Id, cancellationToken)
                 ?? throw new NotFoundException("usuarios.usuario_nao_encontrado", "Usuário não encontrado.");
             registro = registro with { Alvo = AlvoAuditoriaDto.Usuario(alvo) };
+            TravaAcessoHelper.ConferirAdministradorKeycloak(alvo.AdministradorKeycloak);
             if (!alvo.Ativo)
                 return;
 

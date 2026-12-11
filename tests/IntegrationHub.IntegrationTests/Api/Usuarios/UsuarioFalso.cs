@@ -1,6 +1,6 @@
 namespace IntegrationHub.IntegrationTests.Api.Usuarios;
 
-// Usuário do Keycloak falso, com os papéis diretos do realm.
+// Usuário do Keycloak falso, com os papéis diretos do realm e os do client realm-management (administração do Keycloak).
 public sealed record UsuarioFalso(
     string Id,
     string Nome,
@@ -9,7 +9,8 @@ public sealed record UsuarioFalso(
     string[] Papeis,
     bool Ativo = true,
     long CriadoEmMilissegundos = 1_765_411_200_000,
-    string[]? AcoesPendentes = null)
+    string[]? AcoesPendentes = null,
+    string[]? PapeisRealmManagement = null)
 {
     // Corpo no formato do UserRepresentation da Admin API.
     public object Representacao() => new

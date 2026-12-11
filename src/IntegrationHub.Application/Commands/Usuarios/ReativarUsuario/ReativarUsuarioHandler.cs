@@ -3,12 +3,13 @@ using IntegrationHub.Application.Common.Exceptions;
 using IntegrationHub.Application.Ports;
 using IntegrationHub.Application.TransferObjects.Auditoria;
 using IntegrationHub.Domain.Auditoria;
+using IntegrationHub.Domain.Usuarios;
 using Wolverine;
 using Wolverine.Attributes;
 
 namespace IntegrationHub.Application.Commands.Usuarios.ReativarUsuario;
 
-// Reativar devolve o acesso com o mesmo perfil e a mesma senha: não há trava a conferir.
+// Reativar devolve o acesso com o mesmo perfil e a mesma senha: só o administrador do Keycloak fica de fora.
 public sealed class ReativarUsuarioHandler(IUsuarioPort usuarios, IMessageBus bus)
 {
     [NonTransactional]
@@ -20,6 +21,7 @@ public sealed class ReativarUsuarioHandler(IUsuarioPort usuarios, IMessageBus bu
             var alvo = await usuarios.ObterAsync(request.Id, cancellationToken)
                 ?? throw new NotFoundException("usuarios.usuario_nao_encontrado", "Usuário não encontrado.");
             registro = registro with { Alvo = AlvoAuditoriaDto.Usuario(alvo) };
+            TravaAcessoHelper.ConferirAdministradorKeycloak(alvo.AdministradorKeycloak);
             if (alvo.Ativo)
                 return;
 

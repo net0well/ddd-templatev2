@@ -63,4 +63,15 @@ public sealed class TravaAcessoHelperTests
 
         retirada.ShouldNotThrow();
     }
+
+    [Fact]
+    public void DeveRecusarSoOAdministradorDoKeycloak_QuandoConferirOAlvo()
+    {
+        var excecao = Should.Throw<BusinessRuleViolationException>(() => TravaAcessoHelper.ConferirAdministradorKeycloak(true));
+        var outroUsuario = () => TravaAcessoHelper.ConferirAdministradorKeycloak(false);
+
+        excecao.Code.ShouldBe("usuarios.administrador_keycloak");
+        excecao.Message.ShouldBe("Não é possível alterar um administrador do Keycloak pelo hub.");
+        outroUsuario.ShouldNotThrow();
+    }
 }
