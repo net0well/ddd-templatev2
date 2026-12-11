@@ -2,6 +2,7 @@ using IntegrationHub.Identity.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using WireMock;
 using WireMock.RequestBuilders;
 using WireMock.ResponseBuilders;
@@ -66,15 +67,17 @@ public sealed class KeycloakFalso : IDisposable
             .SelectMany(cabecalho => cabecalho.Value)
             .Single();
 
-    // Host do Development com a gestão de usuários apontada para este Keycloak falso.
-    public IHost CriarHost()
+    // Host do Development com a gestão de usuários apontada para este Keycloak falso (ou para outro endereço).
+    public IHost CriarHost(ColetorLogs? logs = null, string? urlBase = null)
     {
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = Environments.Development });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            [$"{KeycloakOptions.Secao}:UrlBase"] = Url,
+            [$"{KeycloakOptions.Secao}:UrlBase"] = urlBase ?? Url,
             [$"{KeycloakOptions.Secao}:ClientSecret"] = ClientSecret
         });
+        if (logs is not null)
+            builder.Logging.AddProvider(logs);
         builder.Services.AddKeycloakIdentity(builder.Configuration);
 
         return builder.Build();
