@@ -1,4 +1,5 @@
 using Alba;
+using IntegrationHub.Api.Bootstrap;
 using IntegrationHub.IntegrationTests;
 using IntegrationHub.IntegrationTests.Api;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -28,9 +29,10 @@ public sealed class AppTeste(Infraestrutura infraestrutura) : IAsyncLifetime
     }
 
     // Cada host ganha um banco próprio: o Wolverine cria o schema dele na subida, e hosts em paralelo no mesmo banco
-    // colidiriam. As migrations são aplicadas aqui, antes da subida, porque a Api nunca as aplica.
+    // colidiriam. As migrations são aplicadas aqui, antes da subida, porque a Api nunca as aplica. O administrador inicial
+    // só roda quando o teste pede: na subida, ele chamaria o Keycloak falso do teste, que conta as chamadas.
     public static async Task<IAlbaHost> IniciarAsync(Infraestrutura infraestrutura, Action<IWebHostBuilder>? configurar = null,
-        bool aplicarMigrations = true)
+        bool aplicarMigrations = true, bool administradorInicial = false)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var banco = aplicarMigrations
@@ -52,6 +54,8 @@ public sealed class AppTeste(Infraestrutura infraestrutura) : IAsyncLifetime
             builder.ConfigureTestServices(services =>
             {
                 services.AddControllers().AddApplicationPart(typeof(AppTeste).Assembly);
+                if (!administradorInicial)
+                    services.Remove(services.Single(servico => servico.ImplementationType == typeof(AdministradorInicialHostedService)));
 
                 // O Keycloak falso responde em HTTP também nos hosts de Staging e Production.
                 services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opcoes => opcoes.RequireHttpsMetadata = false);

@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
 using IntegrationHub.Api.Authorization;
+using IntegrationHub.Api.Bootstrap;
 using IntegrationHub.Api.ErrorHandling;
 using IntegrationHub.Api.HealthChecks;
 using IntegrationHub.Api.Swagger;
@@ -102,6 +103,7 @@ public static class DependencyInjection
 
         AdicionarHealthChecks(builder.Services);
         AdicionarSwagger(builder.Services);
+        builder.Services.AddHostedService<AdministradorInicialHostedService>();
 
         return builder;
     }
