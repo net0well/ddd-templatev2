@@ -106,6 +106,21 @@ html {
     )
   );
 
+  // Diálogos no tamanho dos painéis: título como o da página, sem a fonte grande do Material.
+  @include mat.dialog-overrides(
+    (
+      subhead-size: 1.1rem,
+      subhead-weight: 600,
+      subhead-line-height: 1.43,
+      supporting-text-color: var(--ih-texto),
+      supporting-text-size: 0.875rem,
+      supporting-text-line-height: 1.43,
+      headline-padding: 6px 24px 6px,
+      with-actions-content-padding: 12px 24px 0,
+      actions-padding: 16px 24px,
+    )
+  );
+
   // Campos contornados com a borda dos campos do app.
   @include mat.form-field-overrides(
     (
@@ -298,6 +313,23 @@ code {
 
   .mat-mdc-row:hover .mat-mdc-cell {
     background: var(--ih-tabela-hover);
+  }
+}
+
+// Nome e e-mail do usuário no alto dos diálogos.
+.identidade {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--ih-borda-campos);
+  background: color-mix(in srgb, var(--ih-texto) 3%, var(--ih-superficie));
+
+  strong {
+    display: block;
+    font-weight: 600;
+  }
+
+  span {
+    color: var(--ih-texto-secundario);
   }
 }
 
