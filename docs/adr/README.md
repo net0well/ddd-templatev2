@@ -14,7 +14,7 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0004](0004-wolverinefx-mediator-e-filas.md) | WolverineFx como mediator e para as filas | Aceita |
 | [0005](0005-sem-eventos-somente-comandos.md) | Sem eventos: somente comandos | Aceita |
 | [0006](0006-rabbitmq-filas-de-comando.md) | RabbitMQ com uma fila por comando | Aceita |
-| [0007](0007-transacao-e-outbox-do-wolverine.md) | Transação e outbox automáticos do Wolverine, sem `IUnitOfWork` | Aceita |
+| [0007](0007-transacao-e-outbox-do-wolverine.md) | Transação e outbox automáticos do Wolverine, sem `IUnitOfWork` | Aceita (complementada pelo 0041: em uso antes das filas) |
 | [0008](0008-hangfire-para-trabalho-por-horario.md) | Hangfire só para trabalho por horário | Aceita (painel substituído pelo 0035; Fase 4 pelo 0038) |
 | [0009](0009-postgresql-ef-core-projeto-persistence.md) | PostgreSQL + EF Core, `DbContext` único no projeto Persistence | Aceita |
 | [0010](0010-repository-por-entidade.md) | Repositório por entidade, sem repositório genérico | Aceita |
@@ -22,10 +22,10 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0012](0012-controllers-e-mediator.md) | Controllers + mediator | Aceita |
 | [0013](0013-swagger-e-versionamento.md) | Swagger e versionamento de API | Aceita (disponibilidade do Swagger substituída pelos 0035 e 0038) |
 | [0014](0014-problemdetails-excecoes-tipadas.md) | ProblemDetails e exceções tipadas | Aceita |
-| [0015](0015-keycloak-oidc.md) | Keycloak como provedor de identidade | Aceita (complementada pelo 0035) |
+| [0015](0015-keycloak-oidc.md) | Keycloak como provedor de identidade | Aceita (complementada pelo 0035; papéis por assunto substituídos pelo 0041) |
 | [0016](0016-sem-gateway.md) | Sem gateway | Aceita |
 | [0017](0017-aspire-ambiente-local.md) | Aspire para o ambiente local | Substituída por ADR-0032 |
-| [0018](0018-conectores-um-projeto-por-sistema.md) | Um projeto de conector por sistema externo; na v1, só o Salesforce | Aceita |
+| [0018](0018-conectores-um-projeto-por-sistema.md) | Um projeto de conector por sistema externo; na v1, só o Salesforce | Aceita (complementada pelo 0041: Keycloak no projeto Identity) |
 | [0019](0019-consultas-copia-local-ou-na-hora.md) | Consultas na cópia local para objetos sincronizados e na hora para os demais | Aceita |
 | [0020](0020-sincronismo-incremental-por-systemmodstamp.md) | Sincronismo incremental por `SystemModstamp` | Aceita |
 | [0021](0021-atualizacoes-rest-e-bulk.md) | Atualização imediata pela REST e lotes em endpoints separados (sObject Collections e Bulk API 2.0) | Aceita (não processados de job abortado: ADR-0034) |
@@ -42,12 +42,13 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0032](0032-aspire-17-ambiente-local.md) | Aspire 17 para o ambiente local | Aceita |
 | [0033](0033-wolverinefx-6-67.md) | WolverineFx 6.67 | Aceita |
 | [0034](0034-nao-processados-de-job-bulk-abortado.md) | Não processados de job Bulk abortado calculados pelo hub (substitui um trecho do ADR-0021) | Aceita |
-| [0035](0035-pagina-de-status-e-acesso-administrativo.md) | Página de status, papel `hub.admin`, Swagger por ambiente e projeto Web administrativo | Aceita (Swagger por ambiente substituído e projeto Web complementado pelo 0038; front-end em Angular com BFF pelo 0040) |
+| [0035](0035-pagina-de-status-e-acesso-administrativo.md) | Página de status, papel `hub.admin`, Swagger por ambiente e projeto Web administrativo | Aceita (Swagger por ambiente substituído e projeto Web complementado pelo 0038; front-end em Angular com BFF pelo 0040; `/rest` com `hub.analista` pelo 0041) |
 | [0036](0036-sharedkernel-e-organizacao-de-pastas.md) | SharedKernel com a base do domínio e nada solto na raiz dos projetos | Aceita |
 | [0037](0037-testes-de-arquitetura-proprios.md) | Testes de arquitetura próprios, sem ArchUnitNET | Aceita |
 | [0038](0038-projeto-web-administrativo.md) | Projeto Web: Blazor Interactive Server com MudBlazor, client confidencial, Swagger pelo Web em `Development` e `Production` com repasse para a Api e conectores sem health check | Substituída por ADR-0040 |
 | [0039](0039-regras-de-nomes.md) | Regras de nomes: papel técnico como sufixo em inglês, peça genérica em inglês e compostos sem "de/da/do" | Aceita (R9, de nomes do Blazor, substituída pelo 0040) |
 | [0040](0040-front-end-angular-com-bff.md) | Front-end em Angular com BFF: app Angular (`IntegrationHub.Web`) com Angular Material e host sem telas (`IntegrationHub.Bff`) com o login, a sessão e o repasse; o token fica no servidor | Aceita |
+| [0041](0041-gestao-de-usuarios-papeis-e-auditoria.md) | Gestão de usuários, dois papéis e auditoria: `hub.analista` e `hub.admin` (composto), usuários geridos pela Api com a conta de serviço restrita do Keycloak no projeto `IntegrationHub.Identity`, primeiro administrador na subida, auditoria em tabela única e transação do Wolverine em uso | Aceita |
 
 ## Modelo
 
