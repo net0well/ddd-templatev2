@@ -57,7 +57,7 @@ public sealed class AppTeste(Infraestrutura infraestrutura) : IAsyncLifetime
                 if (!administradorInicial)
                     services.Remove(services.Single(servico => servico.ImplementationType == typeof(AdministradorInicialHostedService)));
 
-                // O Keycloak falso responde em HTTP também nos hosts de Staging e Production.
+                // O Keycloak falso responde em HTTP também no host de Production.
                 services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opcoes => opcoes.RequireHttpsMetadata = false);
 
                 // Valida os tokens de teste pela chave local, sem buscar a configuração no Keycloak.

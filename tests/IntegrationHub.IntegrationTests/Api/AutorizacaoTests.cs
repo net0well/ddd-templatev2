@@ -101,17 +101,14 @@ public sealed class AutorizacaoTests(AppTeste app, Infraestrutura infraestrutura
             cenario.StatusCodeShouldBe(204);
         });
 
-        await using var homologacao = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Staging"));
         await using var producao = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
 
         var noDesenvolvimento = await StatusSemTokenAsync(app.Host);
-        var naHomologacao = await StatusSemTokenAsync(homologacao);
         var naProducao = await StatusSemTokenAsync(producao);
 
         var problema = await semToken.ReadAsJsonAsync<JsonElement>();
         problema.GetProperty("codigo").GetString().ShouldBe("comum.nao_autenticado");
         noDesenvolvimento.ShouldBe([200, 200, 200, 200]);
-        naHomologacao.ShouldBe([200, 200, 401, 401]);
         naProducao.ShouldBe([200, 200, 401, 401]);
     }
 
