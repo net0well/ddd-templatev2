@@ -60,9 +60,9 @@ atribuível pela gestão de usuários do app.
   `hub.analista`.
 - **Antes do Keycloak:** a policy `HubAdmin` recusa o analista com 403 sem chamar o Keycloak e sem registro na auditoria.
 - **Travas:** ninguém tira o próprio acesso (perfil sem `hub.admin`, desativar, excluir), e ninguém tira, desativa ou
-  exclui o último `hub.admin` ativo (422). As travas olham o Keycloak na hora de cada ação. **Limite aceito:** duas ações
-  de dois administradores ao mesmo tempo podem deixar o realm sem `hub.admin` ativo; o primeiro administrador da subida
-  seguinte recria o acesso.
+  exclui o último `hub.admin` ativo (422). As travas olham o Keycloak na hora de cada ação.
+  **Limite aceito:** duas ações de dois administradores ao mesmo tempo podem deixar o realm sem `hub.admin` ativo; o
+  primeiro administrador da subida seguinte recria o acesso.
 - **Senha temporária:** 16 caracteres de um gerador criptográfico, com troca obrigatória no primeiro login, devolvida uma
   única vez no corpo do 201 (criar) ou do 200 (redefinir). Nunca vai para log, auditoria, banco nem mensagem de erro.
 - **Sessões:** trocar o perfil, desativar e redefinir a senha encerram as sessões do usuário no Keycloak; o token que o
@@ -72,8 +72,8 @@ atribuível pela gestão de usuários do app.
   (atributo `ResponseCache` com `NoStore` nos dois controllers). O repasse do Bff mantém os cabeçalhos e não registra o
   corpo.
 - **Credencial recusada:** o 401 no pedido do token, o 401 da Admin API que se repete com um token novo e o 403 da Admin
-  API são erro de configuração: 500 e `Error` no log, sem o corpo da resposta do Keycloak. O Keycloak fora (erro de servidor, conexão
-  recusada, demora) dá 503 `usuarios.keycloak_indisponivel`.
+  API são erro de configuração: 500 e `Error` no log, sem o corpo da resposta do Keycloak. O Keycloak fora (erro de
+  servidor, conexão recusada, demora) dá 503 `usuarios.keycloak_indisponivel`.
 
 **Primeiro administrador:** na subida, se nenhum usuário ativo do realm tiver o `hub.admin` direto, a Api cria um
 usuário (ou devolve o perfil e reativa o que já existe, sem trocar a senha) com `Bootstrap:EmailAdministrador` e a senha
