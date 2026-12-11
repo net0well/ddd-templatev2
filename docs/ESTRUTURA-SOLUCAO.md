@@ -1,7 +1,8 @@
 # Estrutura da solução
 
-Uma solução (`IntegrationHub.slnx`), três executáveis (`Api`, `Jobs` e `Bff`), o app Angular (`Web`, fora da solução)
-e um projeto por sistema externo (na v1, só o Salesforce).
+Uma solução (`IntegrationHub.slnx`), três executáveis (`Api`, `Jobs` e `Bff`), o app Angular (`Web`, fora da solução),
+um projeto por sistema externo (na v1, só o Salesforce) e o projeto `Identity`, com o adapter do Keycloak para a gestão
+de usuários, que só a Api usa.
 
 ## 1. Árvore
 
@@ -20,20 +21,22 @@ IntegrationHubV3/
 │  ├─ IntegrationHub.Api/
 │  ├─ IntegrationHub.Jobs/
 │  ├─ IntegrationHub.Bff/              (host do front-end: login, sessão, entrega do app, repasse e tela do Swagger)
-│  ├─ IntegrationHub.Web/              (app Angular, fora da .slnx: página /rest e páginas de aviso)
+│  ├─ IntegrationHub.Web/              (app Angular, fora da .slnx: /rest, usuários, auditoria e páginas de aviso)
 │  ├─ IntegrationHub.Application/
 │  ├─ IntegrationHub.SharedKernel/     (base do domínio, sem pacote nem referência)
 │  ├─ IntegrationHub.Domain/
 │  ├─ IntegrationHub.Persistence/
 │  ├─ IntegrationHub.Infrastructure/
+│  ├─ IntegrationHub.Identity/         (adapter da Admin API do Keycloak para a gestão de usuários; só a Api referencia)
 │  └─ Connectors/
 │     └─ IntegrationHub.Connectors.Salesforce/
 └─ tests/
    ├─ IntegrationHub.SharedKernel.Tests/
    ├─ IntegrationHub.Domain.Tests/
    ├─ IntegrationHub.Application.Tests/
-   ├─ IntegrationHub.Connectors.Tests/
-   ├─ IntegrationHub.IntegrationTests/
+   ├─ IntegrationHub.Identity.Tests/       (adapter do Keycloak com o WireMock, sem Docker)
+   ├─ IntegrationHub.Connectors.Tests/     (Fase 2)
+   ├─ IntegrationHub.IntegrationTests/     (PostgreSQL e Keycloak em contêiner)
    ├─ IntegrationHub.Bff.Tests/
    └─ IntegrationHub.ArchitectureTests/
 ```
@@ -41,6 +44,25 @@ IntegrationHubV3/
 As pastas de dentro de cada projeto estão em [CONVENCOES-CODIGO.md](CONVENCOES-CODIGO.md). Na raiz de cada projeto só
 ficam o `DependencyInjection.cs` (todo projeto que registra algo tem um) e, nos executáveis, o `Program.cs`; o resto vai
 para pastas ([ADR-0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md)).
+
+### Identity
+
+O `IntegrationHub.Identity` implementa o port `IUsuarioPort` da Application sobre a Admin API do Keycloak, com a
+estrutura de um conector, mas fora da lista de conectores: o Keycloak é o provedor de identidade do hub, não um sistema de
+dados do negócio ([ADR-0041](adr/0041-gestao-de-usuarios-papeis-e-auditoria.md)). Só a Api o referencia, porque só ela
+tem a credencial da conta de serviço.
+
+```
+IntegrationHub.Identity/
+├─ Adapters/         KeycloakUsuarioAdapter (IUsuarioPort)
+├─ Authentication/   IKeycloakTokenProvider · KeycloakTokenProvider · KeycloakAutenticacaoHandler
+├─ Http/             KeycloakAdminClient (HttpClient tipado) · KeycloakIndisponivelHandler
+├─ Options/          KeycloakOptions (seção Identidade:Keycloak)
+├─ ExternalModels/   UserRepresentation · RoleRepresentation · CredentialRepresentation · ErrorRepresentation
+│                    TokenResposta
+├─ Mappers/          UsuarioMapper (representação do Keycloak ↔ DTO; papéis ↔ perfil)
+└─ DependencyInjection.cs   (AddKeycloakIdentity)
+```
 
 ### Bff e app Angular
 
@@ -87,15 +109,28 @@ IntegrationHub.Web/
       │  ├─ sessao/       sessao · sessao.service · papel.guard · regras/rotulos-ambiente
       │  └─ tema/         tema.service · seletor-tema.component
       ├─ shared/
+      │  ├─ aviso/        aviso.component
       │  ├─ cartao-aviso/ cartao-aviso.component
-      │  └─ formatos/     formatos
+      │  ├─ datas/        pt-br-date-adapter
+      │  ├─ dialogo-confirmacao/ dialogo-confirmacao.component
+      │  ├─ formatos/     formatos
+      │  ├─ paginador/    paginador.component · pagina
+      │  └─ regras/       problema-api (status, código e erros do ProblemDetails)
       └─ features/
          ├─ status/       status.routes · pagina-status/ · dados/ (status.service, status)
          │                regras/ (painel-status, historico-sessao, janela-historico, escala-grafico, versao)
          │                componentes/ (painel-resumo, tabela-dependencias, grafico-tempo-resposta,
          │                historico-verificacoes)
-         └─ avisos/       avisos.routes · acesso-negado/ · nao-encontrada/
+         ├─ usuarios/     usuarios.routes · pagina-usuarios/ (lista) · pagina-usuario/ (detalhe e ações)
+         │                componentes/ (tabela-usuarios, dados-usuario) · dados/ (usuarios.service, usuario)
+         │                dialogos/ (criar, editar, trocar perfil, senha temporária)
+         │                formularios/ (esquema-usuario) · regras/ (rotulos, acoes, mensagens, erros-formulario)
+         ├─ auditoria/    auditoria.routes · pagina-auditoria/ · componentes/ (filtros-auditoria, tabela-auditoria)
+         │                dados/ (auditoria.service, registro-auditoria) · regras/ (periodo-auditoria, rotulos-auditoria)
+         └─ avisos/       avisos.routes · acesso-negado/ · nao-encontrada/ · regras/ (texto-acesso-negado)
 ```
+
+As áreas `usuarios/` e `auditoria/` são só do `hub.admin` (o `papelGuard` da rota); a `status/` é do `hub.analista`.
 
 Cada `.ts` de `src/app` tem o seu `.spec.ts` ao lado, quando é regra, serviço, guard, interceptor ou componente.
 
@@ -104,15 +139,16 @@ Cada `.ts` de `src/app` tem o seu `.spec.ts` ao lado, quando é regra, serviço,
 | Projeto | Papel | Pacotes principais |
 |---|---|---|
 | `SharedKernel` | Base do domínio: `Entity`, `IBusinessRule`, `DomainException`, `BusinessRuleViolationException` | Nenhum |
-| `Domain` | Núcleo: cópias locais, execução de sincronismo, lote, regras e interfaces dos repositórios | Nenhum (referencia só o `SharedKernel`) |
-| `Application` | Casos de uso (Commands, Queries), ports, DTOs, interfaces de ciclo de vida | `WolverineFx` (`IMessageBus`, `[NonTransactional]`), `FluentValidation`, `Scrutor` |
-| `Persistence` | Banco: `DbContext`, `SchemaHelper`, mapeamentos, repositórios, queries, migrations | EF Core, Npgsql, `EFCore.NamingConventions`, `WolverineFx.EntityFrameworkCore` |
-| `Infrastructure` | Mensageria, agendamento e arquivos: Wolverine + RabbitMQ, armazenamento do Hangfire, gerador de CSV | `WolverineFx.RabbitMQ`, `WolverineFx.Postgresql`, `WolverineFx.FluentValidation`, `Hangfire.NetCore`, `Hangfire.PostgreSql`, `CsvHelper` |
-| `Connectors.Salesforce` | Adapters do Salesforce: token, SOQL, Bulk API 2.0 e CSV | `Microsoft.Extensions.Http.Resilience`, `Microsoft.Extensions.Caching.Hybrid`, `CsvHelper` |
-| `Api` | Executável HTTP | ASP.NET Core, JwtBearer, `Asp.Versioning.Mvc.ApiExplorer`, `Swashbuckle.AspNetCore`, `WolverineFx.RuntimeCompilation`, `Polly.Core` (`ExecutionRejectedException`), OpenTelemetry, health checks; `Microsoft.EntityFrameworkCore.Design` só para o `dotnet ef` (`PrivateAssets`) |
+| `Domain` | Núcleo: hoje, a auditoria (`RegistroAuditoria`), o perfil dos usuários e as travas de acesso; nas próximas fases, cópias locais, execução de sincronismo e lote. Regras e interfaces dos repositórios | Nenhum (referencia só o `SharedKernel`) |
+| `Application` | Casos de uso (Commands, Queries), ports (`IUsuarioPort`), DTOs, interfaces de ciclo de vida | `WolverineFx` (`IMessageBus`, `[NonTransactional]`), `FluentValidation`, `Scrutor` |
+| `Persistence` | Banco: `DbContext`, `SchemaHelper`, mapeamentos, repositórios, queries, migrations (hoje, a `CriarTabelaRegistrosAuditoria`) | EF Core, Npgsql, `EFCore.NamingConventions`, `WolverineFx.EntityFrameworkCore`; `Microsoft.EntityFrameworkCore.Design` só para fixar a versão que o `WolverineFx.EntityFrameworkCore` traz (`ExcludeAssets="build;analyzers"`) |
+| `Infrastructure` | Configuração do Wolverine (persistência no PostgreSQL, transação do EF Core, validação); nas Fases 3 e 4, RabbitMQ, armazenamento do Hangfire e gerador de CSV | `WolverineFx.Postgresql`, `WolverineFx.FluentValidation`; depois, `WolverineFx.RabbitMQ`, `Hangfire.NetCore`, `Hangfire.PostgreSql`, `CsvHelper` |
+| `Identity` | Adapter da Admin API do Keycloak para a gestão de usuários: token da conta de serviço, chamadas e tradução das respostas | `Microsoft.Extensions.Http.Resilience`, `Microsoft.Extensions.Caching.Hybrid` |
+| `Connectors.Salesforce` | Adapters do Salesforce: token, SOQL, Bulk API 2.0 e CSV (hoje, só o projeto, que põe "Salesforce" em `conectores` na `/rest`) | Na Fase 2: `Microsoft.Extensions.Http.Resilience`, `Microsoft.Extensions.Caching.Hybrid`, `CsvHelper` |
+| `Api` | Executável HTTP | ASP.NET Core, JwtBearer, `Asp.Versioning.Mvc.ApiExplorer`, `Swashbuckle.AspNetCore`, `WolverineFx.RuntimeCompilation`, `Polly.Core` (novas tentativas do primeiro administrador), OpenTelemetry, health checks; `Microsoft.EntityFrameworkCore.Design` só para o `dotnet ef` (`PrivateAssets`) |
 | `Jobs` | Executável de segundo plano (sem HTTP) | `Hangfire.NetCore`, `WolverineFx.RuntimeCompilation`, OpenTelemetry |
 | `Bff` | Executável HTTP do front-end, sem telas: login pelo Keycloak, sessão em cookie, `/bff/sessao`, entrega do app Angular, repasse para a Api, tela do Swagger e página de erro | `Microsoft.AspNetCore.Authentication.OpenIdConnect`, `Yarp.ReverseProxy`, `Swashbuckle.AspNetCore.SwaggerUI`, OpenTelemetry |
-| `Web` | App Angular, fora da `.slnx`: a `/rest`, o menu, o tema e as páginas de aviso | Angular e Angular Material ([pacotes do npm](#pacotes-do-npm)) |
+| `Web` | App Angular, fora da `.slnx`: a `/rest`, usuários, auditoria, o menu, o tema e as páginas de aviso | Angular e Angular Material ([pacotes do npm](#pacotes-do-npm)) |
 | `AppHost` | Ambiente local | `Aspire.Hosting.*` |
 
 ## 3. Referências permitidas
@@ -125,7 +161,8 @@ Cada `.ts` de `src/app` tem o seu `.spec.ts` ao lado, quando é regra, serviço,
 | `Persistence` | `Application` |
 | `Infrastructure` | `Application`, `Persistence` |
 | `Connectors.Salesforce` (e futuros conectores) | `Application` |
-| `Api` | `Application`, `Persistence`, `Infrastructure`, `Connectors.Salesforce` |
+| `Identity` | `Application` (e só a Api o referencia) |
+| `Api` | `Application`, `Persistence`, `Infrastructure`, `Identity`, `Connectors.Salesforce` |
 | `Jobs` | `Application`, `Persistence`, `Infrastructure`, `Connectors.Salesforce` |
 | `Bff` | Nada (fala com a Api por HTTP; [ADR-0040](adr/0040-front-end-angular-com-bff.md)) |
 | `Web` | Nenhum projeto .NET: o app fala só com o Bff, por HTTP |
@@ -136,6 +173,8 @@ Cada `.ts` de `src/app` tem o seu `.spec.ts` ao lado, quando é regra, serviço,
 - o `Domain` depender de qualquer pacote ou de outro projeto além do `SharedKernel`;
 - o `Application` depender de `Persistence`, `Infrastructure`, conectores, EF Core ou ASP.NET Core;
 - um conector acessar o banco ou referenciar outro conector;
+- o `Identity` usar pacote de banco ou de web, ou ser referenciado por outro projeto além da Api (o Jobs e o Bff não
+  recebem a credencial da conta de serviço);
 - o `Api` e o `Jobs` se referenciarem;
 - o `Bff` referenciar qualquer projeto de `src/`.
 
@@ -189,12 +228,12 @@ sobrecarga `CreateVersion7(DateTimeOffset)` continua liberada.
 ### `Directory.Packages.props`
 
 Gerenciamento central de pacotes; nenhum `.csproj` declara versão (um `Version` no `PackageReference` dá o erro
-NU1008). Todos são gratuitos. Versões conferidas em 03/12/2026, atualizadas na Fase 1 (09/12/2026) e revistas na página
-de status e na troca do front-end para o Angular (10/12/2026):
+NU1008). Todos são gratuitos. Versões conferidas em 03/12/2026, atualizadas na Fase 1 (09/12/2026), revistas na página
+de status e na troca do front-end para o Angular (10/12/2026) e na gestão de usuários (11/12/2026):
 
 | Pacote | Versão | Licença |
 |---|---|---|
-| `WolverineFx`, `.RabbitMQ`, `.Postgresql`, `.EntityFrameworkCore`, `.FluentValidation`, `.RuntimeCompilation` | 6.67.0 ([ADR-0033](adr/0033-wolverinefx-6-67.md)); a 7.x entra quando sair estável, com ADR próprio | MIT |
+| `WolverineFx`, `WolverineFx.Postgresql`, `WolverineFx.EntityFrameworkCore`, `WolverineFx.FluentValidation`, `WolverineFx.RuntimeCompilation` | 6.67.0 ([ADR-0033](adr/0033-wolverinefx-6-67.md)); o `WolverineFx.RabbitMQ` entra com as filas, na Fase 3; a 7.x entra quando sair estável, com ADR próprio | MIT |
 | `Hangfire.Core`, `Hangfire.AspNetCore`, `Hangfire.NetCore` | 1.8.25 | LGPL v3 |
 | `Hangfire.PostgreSql` | 1.21.1 | LGPL v3 |
 | `Swashbuckle.AspNetCore` | 11.0.1 (usa Microsoft.OpenApi 3.x) | MIT |
@@ -210,14 +249,14 @@ de status e na troca do front-end para o Angular (10/12/2026):
 | `EFCore.NamingConventions` | 10.0.1 | Apache 2.0 |
 | `Microsoft.AspNetCore.Authentication.JwtBearer`, `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore` | 10.0.16 | MIT |
 | `Microsoft.Extensions.Options.ConfigurationExtensions`, `Microsoft.Extensions.Options.DataAnnotations` | 10.0.16 | MIT |
-| `Microsoft.Extensions.Http.Resilience`, `Microsoft.Extensions.Caching.Hybrid` | 10.x (entram com o conector, na Fase 2) | MIT |
-| `Polly.Core` (a Api trata o `ExecutionRejectedException`) | 8.9.1 | BSD-3 |
+| `Microsoft.Extensions.Http.Resilience`, `Microsoft.Extensions.Caching.Hybrid` (no `Identity`; no conector do Salesforce, na Fase 2) | 10.11.1 | MIT |
+| `Polly.Core` (novas tentativas do primeiro administrador na Api) | 8.9.1 | BSD-3 |
 | `RabbitMQ.Client` (health check da Api) | 7.2.2 | Apache 2.0 / MPL 2.0 |
 | `Microsoft.CodeAnalysis.BannedApiAnalyzers` | 5.6.0 | MIT |
 | `Microsoft.Extensions.Hosting`, `Microsoft.Extensions.DependencyInjection` | 10.0.16 | MIT |
 | `Microsoft.Bcl.Cryptography` (Api e Bff), referenciado só para fixar a versão corrigida da dependência do `Microsoft.IdentityModel.Tokens` | 10.0.16 | MIT |
 | `Microsoft.CodeAnalysis.CSharp` (só nos testes de arquitetura) | 5.12.0 | MIT |
-| `Microsoft.CodeAnalysis`, `Microsoft.CodeAnalysis.Scripting` (só nos testes de arquitetura e de integração, para alinhar o Roslyn acima do 5.0.0 que o `WolverineFx.RuntimeCompilation` fixa) | 5.12.0 | MIT |
+| `Microsoft.CodeAnalysis`, `Microsoft.CodeAnalysis.Scripting`, `Microsoft.CodeAnalysis.Workspaces.MSBuild` (só nos testes de arquitetura e de integração, para alinhar o Roslyn acima do 5.0.0 que o `WolverineFx.RuntimeCompilation` e o `Microsoft.EntityFrameworkCore.Design` pedem) | 5.12.0 | MIT |
 | `OpenTelemetry.Extensions.Hosting`, `.Exporter.OpenTelemetryProtocol` e as instrumentações de ASP.NET Core, HttpClient e runtime | 1.21.0 | Apache 2.0 |
 | `Aspire.Hosting.AppHost`, `.Dotnet`, `.PostgreSQL`, `.RabbitMQ` | 17.0.0 ([ADR-0032](adr/0032-aspire-17-ambiente-local.md)) | MIT |
 | `Aspire.Hosting.JavaScript` (o app Angular no AppHost, com `AddViteApp`) | 17.0.0 | MIT |
@@ -226,7 +265,7 @@ de status e na troca do front-end para o Angular (10/12/2026):
 | `Microsoft.Extensions.TimeProvider.Testing` | 10.11.1 | MIT |
 | `FakeItEasy` | 9.0.1 | MIT |
 | `Shouldly` | 4.3.0 | BSD-3 |
-| `Testcontainers.PostgreSql`, `Testcontainers.RabbitMq` | 4.17.0 | MIT |
+| `Testcontainers.PostgreSql`, `Testcontainers.RabbitMq` (também sobem o Keycloak dos testes do realm, com o `ContainerBuilder` genérico) | 4.17.0 | MIT |
 | `Alba` | 9.0.0 | Apache 2.0 |
 | `WireMock.Net` | 2.36.0 | Apache 2.0 |
 | `Microsoft.AspNetCore.Mvc.Testing` (testes de integração e do Bff, com o Alba) | 10.0.16 | MIT |
@@ -275,7 +314,7 @@ Aspire 17 ([ADR-0032](adr/0032-aspire-17-ambiente-local.md)). Toda imagem tem a 
 | PostgreSQL | `postgres`, banco `integrationhub-db` | `postgres:18.6` | 5432 (fixa) |
 | pgAdmin | filho do `postgres` | `dpage/pgadmin4:9.19.0` | Dinâmica |
 | RabbitMQ | `rabbitmq` | `rabbitmq:4.4-management` | Dinâmica no host (5672 no container); painel de gestão no dashboard |
-| Keycloak | `keycloak` | `quay.io/keycloak/keycloak:26.8` | 8080 |
+| Keycloak | `keycloak` | `quay.io/keycloak/keycloak:26.8` (a mesma imagem que os testes de integração do realm sobem) | 8080 |
 | WireMock (simula o Salesforce; desligável) | `wiremock` | `wiremock/wiremock:3.13.2` | Dinâmica |
 | Grafana LGTM (opcional) | `observabilidade` | `grafana/otel-lgtm` (tag fixada quando entrar) | 3000 (Grafana) |
 
