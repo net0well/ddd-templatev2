@@ -5,6 +5,7 @@ namespace IntegrationHub.Identity.Options;
 public sealed class KeycloakOptions : IValidatableObject
 {
     public const string Secao = "Identidade:Keycloak";
+    public const string ClienteDeToken = "keycloak-token";
 
     // Endereço raiz do Keycloak: o token e a Admin API saem dele, e a audiência da Admin API depende dele.
     [Required]
