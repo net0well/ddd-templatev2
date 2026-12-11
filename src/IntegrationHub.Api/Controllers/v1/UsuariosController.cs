@@ -3,6 +3,7 @@ using IntegrationHub.Api.Authorization;
 using IntegrationHub.Application.Commands.Usuarios.CriarUsuario;
 using IntegrationHub.Application.Commands.Usuarios.DesativarUsuario;
 using IntegrationHub.Application.Commands.Usuarios.EditarUsuario;
+using IntegrationHub.Application.Commands.Usuarios.ExcluirUsuario;
 using IntegrationHub.Application.Commands.Usuarios.ReativarUsuario;
 using IntegrationHub.Application.Commands.Usuarios.RedefinirSenhaUsuario;
 using IntegrationHub.Application.Commands.Usuarios.TrocarPerfilUsuario;
@@ -92,4 +93,14 @@ public sealed class UsuariosController(IMessageBus bus) : ApiControllerBase
     [ProducesResponseType<SenhaTemporariaDto>(StatusCodes.Status200OK)]
     public Task<SenhaTemporariaDto> RedefinirSenha(string id, CancellationToken cancellationToken) =>
         bus.InvokeAsync<SenhaTemporariaDto>(new RedefinirSenhaUsuarioRequest(id, Autor), cancellationToken);
+
+    [HttpDelete("{id}")]
+    [EndpointSummary("Exclui o usuário do Keycloak; a auditoria guarda o nome e o e-mail dele")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<NoContentResult> Excluir(string id, CancellationToken cancellationToken)
+    {
+        await bus.InvokeAsync(new ExcluirUsuarioRequest(id, Autor), cancellationToken);
+
+        return NoContent();
+    }
 }
