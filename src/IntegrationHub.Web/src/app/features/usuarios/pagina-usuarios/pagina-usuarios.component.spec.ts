@@ -223,12 +223,15 @@ describe('PaginaUsuariosComponent', () => {
     http
       .expectOne({ method: 'POST', url: '/api/v1/usuarios' })
       .flush({ id: 'novo', senhaTemporaria: 'Qv7#mT2p!Lx9@Rb4', perfilAtribuido: true }, { status: 201, statusText: 'Created' });
+    // O diálogo de criar termina de fechar, e a lista recarrega, quando a tela estabiliza.
     await new Promise((pronto) => setTimeout(pronto));
+    const abertos = await documento.getAllHarnesses(MatDialogHarness);
     await responder(consulta('pagina=2&tamanhoPagina=20'), pagina(2, usuarios(6, 21), false));
 
     expect(titulo).toBe('Novo usuário');
     expect(await linhasDaTabela()).toEqual(usuarios(6, 21).map((usuario) => `${usuario.nome} Teste`));
-    expect(await (await documento.getHarness(MatDialogHarness)).getTitleText()).toBe('Senha temporária');
+    expect(abertos).toHaveLength(1);
+    expect(await abertos[0].getTitleText()).toBe('Senha temporária');
   });
 
   it('deve manter a lista sem recarregar quando cancelar o novo usuario', async () => {

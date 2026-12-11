@@ -9,7 +9,7 @@
     </nav>
     <h1 class="titulo">{{ usuario() ? nome() : 'Usuário' }}</h1>
   </div>
-  @if (acoes().length) {
+  @if (usuario(); as usuario) {
     <div class="acoes">
       @for (botao of acoes(); track botao.acao) {
         <button
@@ -17,6 +17,7 @@
           type="button"
           [class.botao-perigo]="botao.acao === 'excluir'"
           [disabled]="carregando()"
+          (click)="agir(botao.acao, usuario)"
         >
           <mat-icon fontSet="material-icons-outlined">{{ botao.icone }}</mat-icon>
           <span>{{ botao.rotulo }}</span>

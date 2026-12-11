@@ -6,7 +6,11 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatDialogHarness } from '@angular/material/dialog/testing';
+import { MatFormFieldHarness } from '@angular/material/form-field/testing';
+import { MatInputHarness } from '@angular/material/input/testing';
 import { MatProgressBarHarness } from '@angular/material/progress-bar/testing';
+import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { WINDOW_LOCATION } from '../../../core/browser/window-location';
@@ -34,6 +38,7 @@ describe('PaginaUsuarioComponent', () => {
   let http: HttpTestingController;
   let roteador: RouterTestingHarness;
   let carregador: HarnessLoader;
+  let documento: HarnessLoader;
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
@@ -52,6 +57,7 @@ describe('PaginaUsuarioComponent', () => {
     roteador = await RouterTestingHarness.create(`/usuarios/${id}`);
     await roteador.fixture.whenStable();
     carregador = TestbedHarnessEnvironment.loader(roteador.fixture);
+    documento = TestbedHarnessEnvironment.documentRootLoader(roteador.fixture);
   });
 
   afterEach(() => http.verify());
@@ -83,6 +89,17 @@ describe('PaginaUsuarioComponent', () => {
 
   async function clicar(texto: RegExp): Promise<void> {
     await (await carregador.getHarness(MatButtonHarness.with({ text: texto }))).click();
+  }
+
+  async function avisoCurto(): Promise<string> {
+    return (await documento.getHarness(MatSnackBarHarness)).getMessage();
+  }
+
+  // A resposta de uma ação passa pelas promessas do diálogo antes de chegar à tela.
+  async function responderAcao(pedido: TestRequest, corpo: object | null, status: number): Promise<void> {
+    pedido.flush(corpo, { status, statusText: String(status) });
+    await new Promise((pronto) => setTimeout(pronto));
+    await roteador.fixture.whenStable();
   }
 
   it('deve mostrar a barra enquanto carrega e depois o usuario com as acoes do ativo', async () => {
@@ -149,5 +166,25 @@ describe('PaginaUsuarioComponent', () => {
 
     expect(TestBed.inject(Router).url).toBe('/acesso-negado?papel=hub.admin');
     expect(texto('p')).toBe('Acesso negado');
+  });
+
+  it('deve editar pelo dialogo e recarregar com o aviso curto', async () => {
+    await responder(leitura(), ana);
+
+    await clicar(/Editar/);
+    const dialogo = await documento.getHarness(MatDialogHarness);
+    const titulo = await dialogo.getTitleText();
+    const nome = await dialogo.getHarness(MatFormFieldHarness.with({ floatingLabelText: /^Nome/ }));
+    await (await nome.getControl(MatInputHarness))?.setValue('Ana Paula');
+    await (await dialogo.getHarness(MatButtonHarness.with({ text: 'Salvar' }))).click();
+    const edicao = http.expectOne({ method: 'PUT', url: `/api/v1/usuarios/${id}` });
+    await responderAcao(edicao, null, 204);
+    const aviso = await avisoCurto();
+    await responder(leitura(), { ...ana, nome: 'Ana Paula' });
+
+    expect(titulo).toBe('Editar usuário');
+    expect(edicao.request.body).toEqual({ nome: 'Ana Paula', sobrenome: 'Souza', email: 'ana.souza@exemplo.com' });
+    expect(aviso).toBe('Usuário alterado.');
+    expect(texto('h1')).toBe('Ana Paula Souza');
   });
 });

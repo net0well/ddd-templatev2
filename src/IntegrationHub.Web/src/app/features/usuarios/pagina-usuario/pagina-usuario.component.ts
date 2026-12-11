@@ -1,15 +1,18 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatAnchor, MatButton } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressBar } from '@angular/material/progress-bar';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, map, of, switchMap } from 'rxjs';
+import { catchError, filter, map, of, switchMap } from 'rxjs';
 import { CartaoAvisoComponent } from '../../../shared/cartao-aviso/cartao-aviso.component';
 import { ProblemaApi } from '../../../shared/regras/problema-api';
 import { DadosUsuarioComponent } from '../componentes/dados-usuario.component';
 import { Usuario } from '../dados/usuario';
 import { UsuariosService } from '../dados/usuarios.service';
+import { abrirEditarUsuario } from '../dialogos/dialogo-editar-usuario.component';
 import { AcaoUsuario, acoesDisponiveis } from '../regras/acoes-usuario';
 import { mensagemDaFalhaNoDetalhe } from '../regras/mensagens-usuario';
 import { nomeCompleto } from '../regras/rotulos-usuario';
@@ -33,6 +36,8 @@ const botoes: Record<AcaoUsuario, { rotulo: string; icone: string }> = {
 export class PaginaUsuarioComponent {
   private readonly usuariosService = inject(UsuariosService);
   private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
+  private readonly avisos = inject(MatSnackBar);
   private readonly id = toSignal(inject(ActivatedRoute).paramMap.pipe(map((parametros) => parametros.get('id') ?? '')), {
     initialValue: '',
   });
@@ -80,6 +85,23 @@ export class PaginaUsuarioComponent {
   }
 
   protected tentarDeNovo(): void {
+    this.carga.update((carga) => carga + 1);
+  }
+
+  protected agir(acao: AcaoUsuario, usuario: Usuario): void {
+    switch (acao) {
+      case 'editar':
+        abrirEditarUsuario(this.dialog, usuario)
+          .afterClosed()
+          .pipe(filter(Boolean))
+          .subscribe(() => this.concluir('Usuário alterado.'));
+        break;
+    }
+  }
+
+  // Depois de cada ação, um aviso curto e o detalhe recarregado.
+  private concluir(aviso: string): void {
+    this.avisos.open(aviso, undefined, { duration: 4000 });
     this.carga.update((carga) => carga + 1);
   }
 }
