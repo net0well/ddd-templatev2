@@ -17,7 +17,7 @@ using Wolverine;
 
 namespace IntegrationHub.Api.Controllers.v1;
 
-// Dados pessoais e a senha temporária nunca ficam em cache.
+// Dados pessoais e a senha temporária nunca ficam em cache. O id que não é GUID nem chega à ação: 404.
 [ApiVersion(1.0)]
 [Route("api/v{version:apiVersion}/usuarios")]
 [Authorize(Policy = Politicas.HubAdmin)]
@@ -31,7 +31,7 @@ public sealed class UsuariosController(IMessageBus bus) : ApiControllerBase
         string? busca, int pagina = 1, int tamanhoPagina = 20, CancellationToken cancellationToken = default) =>
         bus.InvokeAsync<PagedResponse<UsuarioResumoDto>>(new ListarUsuariosRequest(busca, pagina, tamanhoPagina), cancellationToken);
 
-    [HttpGet("{id}")]
+    [HttpGet("{id:guid}")]
     [EndpointSummary("Mostra um usuário do Keycloak")]
     [ProducesResponseType<UsuarioDto>(StatusCodes.Status200OK)]
     public Task<UsuarioDto> Obter(string id, CancellationToken cancellationToken) =>
@@ -49,7 +49,7 @@ public sealed class UsuariosController(IMessageBus bus) : ApiControllerBase
         return Created($"/api/v1/usuarios/{criado.Id}", criado);
     }
 
-    [HttpPut("{id}")]
+    [HttpPut("{id:guid}")]
     [EndpointSummary("Edita o nome, o sobrenome e o e-mail (que é o login) do usuário no Keycloak")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<NoContentResult> Editar(string id, DadosUsuarioDto dto, CancellationToken cancellationToken)
@@ -59,7 +59,7 @@ public sealed class UsuariosController(IMessageBus bus) : ApiControllerBase
         return NoContent();
     }
 
-    [HttpPut("{id}/perfil")]
+    [HttpPut("{id:guid}/perfil")]
     [EndpointSummary("Troca o perfil do usuário no Keycloak e encerra as sessões dele")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<NoContentResult> TrocarPerfil(string id, NovoPerfilDto dto, CancellationToken cancellationToken)
@@ -69,7 +69,7 @@ public sealed class UsuariosController(IMessageBus bus) : ApiControllerBase
         return NoContent();
     }
 
-    [HttpPost("{id}/desativacoes")]
+    [HttpPost("{id:guid}/desativacoes")]
     [EndpointSummary("Desativa o usuário no Keycloak e encerra as sessões dele")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<NoContentResult> Desativar(string id, CancellationToken cancellationToken)
@@ -79,7 +79,7 @@ public sealed class UsuariosController(IMessageBus bus) : ApiControllerBase
         return NoContent();
     }
 
-    [HttpPost("{id}/reativacoes")]
+    [HttpPost("{id:guid}/reativacoes")]
     [EndpointSummary("Reativa o usuário no Keycloak, com o mesmo perfil e a mesma senha")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<NoContentResult> Reativar(string id, CancellationToken cancellationToken)
@@ -89,13 +89,13 @@ public sealed class UsuariosController(IMessageBus bus) : ApiControllerBase
         return NoContent();
     }
 
-    [HttpPost("{id}/senhas-temporarias")]
+    [HttpPost("{id:guid}/senhas-temporarias")]
     [EndpointSummary("Grava uma senha temporária nova no Keycloak, encerra as sessões e devolve a senha, uma única vez")]
     [ProducesResponseType<SenhaTemporariaDto>(StatusCodes.Status200OK)]
     public Task<SenhaTemporariaDto> RedefinirSenha(string id, CancellationToken cancellationToken) =>
         bus.InvokeAsync<SenhaTemporariaDto>(new RedefinirSenhaUsuarioRequest(id, Autor), cancellationToken);
 
-    [HttpDelete("{id}")]
+    [HttpDelete("{id:guid}")]
     [EndpointSummary("Exclui o usuário do Keycloak; a auditoria guarda o nome e o e-mail dele")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<NoContentResult> Excluir(string id, CancellationToken cancellationToken)

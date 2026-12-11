@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Alba;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace IntegrationHub.IntegrationTests.Api.Usuarios;
 
@@ -87,22 +89,68 @@ public sealed class LerUsuariosTests(Infraestrutura infraestrutura)
         problema.GetProperty("detail").GetString().ShouldBe("Usuário não encontrado.");
     }
 
+    // Id que não é GUID nem chega ao handler: a rota não existe.
     [Fact]
-    public async Task DeveResponder400SemChamarOKeycloak_QuandoOIdOuAPaginaForemInvalidos()
+    public async Task DeveRecusarSemChamarOKeycloak_QuandoOIdOuAPaginaForemInvalidos()
     {
         using var keycloak = new KeycloakFalso();
         await using var host = await AppTeste.IniciarAsync(infraestrutura, keycloak.Configurar);
 
-        var idInvalido = await ChamarAsync(host, "/api/v1/usuarios/nao-e-um-id", 400);
+        var idInvalido = await ChamarAsync(host, "/api/v1/usuarios/nao-e-um-id", 404);
         var paginaGrande = await ChamarAsync(host, "/api/v1/usuarios?tamanhoPagina=101", 400);
 
         var problemaDoId = await idInvalido.ReadAsJsonAsync<JsonElement>();
-        problemaDoId.GetProperty("codigo").GetString().ShouldBe("comum.validacao");
-        problemaDoId.GetProperty("errors").GetProperty("id")[0].GetString().ShouldBe("Informe um id de usuário válido.");
+        problemaDoId.GetProperty("codigo").GetString().ShouldBe("comum.nao_encontrado");
         var problemaDaPagina = await paginaGrande.ReadAsJsonAsync<JsonElement>();
         problemaDaPagina.GetProperty("codigo").GetString().ShouldBe("comum.validacao");
         problemaDaPagina.GetProperty("errors").TryGetProperty("tamanhoPagina", out _).ShouldBeTrue();
         keycloak.Chamadas().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task DeveResponder404SemLogDeErro_QuandoOIdNaoForGuid()
+    {
+        var coletor = new ColetorLogs();
+        using var keycloak = new KeycloakFalso();
+        await using var host = await AppTeste.IniciarAsync(infraestrutura, builder =>
+        {
+            keycloak.Configurar(builder);
+            builder.ConfigureLogging(logging => logging.AddProvider(coletor));
+        });
+        // CR e LF no id tentavam forjar uma linha no log de texto.
+        const string IdForjado = "x%0D%0Afail%3A%20LINHA-FORJADA";
+        (string Metodo, string Url, object? Corpo)[] rotas =
+        [
+            ("GET", $"/api/v1/usuarios/{IdForjado}", null),
+            ("PUT", $"/api/v1/usuarios/{IdForjado}", new { nome = "Ana", sobrenome = "Teste", email = "ana@exemplo.com" }),
+            ("PUT", $"/api/v1/usuarios/{IdForjado}/perfil", new { perfil = "Administrador" }),
+            ("POST", $"/api/v1/usuarios/{IdForjado}/desativacoes", null),
+            ("POST", $"/api/v1/usuarios/{IdForjado}/reativacoes", null),
+            ("POST", $"/api/v1/usuarios/{IdForjado}/senhas-temporarias", null),
+            ("DELETE", $"/api/v1/usuarios/{IdForjado}", null),
+        ];
+
+        var resultados = new List<string>();
+        foreach (var (metodo, url, corpo) in rotas)
+        {
+            var resultado = await host.Scenario(cenario =>
+            {
+                if (corpo is null)
+                    cenario.Post.Url(url);
+                else
+                    cenario.Post.Json(corpo).ToUrl(url);
+                cenario.ConfigureHttpContext(contexto => contexto.Request.Method = metodo);
+                cenario.WithBearerToken(TokenAdmin);
+                cenario.IgnoreStatusCode();
+            });
+            var problema = await resultado.ReadAsJsonAsync<JsonElement>();
+            resultados.Add($"{metodo} {url}: {resultado.Context.Response.StatusCode} {problema.GetProperty("codigo").GetString()}");
+        }
+
+        resultados.ShouldBe(rotas.Select(rota => $"{rota.Metodo} {rota.Url}: 404 comum.nao_encontrado"));
+        keycloak.Chamadas().ShouldBeEmpty();
+        coletor.Erros.ShouldBeEmpty();
+        coletor.Registros.Where(registro => registro.Contains("LINHA-FORJADA")).ShouldBeEmpty();
     }
 
     private static Task<IScenarioResult> ChamarAsync(IAlbaHost host, string url, int status) =>

@@ -14,19 +14,20 @@ public sealed class AuditoriaAcoesTests(Infraestrutura infraestrutura)
     private static readonly string TokenAdmin = TokenTeste.Gerar(AutorId, ["hub.admin", "hub.analista"], nomeCompleto: "Admin Teste");
     private static readonly string TokenAnalista = TokenTeste.Gerar(IdAtivo, ["hub.analista"]);
 
-    // Cada ação com um pedido válido e um que a validação recusa.
+    // Cada ação com um pedido válido e um recusado antes do handler: 400 da validação ou, com o id que não é GUID, 404 da
+    // rota.
     private static readonly Acao[] Acoes =
     [
         new("POST", "/api/v1/usuarios", new { nome = "Ana", sobrenome = "Teste", email = "ana@exemplo.com", perfil = "Analista" },
-            "/api/v1/usuarios", new { nome = "", sobrenome = "Teste", email = "ana@exemplo.com", perfil = "Analista" }),
+            "/api/v1/usuarios", new { nome = "", sobrenome = "Teste", email = "ana@exemplo.com", perfil = "Analista" }, 400),
         new("PUT", $"/api/v1/usuarios/{IdAtivo}", new { nome = "Ana", sobrenome = "Teste", email = "ana@exemplo.com" },
-            $"/api/v1/usuarios/{IdAtivo}", new { nome = "Ana", sobrenome = "Teste", email = "ana" }),
+            $"/api/v1/usuarios/{IdAtivo}", new { nome = "Ana", sobrenome = "Teste", email = "ana" }, 400),
         new("PUT", $"/api/v1/usuarios/{IdAtivo}/perfil", new { perfil = "Administrador" },
-            $"/api/v1/usuarios/{IdAtivo}/perfil", new { perfil = "SemPerfil" }),
-        new("POST", $"/api/v1/usuarios/{IdAtivo}/desativacoes", null, $"/api/v1/usuarios/{IdInvalido}/desativacoes", null),
-        new("POST", $"/api/v1/usuarios/{IdDesativado}/reativacoes", null, $"/api/v1/usuarios/{IdInvalido}/reativacoes", null),
-        new("POST", $"/api/v1/usuarios/{IdAtivo}/senhas-temporarias", null, $"/api/v1/usuarios/{IdInvalido}/senhas-temporarias", null),
-        new("DELETE", $"/api/v1/usuarios/{IdAtivo}", null, $"/api/v1/usuarios/{IdInvalido}", null),
+            $"/api/v1/usuarios/{IdAtivo}/perfil", new { perfil = "SemPerfil" }, 400),
+        new("POST", $"/api/v1/usuarios/{IdAtivo}/desativacoes", null, $"/api/v1/usuarios/{IdInvalido}/desativacoes", null, 404),
+        new("POST", $"/api/v1/usuarios/{IdDesativado}/reativacoes", null, $"/api/v1/usuarios/{IdInvalido}/reativacoes", null, 404),
+        new("POST", $"/api/v1/usuarios/{IdAtivo}/senhas-temporarias", null, $"/api/v1/usuarios/{IdInvalido}/senhas-temporarias", null, 404),
+        new("DELETE", $"/api/v1/usuarios/{IdAtivo}", null, $"/api/v1/usuarios/{IdInvalido}", null, 404),
     ];
 
     [Fact]
@@ -74,7 +75,7 @@ public sealed class AuditoriaAcoesTests(Infraestrutura infraestrutura)
 
         resultados.ShouldBe(Acoes.SelectMany(acao => new[]
         {
-            $"{acao.Metodo} {acao.UrlInvalida}: 400",
+            $"{acao.Metodo} {acao.UrlInvalida}: {acao.StatusInvalido}",
             $"{acao.Metodo} {acao.Url}: 401",
             $"{acao.Metodo} {acao.Url}: 403",
         }));
@@ -99,5 +100,5 @@ public sealed class AuditoriaAcoesTests(Infraestrutura infraestrutura)
         return $"{metodo} {url}: {resultado.Context.Response.StatusCode}";
     }
 
-    private sealed record Acao(string Metodo, string Url, object? Corpo, string UrlInvalida, object? CorpoInvalido);
+    private sealed record Acao(string Metodo, string Url, object? Corpo, string UrlInvalida, object? CorpoInvalido, int StatusInvalido);
 }
