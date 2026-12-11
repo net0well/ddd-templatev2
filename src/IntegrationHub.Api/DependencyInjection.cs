@@ -82,10 +82,7 @@ public static class DependencyInjection
         // Rota nova nasce protegida: sem policy declarada, ainda exige usuário autenticado.
         builder.Services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
-            .AddPolicy(Politicas.CrmLeitura, politica => politica.RequireRole(Politicas.CrmLeitura))
-            .AddPolicy(Politicas.CrmAtualizacao, politica => politica.RequireRole(Politicas.CrmAtualizacao))
-            .AddPolicy(Politicas.CrmSincronizacao, politica => politica.RequireRole(Politicas.CrmSincronizacao))
-            .AddPolicy(Politicas.CrmExportacao, politica => politica.RequireRole(Politicas.CrmExportacao))
+            .AddPolicy(Politicas.HubAnalista, politica => politica.RequireRole(Politicas.HubAnalista))
             .AddPolicy(Politicas.HubAdmin, politica => politica.RequireRole(Politicas.HubAdmin));
 
         builder.Services.AddRateLimiter(opcoes => ConfigurarLimites(opcoes, builder.Configuration));
