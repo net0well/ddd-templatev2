@@ -27,5 +27,5 @@ public static class CookieRedirectEvents
     // Decide pela policy do endpoint que a rota achou, não pelo caminho escrito (barra no fim, maiúsculas).
     private static bool EhChamadaDaApi(HttpContext contexto) =>
         contexto.GetEndpoint()?.Metadata.GetOrderedMetadata<IAuthorizeData>()
-            .Any(autorizacao => autorizacao.Policy is Politicas.HubAdminApi or Politicas.SessaoApi) == true;
+            .Any(autorizacao => autorizacao.Policy is Politicas.HubAdminApi or Politicas.HubAnalistaApi or Politicas.SessaoApi) == true;
 }

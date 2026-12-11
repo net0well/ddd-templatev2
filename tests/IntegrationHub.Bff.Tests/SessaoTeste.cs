@@ -18,8 +18,11 @@ public static class SessaoTeste
     public const string RefreshToken = "refresh-token-de-teste";
     public const string IdToken = "id-token-de-teste";
 
-    public static readonly string[] SoHubAdmin = ["hub.admin"];
-    public static readonly string[] SemHubAdmin = ["crm.leitura"];
+    // Papéis como o Keycloak entrega: o hub.admin é composto e traz o hub.analista; quem não tem papel do hub traz só o
+    // papel padrão do realm.
+    public static readonly string[] PapeisAdmin = ["hub.admin", "hub.analista"];
+    public static readonly string[] PapeisAnalista = ["hub.analista"];
+    public static readonly string[] SemPapelHub = ["default-roles-integrationhub"];
 
     public static string Cookie(IAlbaHost host, string usuario, IReadOnlyList<string> papeis) =>
         Cookie(host, usuario, papeis, TimeSpan.FromMinutes(5), RefreshToken);

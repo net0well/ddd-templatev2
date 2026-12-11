@@ -186,6 +186,9 @@ public static class DependencyInjection
             .AddPolicy(Politicas.HubAdminApi, politica => politica
                 .AddAuthenticationSchemes(CookieAuthenticationDefaults.AuthenticationScheme)
                 .RequireRole(Politicas.PapelHubAdmin))
+            .AddPolicy(Politicas.HubAnalistaApi, politica => politica
+                .AddAuthenticationSchemes(CookieAuthenticationDefaults.AuthenticationScheme)
+                .RequireRole(Politicas.PapelHubAnalista))
             .AddPolicy(Politicas.SessaoApi, politica => politica
                 .AddAuthenticationSchemes(CookieAuthenticationDefaults.AuthenticationScheme)
                 .RequireAuthenticatedUser());
@@ -200,13 +203,14 @@ public static class DependencyInjection
 
     // As chamadas do app a /api, o JSON e o "Try it out" da tela do Swagger chegam à Api por aqui, com o token do usuário.
     // Sem sessão ou sem o papel, 401 e 403 sem redirecionar e sem chamar a Api; a Api que falha não é chamada de novo.
+    // O /api exige só o hub.analista (que o hub.admin inclui): o 403 da Api numa rota de hub.admin volta sem mudança.
     private static void MapearRepasseParaAApi(WebApplication app)
     {
         var api = app.Services.GetRequiredService<IOptions<ApiOptions>>().Value.UrlBase;
         app.MapForwarder("/swagger/{versao}/swagger.json", api, ApiForwardingTransform.Configurar)
             .RequireAuthorization(Politicas.HubAdminApi);
         app.MapForwarder("/api/{**caminho}", api, ApiForwardingTransform.Configurar)
-            .RequireAuthorization(Politicas.HubAdminApi);
+            .RequireAuthorization(Politicas.HubAnalistaApi);
     }
 
     // Uma entrada por versão de Swagger:Versoes; o documento de cada uma vem da Api pelo repasse. A tela põe o X-CSRF em

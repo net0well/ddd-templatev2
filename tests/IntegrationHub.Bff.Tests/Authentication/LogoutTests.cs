@@ -16,7 +16,7 @@ public sealed class LogoutTests(Infraestrutura infraestrutura, BffTeste bff) : I
     [Fact]
     public async Task DeveEncerrarASessao_QuandoOLogoutVierComTokenAntiforgery()
     {
-        var sessao = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.PapeisAdmin);
         var antiforgery = await SessaoTeste.AntiforgeryAsync(bff.Host, sessao);
 
         // Como o navegador envia o formulário do app: o cookie da sessão, o cookie antiforgery e o token no campo padrão.
@@ -48,10 +48,10 @@ public sealed class LogoutTests(Infraestrutura infraestrutura, BffTeste bff) : I
     [Fact]
     public async Task DeveResponder400SemSair_QuandoOLogoutVierSemTokenAntiforgery()
     {
-        var sessao = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.PapeisAdmin);
         var antiforgery = await SessaoTeste.AntiforgeryAsync(bff.Host, sessao);
         // O token de outro usuário não vale para esta sessão.
-        var deOutroUsuario = await SessaoTeste.AntiforgeryAsync(bff.Host, SessaoTeste.Cookie(bff.Host, "consulta.teste", SessaoTeste.SemHubAdmin));
+        var deOutroUsuario = await SessaoTeste.AntiforgeryAsync(bff.Host, SessaoTeste.Cookie(bff.Host, "consulta.teste", SessaoTeste.PapeisAnalista));
 
         // Um formulário de outro site manda o cookie da sessão, mas não conhece o token.
         var recusas = new List<Alba.IScenarioResult>();
@@ -154,7 +154,7 @@ public sealed class LogoutTests(Infraestrutura infraestrutura, BffTeste bff) : I
     public async Task DeveMarcarOCookieAntiforgeryComoSeguro_QuandoOPedidoVierEmHttps()
     {
         var opcoes = bff.Host.Services.GetRequiredService<IOptions<AntiforgeryOptions>>().Value.Cookie;
-        var sessao = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.PapeisAdmin);
 
         // O cookie que acompanha o token do logout nasce no /bff/sessao.
         var cookies = new List<(bool Secure, bool HttpOnly, Microsoft.Net.Http.Headers.SameSiteMode SameSite)>();

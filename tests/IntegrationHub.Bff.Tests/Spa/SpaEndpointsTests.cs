@@ -18,8 +18,8 @@ public sealed class SpaEndpointsTests(Infraestrutura infraestrutura, BffTeste bf
     [Fact]
     public async Task DeveEntregarOIndexDoApp_QuandoAbrirUmaRotaDoApp()
     {
-        var admin = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.SoHubAdmin);
-        var semHubAdmin = SessaoTeste.Cookie(bff.Host, "consulta.teste", SessaoTeste.SemHubAdmin);
+        var admin = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.PapeisAdmin);
+        var semHubAdmin = SessaoTeste.Cookie(bff.Host, "consulta.teste", SessaoTeste.PapeisAnalista);
 
         foreach (var sessao in new[] { admin, semHubAdmin })
         {
@@ -60,7 +60,7 @@ public sealed class SpaEndpointsTests(Infraestrutura infraestrutura, BffTeste bf
     [Fact]
     public async Task DeveServirOIndexSemCacheEOsArquivosComHashComCacheLongo_QuandoPedirOBuild()
     {
-        var sessao = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.PapeisAdmin);
 
         var rota = await AbrirAsync("/rest", sessao, 200);
         var index = await AbrirAsync("/index.html", sessao, 200);
@@ -111,7 +111,7 @@ public sealed class SpaEndpointsTests(Infraestrutura infraestrutura, BffTeste bf
     [Fact]
     public async Task DeveEntregarOIndex_QuandoARotaTiverPontoNoUltimoTrecho()
     {
-        var sessao = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.PapeisAdmin);
         string[] extensoesDoBuild =
         [
             ".js", ".mjs", ".css", ".map", ".woff", ".woff2", ".ttf", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".ico", ".txt",
@@ -140,8 +140,8 @@ public sealed class SpaEndpointsTests(Infraestrutura infraestrutura, BffTeste bf
     [Fact]
     public async Task DeveResponder404ComSessaoE401SemSessao_QuandoOCaminhoBffNaoExistir()
     {
-        var admin = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.SoHubAdmin);
-        var semHubAdmin = SessaoTeste.Cookie(bff.Host, "consulta.teste", SessaoTeste.SemHubAdmin);
+        var admin = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.PapeisAdmin);
+        var semHubAdmin = SessaoTeste.Cookie(bff.Host, "consulta.teste", SessaoTeste.PapeisAnalista);
         string[] caminhos = ["/bff", "/bff/", "/bff/outra", "/bff/sessao/extra", "/BFF/Outra"];
 
         foreach (var caminho in caminhos)
@@ -167,11 +167,11 @@ public sealed class SpaEndpointsTests(Infraestrutura infraestrutura, BffTeste bf
     public async Task DeveImpedirOEnquadramentoPorOutroSite_QuandoEntregarOAppOuOErro()
     {
         const string SoMesmoSite = "frame-ancestors 'self'";
-        var sessao = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(bff.Host, "admin.teste", SessaoTeste.PapeisAdmin);
         using var ngServe = new ApiFalsa(200, "<html>ng serve</html>", "text/html");
         await using var desenvolvimento = await BffTeste.IniciarAsync(infraestrutura,
             builder => builder.UseSetting("Spa:UrlDesenvolvimento", ngServe.Url));
-        var sessaoDoDesenvolvimento = SessaoTeste.Cookie(desenvolvimento, "admin.teste", SessaoTeste.SoHubAdmin);
+        var sessaoDoDesenvolvimento = SessaoTeste.Cookie(desenvolvimento, "admin.teste", SessaoTeste.PapeisAdmin);
 
         // O index.html (pelas rotas do app ou pedido direto) e os arquivos do build, com hash e sem hash.
         var doBuild = new List<IScenarioResult>();
@@ -209,7 +209,7 @@ public sealed class SpaEndpointsTests(Infraestrutura infraestrutura, BffTeste bf
             builder.UseSetting("Spa:UrlDesenvolvimento", ngServe.Url);
             builder.UseSetting("Api:UrlBase", api.Url);
         });
-        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin);
 
         // Sem sessão, nada chega ao ng serve.
         foreach (var caminho in new[] { "/rest", "/main.js" })

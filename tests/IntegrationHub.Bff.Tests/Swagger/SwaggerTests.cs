@@ -27,7 +27,7 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
             builder.UseSetting("Swagger:Versoes:1", "v2");
         });
         using var cliente = host.Server.CreateClient();
-        var admin = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var admin = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin);
 
         using var link = await EnviarAsync(cliente, "/swagger", admin);
         using var tela = await EnviarAsync(cliente, "/swagger/index.html", admin);
@@ -36,7 +36,7 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
         var script = await configuracao.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         // O navegador busca cada documento com o X-CSRF que o interceptor põe.
         using var documento = await EnviarAsync(cliente, "/swagger/v2/swagger.json", admin, csrf: "1");
-        using var semPapel = await EnviarAsync(cliente, "/swagger/index.html", SessaoTeste.Cookie(host, "consulta.teste", SessaoTeste.SemHubAdmin));
+        using var semPapel = await EnviarAsync(cliente, "/swagger/index.html", SessaoTeste.Cookie(host, "consulta.teste", SessaoTeste.PapeisAnalista));
 
         // O link do menu (/swagger) leva à tela.
         link.StatusCode.ShouldBe(HttpStatusCode.MovedPermanently);
@@ -76,7 +76,7 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
         await using var host = await IniciarAsync("Production", api.Url, builder =>
             builder.ConfigureTestServices(servicos => servicos.AddSingleton<IForwarderHttpClientFactory, ForwarderHttpClientFactoryTeste>()));
         using var cliente = host.Server.CreateClient();
-        var admin = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var admin = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin);
 
         using var tela = await EnviarAsync(cliente, "/swagger/index.html", admin);
         using var documento = await EnviarAsync(cliente, "/swagger/v1/swagger.json", admin, csrf: "1");

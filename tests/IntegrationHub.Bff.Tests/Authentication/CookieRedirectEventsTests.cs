@@ -13,12 +13,12 @@ public sealed class CookieRedirectEventsTests
     private const string AcessoNegado = "http://localhost/acesso-negado?ReturnUrl=%2Fapi";
 
     [Theory]
-    [InlineData("/api/v1/status")]
-    [InlineData("/API/v1/contas")]
-    [InlineData("/swagger/v1/swagger.json")]
-    public async Task DeveResponder401SemRedirecionar_QuandoAChamadaDaApiNaoTiverSessao(string caminho)
+    [InlineData("/api/v1/status", Politicas.HubAnalistaApi)]
+    [InlineData("/API/v1/contas", Politicas.HubAnalistaApi)]
+    [InlineData("/swagger/v1/swagger.json", Politicas.HubAdminApi)]
+    public async Task DeveResponder401SemRedirecionar_QuandoAChamadaDaApiNaoTiverSessao(string caminho, string politica)
     {
-        var contexto = Contexto(caminho, Login, Politicas.HubAdminApi);
+        var contexto = Contexto(caminho, Login, politica);
 
         await CookieRedirectEvents.SemSessao(contexto);
 
@@ -27,11 +27,11 @@ public sealed class CookieRedirectEventsTests
     }
 
     [Theory]
-    [InlineData("/api/v1/status")]
-    [InlineData("/swagger/v2/swagger.json")]
-    public async Task DeveResponder403SemRedirecionar_QuandoAChamadaDaApiNaoTiverHubAdmin(string caminho)
+    [InlineData("/api/v1/status", Politicas.HubAnalistaApi)]
+    [InlineData("/swagger/v2/swagger.json", Politicas.HubAdminApi)]
+    public async Task DeveResponder403SemRedirecionar_QuandoAChamadaDaApiNaoTiverOPapel(string caminho, string politica)
     {
-        var contexto = Contexto(caminho, AcessoNegado, Politicas.HubAdminApi);
+        var contexto = Contexto(caminho, AcessoNegado, politica);
 
         await CookieRedirectEvents.SemPermissao(contexto);
 
