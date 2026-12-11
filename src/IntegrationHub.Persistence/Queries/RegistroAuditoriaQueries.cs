@@ -29,9 +29,11 @@ public sealed class RegistroAuditoriaQueries(IntegrationHubDbContext contexto) :
         if (!string.IsNullOrWhiteSpace(filtro.Autor))
             consulta = consulta.Where(r => EF.Functions.ILike(r.AutorNome, LikeHelper.ComecaCom(filtro.Autor), LikeHelper.Escape));
 
+        // Conta em long para uma página muito alta não estourar o int e virar um deslocamento negativo.
+        var pular = (int)Math.Min((long)(pagina - 1) * tamanhoPagina, int.MaxValue);
         var registros = await consulta
             .OrderByDescending(r => r.Quando).ThenByDescending(r => r.Id)
-            .Skip((pagina - 1) * tamanhoPagina)
+            .Skip(pular)
             .Take(tamanhoPagina + 1)
             .Select(ParaDto)
             .ToListAsync(cancellationToken);
