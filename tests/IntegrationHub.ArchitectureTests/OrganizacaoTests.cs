@@ -11,7 +11,6 @@ public sealed class OrganizacaoTests
         "src/IntegrationHub.SharedKernel/Rules/IBusinessRule.cs",
         "src/IntegrationHub.SharedKernel/Exceptions/DomainException.cs",
         "src/IntegrationHub.SharedKernel/Exceptions/BusinessRuleViolationException.cs",
-        "src/IntegrationHub.Domain/Crm/ObjetoCrm.cs",
         "src/IntegrationHub.Domain/Usuarios/PerfilUsuario.cs",
         "src/IntegrationHub.Domain/Usuarios/TravaAcessoHelper.cs",
         "src/IntegrationHub.Domain/Usuarios/Rules/ProprioAcessoNaoPodeMudarRule.cs",
