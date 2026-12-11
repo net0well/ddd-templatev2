@@ -36,8 +36,8 @@ namespace IntegrationHub.Persistence.Migrations
                         .HasColumnName("acao");
 
                     b.Property<string>("AlvoEmail")
-                        .HasMaxLength(254)
-                        .HasColumnType("character varying(254)")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("alvo_email");
 
                     b.Property<string>("AlvoId")
@@ -46,8 +46,8 @@ namespace IntegrationHub.Persistence.Migrations
                         .HasColumnName("alvo_id");
 
                     b.Property<string>("AlvoNome")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
+                        .HasMaxLength(511)
+                        .HasColumnType("character varying(511)")
                         .HasColumnName("alvo_nome");
 
                     b.Property<string>("AutorId")
@@ -57,8 +57,8 @@ namespace IntegrationHub.Persistence.Migrations
 
                     b.Property<string>("AutorNome")
                         .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
+                        .HasMaxLength(511)
+                        .HasColumnType("character varying(511)")
                         .HasColumnName("autor_nome");
 
                     b.PrimitiveCollection<string[]>("CamposAlterados")

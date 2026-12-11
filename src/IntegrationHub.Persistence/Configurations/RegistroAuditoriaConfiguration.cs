@@ -15,11 +15,12 @@ public sealed class RegistroAuditoriaConfiguration : IEntityTypeConfiguration<Re
         builder.Property(r => r.Id).ValueGeneratedNever();
         builder.Property(r => r.Acao).HasConversion<string>().HasMaxLength(40);
         builder.Property(r => r.Objeto).HasConversion<string>().HasMaxLength(40);
+        // Nomes e e-mail no máximo que o Keycloak aceita: nome e sobrenome com até 255 cada (mais o espaço), e-mail com até 255.
         builder.Property(r => r.AutorId).HasMaxLength(64);
-        builder.Property(r => r.AutorNome).HasMaxLength(255);
+        builder.Property(r => r.AutorNome).HasMaxLength(511);
         builder.Property(r => r.AlvoId).HasMaxLength(64);
-        builder.Property(r => r.AlvoNome).HasMaxLength(255);
-        builder.Property(r => r.AlvoEmail).HasMaxLength(254);
+        builder.Property(r => r.AlvoNome).HasMaxLength(511);
+        builder.Property(r => r.AlvoEmail).HasMaxLength(255);
         builder.Property(r => r.Resultado).HasConversion<string>().HasMaxLength(20);
         builder.Property(r => r.CamposAlterados).HasColumnType("text[]");
         builder.Property(r => r.Perfil).HasConversion<string>().HasMaxLength(20);

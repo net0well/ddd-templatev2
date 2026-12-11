@@ -32,10 +32,10 @@ public sealed class CriarTabelaRegistrosAuditoriaTests(Infraestrutura infraestru
             "acao varchar(40) NO",
             "objeto varchar(40) NO",
             "autor_id varchar(64) YES",
-            "autor_nome varchar(255) NO",
+            "autor_nome varchar(511) NO",
             "alvo_id varchar(64) YES",
-            "alvo_nome varchar(255) YES",
-            "alvo_email varchar(254) YES",
+            "alvo_nome varchar(511) YES",
+            "alvo_email varchar(255) YES",
             "resultado varchar(20) NO",
             "campos_alterados _text NO",
             "perfil varchar(20) YES",
@@ -47,7 +47,7 @@ public sealed class CriarTabelaRegistrosAuditoriaTests(Infraestrutura infraestru
             "CREATE INDEX ix_registros_auditoria_quando ON integrationhub.registros_auditoria USING btree (quando)",
             "CREATE UNIQUE INDEX pk_registros_auditoria ON integrationhub.registros_auditoria USING btree (id)",
         ]);
-        migrations.ShouldBe(["20261211123418_CriarTabelaRegistrosAuditoria"]);
+        migrations.ShouldBe(["20261211123418_CriarTabelaRegistrosAuditoria", "20261211203830_AlargarNomesRegistrosAuditoria"]);
     }
 
     private static async Task<List<string>> LerAsync(NpgsqlConnection conexao, string sql, CancellationToken cancellationToken)
