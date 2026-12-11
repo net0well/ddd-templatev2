@@ -430,8 +430,8 @@ dev, o `admin.teste@integrationhub.local` já é administrador, então nada acon
 3. Reinicie o recurso `integrationhub-api` no painel do Aspire. Na subida, a Api cria o usuário ativo, com o perfil
    Administrador e a senha temporária; se o e-mail já existir, devolve o perfil Administrador e reativa, sem trocar a
    senha. O log mostra "Administrador inicial criado (id ...)", e a auditoria, a ação com o autor "Sistema (subida)".
-4. Entre com o e-mail e a senha temporária: o Keycloak pede a senha nova. O usuário nasce sem nome, que se completa pela
-   tela de usuários.
+4. Entre com o e-mail e a senha temporária: o Keycloak pede a senha nova e, como o usuário nasce sem nome, também o
+   nome e o sobrenome ("Atualizar Informações da Conta") antes de chegar ao app.
 5. Ao terminar, devolva o `hub.admin` ao `admin.teste@integrationhub.local` e apague as chaves
    (`dotnet user-secrets remove "Bootstrap:EmailAdministrador" --project src/IntegrationHub.Api`, e o mesmo para a
    `Bootstrap:SenhaTemporaria`).
