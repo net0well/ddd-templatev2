@@ -11,7 +11,13 @@ import { SessaoService } from './core/sessao/sessao.service';
 const papelDeCadaRota: [string, string][] = [
   ['/rest', 'hub.analista'],
   ['/usuarios', 'hub.admin'],
+  ['/usuarios/6f0e8a52-3b1d-4c9e-8a7f-1d2c3b4a5e60', 'hub.admin'],
 ];
+
+// Rota do layout que leva o guard de cada caminho: o detalhe de um usuário fica sob o guard de /usuarios.
+function rotaDoGuard(caminho: string): string {
+  return `/${caminho.split('/')[1]}`;
+}
 
 // Resposta sem dados para a página que a rota abriu.
 function respostaVazia(url: string): object {
@@ -106,6 +112,8 @@ describe('routes', () => {
     );
     const vistas: string[] = [];
     for (const [caminho, papel] of papelDeCadaRota) {
+      // Cada caminho é aberto vindo de fora da área dele, como no primeiro acesso.
+      await abrir('/acesso-negado');
       await entrarCom([]);
       await abrir(caminho);
       const semPapel = url();
@@ -116,9 +124,9 @@ describe('routes', () => {
       controle.match(() => true).forEach((pedido) => pedido.flush(respostaVazia(pedido.request.url)));
     }
 
-    expect(filhasDoLayout.filter((rota) => rota.canActivate?.length).map((rota) => `/${rota.path}`)).toEqual(
-      papelDeCadaRota.map(([caminho]) => caminho),
-    );
+    expect(filhasDoLayout.filter((rota) => rota.canActivate?.length).map((rota) => `/${rota.path}`)).toEqual([
+      ...new Set(papelDeCadaRota.map(([caminho]) => rotaDoGuard(caminho))),
+    ]);
     // Só as páginas de aviso ficam sem guard.
     expect(paginasSemGuard).toEqual([['acesso-negado', '**']]);
     expect(vistas).toEqual(

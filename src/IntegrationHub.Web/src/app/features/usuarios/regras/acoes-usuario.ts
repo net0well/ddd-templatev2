@@ -1,7 +1,7 @@
 import { UsuarioResumo } from '../dados/usuario';
 
 // Ações do detalhe do usuário, na ordem dos botões.
-type AcaoUsuario = 'editar' | 'trocar-perfil' | 'desativar' | 'reativar' | 'redefinir-senha' | 'excluir';
+export type AcaoUsuario = 'editar' | 'trocar-perfil' | 'desativar' | 'reativar' | 'redefinir-senha' | 'excluir';
 
 // Desativar só no ativo e reativar só no desativado; as outras valem para todos, inclusive para o próprio usuário: a
 // recusa das travas vem da Api.

@@ -1,0 +1,56 @@
+<header class="cabecalho">
+  <div>
+    <nav class="trilha" aria-label="Trilha">
+      <span>Administração</span><span class="trilha-sep">/</span
+      ><a class="trilha-link" routerLink="/usuarios">Usuários</a>
+      @if (usuario()) {
+        <span class="trilha-sep">/</span><span>{{ nome() }}</span>
+      }
+    </nav>
+    <h1 class="titulo">{{ usuario() ? nome() : 'Usuário' }}</h1>
+  </div>
+  @if (acoes().length) {
+    <div class="acoes">
+      @for (botao of acoes(); track botao.acao) {
+        <button
+          matButton="outlined"
+          type="button"
+          [class.botao-perigo]="botao.acao === 'excluir'"
+          [disabled]="carregando()"
+        >
+          <mat-icon fontSet="material-icons-outlined">{{ botao.icone }}</mat-icon>
+          <span>{{ botao.rotulo }}</span>
+        </button>
+      }
+    </div>
+  }
+</header>
+@if (carregando()) {
+  <mat-progress-bar class="progresso" mode="indeterminate" aria-label="Carregando o usuário" />
+}
+@if (naoEncontrado()) {
+  <ih-cartao-aviso tipo="atencao">
+    <p>
+      <mat-icon class="icone-linha" fontSet="material-icons-outlined">person_off</mat-icon>
+      <span>Usuário não encontrado.</span>
+    </p>
+    <a matButton="outlined" routerLink="/usuarios">
+      <mat-icon fontSet="material-icons-outlined">arrow_back</mat-icon>
+      <span>Voltar para Usuários</span>
+    </a>
+  </ih-cartao-aviso>
+} @else if (falha(); as falha) {
+  <ih-cartao-aviso tipo="erro">
+    <p>
+      <mat-icon class="icone-linha" fontSet="material-icons-outlined">error_outline</mat-icon>
+      <span>{{ falha }}</span>
+    </p>
+    <button matButton="outlined" type="button" (click)="tentarDeNovo()">
+      <mat-icon fontSet="material-icons-outlined">refresh</mat-icon>
+      <span>Tentar de novo</span>
+    </button>
+  </ih-cartao-aviso>
+}
+@if (usuario(); as usuario) {
+  <ih-dados-usuario [usuario]="usuario" />
+}

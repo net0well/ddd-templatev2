@@ -1,0 +1,51 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: block;
+
+  @include mat.progress-bar-overrides(
+    (
+      active-indicator-color: var(--ih-primaria),
+      track-color: color-mix(in srgb, var(--ih-primaria) 25%, transparent),
+    )
+  );
+}
+
+// A barra fica logo abaixo da linha do cabeçalho, sem empurrar a página.
+.progresso {
+  margin: -16px 0 12px;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.trilha-link {
+  color: inherit;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--ih-primaria);
+    text-decoration: underline;
+  }
+}
+
+// Excluir apaga o usuário: o botão contornado fica vermelho.
+.botao-perigo {
+  @include mat.button-overrides(
+    (
+      outlined-outline-color: var(--ih-erro),
+      outlined-label-text-color: var(--ih-erro),
+      outlined-state-layer-color: var(--ih-erro),
+      outlined-ripple-color: color-mix(in srgb, var(--ih-erro) 12%, transparent),
+    )
+  );
+}
+
+ih-cartao-aviso a,
+ih-cartao-aviso button {
+  margin-top: 8px;
+}

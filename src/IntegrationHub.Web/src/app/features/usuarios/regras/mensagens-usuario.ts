@@ -29,3 +29,8 @@ export function mensagemDoErro(problema: ProblemaApi): string {
 export function mensagemDaFalhaNaLista(problema: ProblemaApi): string {
   return problema.status === 503 ? keycloakIndisponivel : 'Não foi possível carregar os usuários.';
 }
+
+// Falha ao carregar o detalhe de um usuário.
+export function mensagemDaFalhaNoDetalhe(problema: ProblemaApi): string {
+  return problema.status === 503 ? keycloakIndisponivel : 'Não foi possível carregar o usuário.';
+}
