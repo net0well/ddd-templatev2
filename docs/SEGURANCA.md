@@ -9,23 +9,27 @@ Keycloak e chama a Api com o token do usuário ([seção 9](#9-projeto-bff),
 
 | Item | Valor no dev |
 |---|---|
-| Realm | `integrationhub`, importado de `src/IntegrationHub.AppHost/Realms/integrationhub-realm.json`, com o nome exibido "IntegrationHub" e o login em pt-BR (tela padrão do Keycloak) |
-| Clients | `integrationhub-web` (o do Bff: confidencial, PKCE S256, sem Direct Access Grants, redirect e post-logout só para `https://localhost:7110`) · `integrationhub-api` (audience) · `integrationhub-dev` (só dev, Direct Access Grants) |
+| Realm | `integrationhub`, importado de `src/IntegrationHub.AppHost/Realms/integrationhub-realm.json`, com o nome exibido "IntegrationHub" e o login em pt-BR (tela padrão do Keycloak). O e-mail é o login (`registrationEmailAsUsername`): o usuário criado pelo hub entra com o e-mail, e trocar o e-mail troca o login; e-mail repetido é recusado |
+| Clients | `integrationhub-web` (o do Bff: confidencial, PKCE S256, sem Direct Access Grants, redirect e post-logout só para `https://localhost:7110`) · `integrationhub-api` (audience) · `integrationhub-gestao-usuarios` (conta de serviço da Api, abaixo) · `integrationhub-dev` (só dev, Direct Access Grants) |
 | Secret do `integrationhub-web` | Parâmetro secreto `keycloak-segredo-client-web` do AppHost (User Secrets), que chega ao Keycloak pela variável `SEGREDO_CLIENT_WEB` (usada no realm como `${SEGREDO_CLIENT_WEB}`) e ao Bff como `Autenticacao:ClientSecret`; nunca no arquivo do realm nem no `appsettings*.json` |
-| Usuários de teste | `consulta.teste` (só `crm.leitura`) e `admin.teste` (todos os papéis), com nome, sobrenome e e-mail fictícios, só no realm do dev (nunca em produção). A senha vem do parâmetro secreto `keycloak-senha-usuarios-teste` do AppHost (User Secrets), chega ao Keycloak pela variável `SENHA_USUARIOS_TESTE` e é usada no realm como `${SENHA_USUARIOS_TESTE}`; nenhuma senha fica no arquivo versionado |
+| Conta de serviço da gestão de usuários | Client confidencial `integrationhub-gestao-usuarios`, só com client credentials (sem login de pessoa, sem Direct Access Grants), com os papéis `manage-users` e `view-realm` do `realm-management` (o mínimo para listar, criar, alterar e excluir usuários e ler quem tem cada papel), postos no token por um mapper de papéis de client, e o escopo opcional `kc-admin-api`, que a Api pede (`scope=kc-admin-api`) para o token levar a audiência da Admin API. O secret vem do parâmetro secreto `keycloak-segredo-client-gestao-usuarios` do AppHost, chega ao Keycloak pela variável `SEGREDO_CLIENT_GESTAO_USUARIOS` e à Api como `Identidade:Keycloak:ClientSecret`. Só a Api tem esse secret: o Jobs e o Bff não referenciam o projeto `IntegrationHub.Identity` ([ADR-0041](adr/0041-gestao-de-usuarios-papeis-e-auditoria.md)) |
+| Usuários de teste | `consulta.teste@integrationhub.local` (`hub.analista`) e `admin.teste@integrationhub.local` (`hub.admin`), que entram com o e-mail, com nome e sobrenome fictícios, só no realm do dev (nunca em produção). A senha vem do parâmetro secreto `keycloak-senha-usuarios-teste` do AppHost (User Secrets), chega ao Keycloak pela variável `SENHA_USUARIOS_TESTE` e é usada no realm como `${SENHA_USUARIOS_TESTE}`; nenhuma senha fica no arquivo versionado |
 | Audience | *Client scope* `integrationhub-api-audience` com Audience Mapper incluindo `integrationhub-api` no token |
-| Client scopes do realm | `basic` (`sub`), `roles` (`realm_access.roles`, no access token e no id token, que é de onde o Bff lê os papéis), `profile` (só `preferred_username`) e o de audiência. Declarar `clientScopes` no arquivo do realm faz o Keycloak não criar os escopos padrão, por isso os usados estão no arquivo |
+| Client scopes do realm | `basic` (`sub`), `roles` (`realm_access.roles`, no access token e no id token, que é de onde o Bff lê os papéis), `profile` (`preferred_username` e o nome completo na claim `name`, pelo mapper `oidc-full-name-mapper`: é o nome do autor na auditoria), o de audiência e o `kc-admin-api` (audiência da Admin API, pelo mapper `oidc-admin-api-audience-mapper`, só no client de serviço). Declarar `clientScopes` no arquivo do realm faz o Keycloak não criar os escopos padrão, por isso os usados estão no arquivo |
 
-**Papéis e rotas.** A tabela diz o que cada papel permite e em quais rotas; as rotas que não pedem papel estão logo
-abaixo. As rotas dos papéis `crm.*` chegam com as Fases 2 a 4 ([PADROES-API.md](PADROES-API.md#endpoints-da-v1)).
+**Papéis e rotas.** São dois papéis ([ADR-0041](adr/0041-gestao-de-usuarios-papeis-e-auditoria.md)). O `hub.admin` é
+composto e inclui o `hub.analista`: o token de quem tem o `hub.admin` traz os dois em `realm_access.roles`, então cada
+rota exige um papel só. A tabela diz o que cada papel permite e em quais rotas, as de hoje e as planejadas para as Fases
+2 a 4 ([PADROES-API.md](PADROES-API.md#endpoints-da-v1)); as rotas que não pedem papel estão logo abaixo.
 
 | Papel | Permite | Rotas |
 |---|---|---|
-| `crm.leitura` | Consultar contas, contatos, oportunidades, leads, casos e produtos (inclui dados pessoais de contatos e leads) | Api: `GET /api/v1/leads`, `casos` e `produtos` (Fase 2); `GET /api/v1/contas`, `contatos` e `oportunidades` (Fase 3) |
-| `crm.atualizacao` | Atualizar registros no Salesforce (imediata e em lote) e acompanhar os lotes | Api: `PATCH /api/v1/<objeto>/{idCrm}` (Fase 2); `POST /api/v1/<objeto>/atualizacoes-em-lote` e `/atualizacoes-em-massa` e `GET /api/v1/atualizacoes-em-lote` (Fase 4) |
-| `crm.sincronizacao` | Disparar sincronismos (incremental e completa) e acompanhar as execuções | Api: `POST /api/v1/<objeto>/sincronizacoes` e `GET /api/v1/sincronizacoes` (Fase 3) |
-| `crm.exportacao` | Gerar e baixar exportações em CSV (cópia em massa de dados, inclusive pessoais) | Api: `POST /api/v1/<objeto>/exportacoes` e `GET /api/v1/exportacoes` (Fase 4) |
-| `hub.admin` | Ver o status da aplicação e das dependências, a tela do Swagger do Bff (em `Development` e `Production`) e o painel do Hangfire (Fase 4). Não dá acesso aos dados do CRM ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) | Api: `GET /api/v1/status` e, em `Production`, o JSON do Swagger. Bff: `/swagger`, `/swagger/{versao}/swagger.json` e o repasse `/api/...` (policy `HubAdminApi`); `/hangfire` na Fase 4. App: a tela `/rest` (o guard do app mostra o "Acesso negado" a quem não tem o papel) |
+| `hub.analista` | Ver o status da aplicação e das dependências; consultar os dados de integração (contas, contatos, oportunidades, leads, casos e produtos, inclusive dados pessoais de contatos e leads); acompanhar as execuções de sincronismo e os lotes; gerar e baixar exportações em CSV (cópia em massa de dados, inclusive pessoais; cada exportação vai para a auditoria). Não altera nada | Hoje: Api `GET /api/v1/status`; app `/rest`; no Bff, o repasse `/api/...` (policy `HubAnalistaApi`: a Api decide o papel de cada rota, e o 403 dela volta sem mudança). Fase 2: `GET /api/v1/leads`, `casos` e `produtos`. Fase 3: `GET /api/v1/contas`, `contatos` e `oportunidades` e `GET /api/v1/sincronizacoes`. Fase 4: `GET /api/v1/atualizacoes-em-lote`, `POST /api/v1/<objeto>/exportacoes` e `GET /api/v1/exportacoes` (com o download) |
+| `hub.admin` | Tudo o que o `hub.analista` permite (o papel inclui o `hub.analista`), mais: alterar dados no Salesforce (atualização imediata e lotes), disparar sincronismos, a tela do Swagger do Bff (em `Development` e `Production`), o painel do Hangfire, gerenciar os usuários e ler a auditoria | Hoje: Api `/api/v1/usuarios` (todas as rotas) e `/api/v1/auditoria` e, em `Production`, o JSON do Swagger; Bff `/swagger` (policy `HubAdmin`) e `/swagger/{versao}/swagger.json` (policy `HubAdminApi`); app `/usuarios`, `/usuarios/{id}` e `/auditoria`. Fase 2: `PATCH /api/v1/<objeto>/{idCrm}`. Fase 3: `POST /api/v1/<objeto>/sincronizacoes`. Fase 4: `POST /api/v1/<objeto>/atualizacoes-em-lote` e `/atualizacoes-em-massa`; Bff `/hangfire` |
+
+Nas telas do app, o guard mostra a quem não tem o papel a página "Acesso negado" com o papel exigido
+(`/acesso-negado?papel=hub.admin`), sem abrir a página nem chamar a Api. O menu mostra "Usuários", "Auditoria", o
+Swagger e os links de observabilidade desabilitados, sem endereço no HTML, para quem não tem o `hub.admin`.
 
 **Rotas sem papel:**
 - só com sessão (qualquer usuário autenticado), no Bff, cada uma com a própria regra de acesso:
@@ -46,13 +50,35 @@ abaixo. As rotas dos papéis `crm.*` chegam com as Fases 2 a 4 ([PADROES-API.md]
     OIDC.
 
 **Rota nova ou alterada** (Api, Bff ou tela do app): declara a policy do papel que exige (nunca só a `FallbackPolicy`),
-cria o papel no realm do dev quando ele é novo, ganha a linha nesta tabela e tem teste de 401 e 403
-([checklist](GUIA-DE-IMPLEMENTACAO.md#12-checklist-de-revisão)).
+ganha a linha nesta tabela e tem teste de 401 e 403
+([checklist](GUIA-DE-IMPLEMENTACAO.md#12-checklist-de-revisão)). Papel novo entra no realm do dev e tem de ser
+atribuível pela gestão de usuários do app.
 
-**Simplificação planejada:** na funcionalidade de gestão de usuários ([ROADMAP.md](ROADMAP.md)), os papéis passam a ser
-só dois: `hub.admin` (tudo: status, Swagger, Hangfire, usuários e as operações que alteram dados) e `hub.analista` (só
-leitura: a `/rest`, os dados de integração e a exportação de relatórios, sem alterar nada). Os papéis `crm.*` deixam de
-existir, e a tabela acima é refeita com os dois.
+**Gestão de usuários** ([ADR-0041](adr/0041-gestao-de-usuarios-papeis-e-auditoria.md)):
+- **Caminho:** o app chama a Api pelo repasse do Bff; só a Api fala com a Admin API do Keycloak, com o token da conta de
+  serviço em cache na memória (4 min, sem cache distribuído). O adapter só lê e mexe nos papéis `hub.admin` e
+  `hub.analista`.
+- **Antes do Keycloak:** a policy `HubAdmin` recusa o analista com 403 sem chamar o Keycloak e sem registro na auditoria.
+- **Travas:** ninguém tira o próprio acesso (perfil sem `hub.admin`, desativar, excluir), e ninguém tira, desativa ou
+  exclui o último `hub.admin` ativo (422). As travas olham o Keycloak na hora de cada ação. **Limite aceito:** duas ações
+  de dois administradores ao mesmo tempo podem deixar o realm sem `hub.admin` ativo; o primeiro administrador da subida
+  seguinte recria o acesso.
+- **Senha temporária:** 16 caracteres de um gerador criptográfico, com troca obrigatória no primeiro login, devolvida uma
+  única vez no corpo do 201 (criar) ou do 200 (redefinir). Nunca vai para log, auditoria, banco nem mensagem de erro.
+- **Sessões:** trocar o perfil, desativar e redefinir a senha encerram as sessões do usuário no Keycloak; o token que o
+  Bff guarda vale até a renovação seguinte (até 5 min), quando a recusa do Keycloak encerra a sessão ou os papéis novos
+  chegam.
+- **Respostas sem cache:** usuários e auditoria respondem com `Cache-Control: no-store,no-cache` e `Pragma: no-cache`
+  (atributo `ResponseCache` com `NoStore` nos dois controllers). O repasse do Bff mantém os cabeçalhos e não registra o
+  corpo.
+- **Credencial recusada:** o 401 no pedido do token, o 401 da Admin API que se repete com um token novo e o 403 da Admin
+  API são erro de configuração: 500 e `Error` no log, sem o corpo da resposta do Keycloak. O Keycloak fora (erro de servidor, conexão
+  recusada, demora) dá 503 `usuarios.keycloak_indisponivel`.
+
+**Primeiro administrador:** na subida, se nenhum usuário ativo do realm tiver o `hub.admin` direto, a Api cria um
+usuário (ou devolve o perfil e reativa o que já existe, sem trocar a senha) com `Bootstrap:EmailAdministrador` e a senha
+temporária de `Bootstrap:SenhaTemporaria`, que vem só do cofre de segredos. O Keycloak obriga a troca no primeiro login.
+Com a configuração vazia, só um `Warning` com o nome da chave, nunca o valor. Em produção, nunca os usuários de teste.
 
 ## 2. Validação do token e autorização
 
@@ -74,8 +100,9 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
   token foi recusado (vencido, assinatura, audiência).
 - **Papéis:** o `KeycloakRolesClaimsTransformation` (marcado com `IInjectTransient`) transforma `realm_access.roles` em
   claims `role`.
-- **Policies:** as constantes ficam em `Api/Authorization/Politicas.cs` (`CrmLeitura`, `CrmAtualizacao`,
-  `CrmSincronizacao`, `CrmExportacao`, `HubAdmin`); cada policy exige o papel de mesmo nome, e toda action declara a sua.
+- **Policies:** as constantes ficam em `Api/Authorization/Politicas.cs`: `Politicas.HubAnalista` (`hub.analista`) e
+  `Politicas.HubAdmin` (`hub.admin`). Cada policy exige o papel de mesmo nome (`RequireRole`), e toda action declara a
+  sua. Como o `hub.admin` inclui o `hub.analista`, a policy `hub.analista` aceita os dois.
 - **401 e 403 com código:** o `AutorizacaoProblemDetails` (`IAuthorizationMiddlewareResultHandler`) responde token
   ausente ou inválido com 401 `comum.nao_autenticado` e papel faltando com 403 `comum.acesso_negado`, em ProblemDetails.
 - **Rotas novas nascem protegidas:** a `FallbackPolicy` exige usuário autenticado. As únicas rotas anônimas são:
@@ -87,20 +114,21 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     `hub.admin` (policy `HubAdmin`).
 - **Configuração:** `Autenticacao:Authority` (URL do realm) e `Autenticacao:Audience` (`integrationhub-api`). No dev, o
   AppHost passa as duas para a Api.
-- **Quem pediu:** a `AtualizacaoEmLote` guarda o `sub` do usuário (só o ID, sem nome nem e-mail).
+- **Quem fez:** a auditoria guarda o `sub` e o nome de quem fez cada ação ([seção 6](#6-dados-pessoais-lgpd-e-gdpr)); o
+  controller monta o autor a partir do token (claim `name`, ou o `preferred_username` quando ela falta).
 
 ## 3. Rate limit e CORS
 
 | Política | Onde | Partição | Padrão (`appsettings.json`) |
 |---|---|---|---|
 | `por-usuario` | Todas as rotas (limitador global) | Claim `sub`; sem usuário, IP | Token bucket: 100, repõe 50 a cada 10 s |
-| `salesforce` | Consultas na hora (leads, casos, produtos), `PATCH` e `POST` de sincronismo, de lote e em massa | Claim `sub`; sem usuário, IP | Janela fixa: 30 por minuto |
 
-- **Por que a política `salesforce`:** essas rotas gastam a cota diária de chamadas do Salesforce, que é da empresa
-  inteira. Um cliente com defeito em laço não pode esgotá-la.
+- **Cota do Salesforce (Fase 2):** as rotas que chamam o Salesforce ganham uma política de limite própria, por usuário,
+  porque gastam a cota diária de chamadas, que é da empresa inteira: um cliente com defeito em laço não pode esgotá-la.
+  As rotas de usuários e de auditoria não gastam essa cota e ficam só com a `por-usuario`.
 - **Rate limit:**
-  - limites em `Seguranca:RateLimit:PorUsuario` (`Limite`, `Reposicao`, `PeriodoReposicao`) e
-    `Seguranca:RateLimit:Salesforce` (`Limite`, `Janela`); nomes das políticas em `Api/Authorization/RateLimitPolicies.cs`;
+  - limites em `Seguranca:RateLimit:PorUsuario` (`Limite`, `Reposicao`, `PeriodoReposicao`); nome da política em
+    `Api/Authorization/RateLimitPolicies.cs`;
   - requisição recusada recebe 429 com ProblemDetails e `Retry-After`. O ASP.NET Core responde 503 por padrão, então
     `RejectionStatusCode = StatusCodes.Status429TooManyRequests` é obrigatório;
   - a partição é sempre pelo `sub` do token validado, nunca por um valor que o cliente escolhe;
@@ -147,18 +175,21 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 ## 6. Dados pessoais (LGPD e GDPR)
 
-O hub **guarda** dados pessoais: a cópia local de contatos tem nome, e-mail e telefone. Leads e casos passam pelo hub,
-mas não são gravados.
+O hub **guarda** dados pessoais: a auditoria guarda o nome e o e-mail de quem fez e de quem foi alterado e, a partir da
+Fase 3, a cópia local de contatos terá nome, e-mail e telefone. Os usuários (nome, sobrenome e e-mail) ficam no Keycloak;
+a gestão de usuários só os lê e altera. Leads e casos passam pelo hub, mas não são gravados.
 
 | Onde | Cuidado |
 |---|---|
-| Cópia local (`contatos`, e `contas` quando a conta é pessoa física) | Acesso só pela API com `crm.leitura`; banco com acesso restrito e criptografia em repouso na produção |
+| Auditoria (`registros_auditoria`) | Guarda o `sub` e o nome do autor e o id, o nome e o e-mail do alvo como estavam na hora da ação, para a trilha continuar legível depois de uma edição ou exclusão. Da edição, só os nomes dos campos alterados, nunca os valores; nunca a senha. Leitura só com `hub.admin` (`GET /api/v1/auditoria`, sem cache). Só de inserção: nada altera um registro. Prazo de retenção definido na Fase 5 |
+| Usuários do Keycloak | Lidos e mostrados só para `hub.admin`, com as respostas sem cache. A senha temporária só existe no corpo da resposta que a cria e no diálogo do app, que não a guarda |
+| Cópia local (`contatos`, e `contas` quando a conta é pessoa física; Fase 3) | Acesso só pela API com `hub.analista`; banco com acesso restrito e criptografia em repouso na produção |
 | Contato excluído no Salesforce | Fica marcado (`ExcluidoNoCrm`). **Em aberto:** apagar os dados pessoais na hora de marcar, ou remover a linha depois de um prazo ([ROADMAP.md](ROADMAP.md#decisões-em-aberto)) |
 | CSV do lote (`AtualizacaoEmLote.Conteudo`) | Apagado assim que o lote é enviado ou falha |
 | Falhas do lote | Guardam só `IdCrm` e a mensagem de erro do Salesforce, sem as colunas enviadas |
-| Exportações | Exigem o papel `crm.exportacao`; só quem pediu baixa o arquivo (outro usuário recebe 404); o arquivo é apagado em 24 h; os filtros usados e o `sub` de quem pediu ficam registrados, e cada exportação gerada é registrada no log com o ID do usuário |
-| Logs | Nada de dado pessoal em nível `Information` ou acima; só IDs, totais e status. O SOQL e o CSV nunca vão para o log |
-| Traces | A instrumentação HTTP mascara a query string (onde vai o SOQL); essa máscara não é desligada |
+| Exportações (Fase 4) | Exigem o papel `hub.analista`, e cada uma vai para a auditoria; só quem pediu baixa o arquivo (outro usuário recebe 404); o arquivo é apagado em 24 h; os filtros usados e o `sub` de quem pediu ficam registrados, e cada exportação gerada é registrada no log com o ID do usuário |
+| Logs | Nada de dado pessoal em nível `Information` ou acima; só IDs, totais e status. O SOQL e o CSV nunca vão para o log. A gestão de usuários registra só o id do usuário e o status HTTP, nunca nome, e-mail, termo de busca, corpo ou senha. Os `Request` e DTOs que levam nome, e-mail ou senha têm um `ToString()` sem eles, porque o Wolverine escreve a mensagem no log de erro |
+| Traces | A instrumentação HTTP mascara a query string (onde vão o SOQL e, na Admin API do Keycloak, o termo de busca e o e-mail); essa máscara não é desligada |
 | Mensagens nas filas | Levam só IDs (`ExecucaoId`, `AtualizacaoEmLoteId`) |
 | DLQ e histórico do Hangfire | Prazo de retenção definido e acesso restrito |
 
@@ -179,9 +210,18 @@ mas não são gravados.
 | Desenvolvimento | User Secrets e parâmetros do Aspire |
 | Demais ambientes | Cofre de segredos da plataforma, lido como provedor de configuração |
 
-Connection strings, `Conectores:Salesforce:ClientId`, `Conectores:Salesforce:ClientSecret` e o secret do client do Bff
-(`Autenticacao:ClientSecret`) **nunca** vão para `appsettings*.json`, para o banco ou para o log. No dev, o secret do
-Bff é o parâmetro `keycloak-segredo-client-web` do AppHost ([seção 1](#1-keycloak)). O app Angular não tem segredo.
+Connection strings, `Conectores:Salesforce:ClientId`, `Conectores:Salesforce:ClientSecret`, o secret do client do Bff
+(`Autenticacao:ClientSecret`), o secret da conta de serviço da gestão de usuários (`Identidade:Keycloak:ClientSecret`,
+só na Api) e a senha do primeiro administrador (`Bootstrap:SenhaTemporaria`, só na Api) **nunca** vão para
+`appsettings*.json`, para o banco ou para o log; o `SegredosTests` confere os `appsettings*.json` e os parâmetros secretos
+do AppHost. No dev, o secret do Bff é o parâmetro `keycloak-segredo-client-web` e o da conta de serviço, o
+`keycloak-segredo-client-gestao-usuarios` ([seção 1](#1-keycloak)); o `Bootstrap:*` só entra nos User Secrets da Api para
+testar o primeiro administrador. O `Bootstrap:EmailAdministrador` é dado pessoal e vem da configuração do ambiente, não
+do arquivo versionado. O app Angular não tem segredo.
+
+**Troca do secret da conta de serviço:** quem tem esse secret consegue criar um `hub.admin`. Ele fica no cofre e é
+trocado periodicamente; na troca, gera-se um secret novo no client do Keycloak, grava-se no cofre e reinicia-se a Api (o
+token em cache vence em até 4 min).
 
 Os User Secrets **não são criptografados** (ficam num arquivo do perfil do usuário) e só são lidos no ambiente
 `Development`: servem para o dev, nunca para servidor.
@@ -219,8 +259,9 @@ token vai para o navegador, e o Bff fala com o Keycloak e com a Api ([ADR-0040](
     tem de ser o da sessão: um id token de outro usuário também conta como recusa, e a sessão acaba em vez de passar a
     ser desse outro usuário. Os papéis dele substituem os do cookie: quem ganha ou perde um papel no Keycloak passa a
     ter os papéis novos a partir da renovação seguinte, em até um ciclo do access token (5 min no padrão do Keycloak).
-    Quem perde o `hub.admin` recebe 403 no repasse (a `/rest` aberta mostra a Api indisponível) e vê o "Acesso negado"
-    quando o app carrega a sessão de novo.
+    Quem perde o `hub.analista` recebe 403 no repasse (a `/rest` aberta mostra a Api indisponível) e vê o "Acesso
+    negado" quando o app carrega a sessão de novo; quem perde só o `hub.admin` recebe o 403 da Api nas rotas de
+    administração.
   - **Mesmo refresh token:** duas abas, ou duas chamadas ao mesmo tempo com o mesmo cookie, renovam com o mesmo refresh
     token, cada uma por conta própria. Isso funciona porque o "Revoke Refresh Token" do Keycloak fica desligado (o
     padrão); se o realm de produção ligar essa rotação, quem renovar depois recebe `invalid_grant`, e a sessão cai.
@@ -255,8 +296,11 @@ token vai para o navegador, e o Bff fala com o Keycloak e com a Api ([ADR-0040](
   `Content-Security-Policy: frame-ancestors 'self'`: outro site, mesmo um subdomínio da empresa, não põe o app num
   iframe para induzir cliques com a sessão do usuário.
 - **Autorização:** a `FallbackPolicy` exige usuário autenticado. A policy `HubAdmin` protege a tela do Swagger (sem
-  sessão, vai para o login do Keycloak; sem o papel, para a `/acesso-negado` do app). A policy `HubAdminApi` protege o
-  repasse e o JSON do Swagger, e a `SessaoApi`, o `/bff/sessao` e o `/bff/...` que não existe (404 com sessão):
+  sessão, vai para o login do Keycloak; sem o papel, para a `/acesso-negado?papel=hub.admin` do app, que diz qual papel
+  falta: o papel vem da própria policy da página). A policy `HubAnalistaApi` protege o repasse `/api/...`: exige sessão
+  com o `hub.analista` (que o `hub.admin` inclui) e deixa a autorização de cada rota para a Api, cujo 403 volta ao app sem
+  mudança; sem o papel, 403 sem chamar a Api. A `HubAdminApi` protege o JSON do Swagger, e a `SessaoApi`, o
+  `/bff/sessao` e o `/bff/...` que não existe (404 com sessão):
   **401 e 403 sem redirecionar**, só com o esquema de cookie, porque quem chama é o app ou a tela do Swagger, não o
   navegador abrindo uma página. A escolha entre o status e o redirecionamento vem da policy do endpoint que a rota
   achou, não do caminho escrito: barra no fim ou maiúsculas não mudam a resposta.
@@ -265,8 +309,8 @@ token vai para o navegador, e o Bff fala com o Keycloak e com a Api ([ADR-0040](
   `Authorization: Bearer` com o access token da sessão. O app põe o `X-CSRF: 1` em toda chamada a `/api/` e `/bff/`, e
   a tela do Swagger também; um site de fora não consegue mandá-lo junto com o cookie. Sem o cabeçalho, 403 sem chamar a
   Api. A Api continua validando o token e aplicando as próprias policies e o rate limit.
-- **Swagger em produção:** a tela e o repasse existem em `Development` e em `Production`, só para `hub.admin`, com o
-  "Try it out" completo. **Atenção:** em produção, o "Try it out" chama a Api de produção de verdade, com o token de
+- **Swagger em produção:** a tela e o JSON existem em `Development` e em `Production`, só para `hub.admin`, com o
+  "Try it out" completo, que passa pelo mesmo repasse `/api/...` do app. **Atenção:** em produção, o "Try it out" chama a Api de produção de verdade, com o token de
   quem está logado; a chamada que altera dados altera dados reais (inclusive no Salesforce). Confira o método e o corpo
   antes de executar.
 - **Painel do Aspire (só no dev):** com o AppHost, o link "Painel do Aspire" do menu traz a URL de login do painel com
