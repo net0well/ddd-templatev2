@@ -18,6 +18,7 @@ describe('mensagensUsuario', () => {
       problema(404, 'usuarios.usuario_nao_encontrado'),
       problema(422, 'usuarios.proprio_acesso'),
       problema(422, 'usuarios.sem_administrador_ativo'),
+      problema(422, 'usuarios.administrador_keycloak'),
     ].map(mensagemDoErro);
 
     expect(mensagens).toEqual([
@@ -25,6 +26,7 @@ describe('mensagensUsuario', () => {
       'Usuário não encontrado.',
       'Não é possível alterar o próprio acesso.',
       'Não é possível: o hub ficaria sem administrador ativo.',
+      'Não é possível alterar um administrador do Keycloak pelo hub.',
     ]);
   });
 

@@ -3,10 +3,11 @@ import { ProblemaApi } from '../../../shared/regras/problema-api';
 const naoConcluida = 'Não foi possível concluir a ação.';
 const keycloakIndisponivel = 'Não foi possível falar com o Keycloak. Tente de novo em alguns minutos.';
 
-// Texto de cada trava, pelo código do 422.
+// Texto de cada recusa, pelo código do 422.
 const travas = new Map([
   ['usuarios.proprio_acesso', 'Não é possível alterar o próprio acesso.'],
   ['usuarios.sem_administrador_ativo', 'Não é possível: o hub ficaria sem administrador ativo.'],
+  ['usuarios.administrador_keycloak', 'Não é possível alterar um administrador do Keycloak pelo hub.'],
 ]);
 
 // Erro de uma ação da gestão de usuários em texto para a tela.
