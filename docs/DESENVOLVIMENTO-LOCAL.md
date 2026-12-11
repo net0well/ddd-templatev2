@@ -326,8 +326,9 @@ curl -X POST https://localhost:8080/realms/integrationhub/protocol/openid-connec
 ([ADR-0027](adr/0027-migrations-por-comando.md)).
 
 **Migrations de hoje:** `CriarTabelaRegistrosAuditoria`, que cria a tabela `integrationhub.registros_auditoria` da
-auditoria. Sem ela no banco local, a Api sobe, mas cada ação na tela de usuários responde 500 ao gravar a auditoria (a
-mudança no Keycloak já aconteceu), e a tela de auditoria mostra erro.
+auditoria, e `AlargarNomesRegistrosAuditoria`, que alarga os nomes e o e-mail dela ao máximo do Keycloak. Sem a tabela
+no banco local, a Api sobe, mas cada ação na tela de usuários responde 500 ao gravar a auditoria (a mudança no Keycloak
+já aconteceu), e a tela de auditoria mostra erro.
 
 **Criar:**
 

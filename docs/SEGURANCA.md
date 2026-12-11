@@ -63,6 +63,11 @@ atribuível pela gestão de usuários do app.
   exclui o último `hub.admin` ativo (422). As travas olham o Keycloak na hora de cada ação.
   **Limite aceito:** duas ações de dois administradores ao mesmo tempo podem deixar o realm sem `hub.admin` ativo; o
   primeiro administrador da subida seguinte recria o acesso.
+- **Administradores do Keycloak:** o hub não altera quem tem algum papel do client `realm-management`. As ações sobre
+  ele respondem 422 `usuarios.administrador_keycloak` antes de qualquer escrita no Keycloak e gravam a tentativa como
+  `Falha` na auditoria; o detalhe no app mostra o usuário sem ações, com o aviso de usar o console do Keycloak. Conta só
+  o papel direto (o adapter lê `GET users/{id}/role-mappings`): no realm, papel de administração não se dá por grupo nem
+  por papel composto. Quem administra o Keycloak fica no realm `master`, não no `integrationhub`.
 - **Senha temporária:** 16 caracteres de um gerador criptográfico, com troca obrigatória no primeiro login, devolvida uma
   única vez no corpo do 201 (criar) ou do 200 (redefinir). Nunca vai para log, auditoria, banco nem mensagem de erro.
 - **Sessões:** trocar o perfil, desativar e redefinir a senha encerram as sessões do usuário no Keycloak; o token que o
@@ -219,9 +224,16 @@ do AppHost. No dev, o secret do Bff é o parâmetro `keycloak-segredo-client-web
 testar o primeiro administrador. O `Bootstrap:EmailAdministrador` é dado pessoal e vem da configuração do ambiente, não
 do arquivo versionado. O app Angular não tem segredo.
 
-**Troca do secret da conta de serviço:** quem tem esse secret consegue criar um `hub.admin`. Ele fica no cofre e é
-trocado periodicamente; na troca, gera-se um secret novo no client do Keycloak, grava-se no cofre e reinicia-se a Api (o
-token em cache vence em até 4 min).
+**Troca do secret da conta de serviço:** quem tem esse secret consegue criar um `hub.admin` e, além disso, dar a
+qualquer usuário do realm os papéis de administração que a conta concede (`manage-users`, `view-users`, `query-users`,
+`query-groups`, `query-clients`, `query-realms`, `query-organizations` e `view-realm`) e pôr usuários em grupos. Esses
+papéis continuam depois da troca do secret. Por isso:
+- o secret fica no cofre e é trocado periodicamente; na troca, gera-se um secret novo no client do Keycloak, grava-se no
+  cofre e reinicia-se a Api (o token em cache vence em até 4 min);
+- num vazamento, além de trocar o secret, revisa-se quem tem papéis do `realm-management` e o que cada grupo do realm dá;
+- o realm não tem grupo com papel de administração;
+- em produção, os eventos de administração do realm ficam ligados, sem a representação do usuário, para rastrear o que
+  a conta de serviço fez.
 
 Os User Secrets **não são criptografados** (ficam num arquivo do perfil do usuário) e só são lidos no ambiente
 `Development`: servem para o dev, nunca para servidor.

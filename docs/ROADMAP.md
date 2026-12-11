@@ -215,6 +215,18 @@ Papéis das rotas novas: exportações (`POST /<objeto>/exportacoes`, `GET /expo
 - [ ] Realm de produção, no mínimo: proteção contra força bruta, política de senha e tempos de sessão revisados, sem os
       usuários de teste. O "Revoke Refresh Token" fica desligado: duas abas com a mesma sessão renovam no Bff com o
       mesmo refresh token, e com ele ligado a sessão cairia.
+- [ ] Auditoria: guardar e mostrar também o login (ou o `sub`) do autor, com filtro por ele; hoje a tela mostra só o
+      nome, que o próprio autor pode trocar.
+- [ ] Primeiro administrador: tirar o `Bootstrap:*` do cofre depois do primeiro login e registrar um `Warning` com o id
+      quando a subida reativar ou promover alguém.
+- [ ] Máscara da query string nos traces: o deploy não leva as variáveis do Aspire que a desligam no dev, para a busca de
+      usuários e o filtro da auditoria não aparecerem nos spans.
+- [ ] Realm de produção: tirar do usuário a edição do próprio nome, sobrenome e e-mail no perfil de usuário, ou desligar
+      o console de conta, para ninguém trocar o próprio nome ou o login fora do hub.
+- [ ] Lista de usuários: acompanhar o custo na Admin API (até 30 chamadas por página com 1.000 usuários) quando o realm
+      crescer, e a categoria `Polly` em `Warning` no `appsettings.json` da Api.
+- [ ] Senha temporária: o diálogo lembra de entregá-la por um canal seguro, porque ela fica na área de transferência do
+      sistema (e no histórico dela, no Windows).
 - [ ] Revisão de segurança e de dados pessoais.
 
 ## Definição de pronto (qualquer tarefa)

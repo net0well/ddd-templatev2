@@ -84,18 +84,23 @@ contas a exportações chegam nas Fases 2 a 4, com os papéis já definidos.
 | Endpoint | Policy | Sucesso | Erros próprios |
 |---|---|---|---|
 | `GET /api/v1/usuarios?busca=&pagina=&tamanhoPagina=` | `hub.admin` | 200 `PagedResponse<UsuarioResumoDto>` (20 por página) | 400, 503 |
-| `GET /api/v1/usuarios/{id}` | `hub.admin` | 200 `UsuarioDto` | 400 (id fora do formato), 404, 503 |
+| `GET /api/v1/usuarios/{id}` | `hub.admin` | 200 `UsuarioDto`, com `administradorKeycloak` | 400 (GUID sem os hífens), 404, 503 |
 | `POST /api/v1/usuarios` (corpo `NovoUsuarioDto`) | `hub.admin` | 201 + `Location: /api/v1/usuarios/{id}` + `UsuarioCriadoDto`, com a senha temporária | 400, 409, 503 |
-| `PUT /api/v1/usuarios/{id}` (corpo `DadosUsuarioDto`: nome, sobrenome e e-mail) | `hub.admin` | 204 | 400, 404, 409, 503 |
+| `PUT /api/v1/usuarios/{id}` (corpo `DadosUsuarioDto`: nome, sobrenome e e-mail) | `hub.admin` | 204 | 400, 404, 409, 422, 503 |
 | `PUT /api/v1/usuarios/{id}/perfil` (corpo `NovoPerfilDto`) | `hub.admin` | 204; encerra as sessões | 400, 404, 422, 503 |
 | `POST /api/v1/usuarios/{id}/desativacoes` | `hub.admin` | 204; encerra as sessões | 400, 404, 422, 503 |
-| `POST /api/v1/usuarios/{id}/reativacoes` | `hub.admin` | 204 | 400, 404, 503 |
-| `POST /api/v1/usuarios/{id}/senhas-temporarias` | `hub.admin` | 200 `SenhaTemporariaDto`; encerra as sessões | 400, 404, 503 |
+| `POST /api/v1/usuarios/{id}/reativacoes` | `hub.admin` | 204 | 400, 404, 422, 503 |
+| `POST /api/v1/usuarios/{id}/senhas-temporarias` | `hub.admin` | 200 `SenhaTemporariaDto`; encerra as sessões | 400, 404, 422, 503 |
 | `DELETE /api/v1/usuarios/{id}` | `hub.admin` | 204 | 400, 404, 422, 503 |
 | `GET /api/v1/auditoria?de=&ate=&acao=&autor=&pagina=&tamanhoPagina=` | `hub.admin` | 200 `PagedResponse<RegistroAuditoriaDto>` (50 por página, mais recentes primeiro) | 400 |
 
 - **Erros comuns** a todas: 401 sem token, 403 sem o `hub.admin` (sem chamar o Keycloak), 429 e 500 (a credencial da
   conta de serviço recusada pelo Keycloak é erro de configuração). Os códigos estão na [seção 5](#5-erros-problemdetails-rfc-9457).
+- **Id na rota:** as rotas com `{id}` aceitam só GUID (`{id:guid}`). Outro valor responde 404 `comum.nao_encontrado`
+  sem chegar ao handler e sem log de erro; um GUID sem os hífens passa pela rota e a validação responde 400.
+- **Administrador do Keycloak:** quem tem algum papel do client `realm-management` não é alterado pelo hub. Editar,
+  trocar o perfil, desativar, reativar, redefinir a senha e excluir respondem 422 `usuarios.administrador_keycloak`, e o
+  `GET /api/v1/usuarios/{id}` traz `administradorKeycloak: true`.
 - **Sem cache:** os dois controllers respondem com `Cache-Control: no-store,no-cache` e `Pragma: no-cache` (dados
   pessoais e a senha temporária). Não gastam cota do Salesforce: vale só o limite `por-usuario`.
 - **Perfil** (`perfil` no JSON): `Administrador`, `Analista` ou `SemPerfil`; criar e trocar aceitam só `Analista` e
@@ -230,6 +235,9 @@ Cache-Control: no-store,no-cache
 { "id": "0b9c2f4e-5d1a-4c7e-9a3b-2e8f6d1c4a77", "senhaTemporaria": "k7#Rm2Qx9?Tp4Hwz", "perfilAtribuido": true }
 ```
 
+- O `Location` é relativo: o navegador não fica sabendo o esquema, o host e a porta internos da Api, e o repasse do Bff
+  não precisa reescrevê-lo.
+
 - A senha temporária aparece só nesta resposta (e na do `POST .../senhas-temporarias`): o Keycloak pede a troca no
   primeiro login, e o hub não a guarda.
 - `perfilAtribuido: false`: o usuário foi criado, mas o perfil não pôde ser atribuído; o administrador o atribui no
@@ -246,9 +254,13 @@ Cache-Control: no-store,no-cache
   "perfil": "Analista",
   "ativo": true,
   "criadoEm": "2026-12-11T13:02:11.512+00:00",
-  "trocaSenhaPendente": true
+  "trocaSenhaPendente": true,
+  "administradorKeycloak": false
 }
 ```
+
+- `administradorKeycloak`: o usuário tem algum papel do client `realm-management` e só muda pelo console do Keycloak; o
+  app mostra o detalhe sem ações.
 
 **200: auditoria** (`GET /api/v1/auditoria?acao=TrocarPerfil`)
 
@@ -491,9 +503,11 @@ Location: /api/v1/atualizacoes-em-lote/0193a5d0-1c2e-7f00-8b1a-55c0e2a9d311
   |---|---|---|
   | 400 | `comum.validacao` | Mensagens por campo em `errors`; se o Keycloak recusar um valor que passou da validação, `errors: {"": ["O Keycloak recusou os dados do usuário."]}` |
   | 404 | `usuarios.usuario_nao_encontrado` | "Usuário não encontrado." |
+  | 404 | `comum.nao_encontrado` | Id da rota que não é GUID (a rota não existe) |
   | 409 | `usuarios.email_em_uso` | "Já existe um usuário com este e-mail." |
   | 422 | `usuarios.proprio_acesso` | "Não é possível alterar o próprio acesso." |
   | 422 | `usuarios.sem_administrador_ativo` | "Não é possível: o hub ficaria sem administrador ativo." |
+  | 422 | `usuarios.administrador_keycloak` | "Não é possível alterar um administrador do Keycloak pelo hub." |
   | 503 | `usuarios.keycloak_indisponivel` | "Não foi possível falar com o Keycloak. Tente de novo em alguns minutos." |
 
 - **503 com o código do sistema:** cada sistema externo tem o próprio código e texto, traduzidos num `DelegatingHandler`

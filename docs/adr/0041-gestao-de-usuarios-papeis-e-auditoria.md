@@ -69,6 +69,14 @@ Até aqui, o Wolverine da Api só tinha a validação e a descoberta de handlers
   exclui o último `hub.admin` ativo. As travas olham o Keycloak na hora de cada ação e respondem 422
   (`usuarios.proprio_acesso` e `usuarios.sem_administrador_ativo`). **Limite aceito:** duas ações de dois administradores
   ao mesmo tempo podem deixar o realm sem `hub.admin` ativo; o primeiro administrador da subida seguinte recria o acesso.
+- **Administradores do Keycloak:** o hub não altera quem tem algum papel do client `realm-management`. Editar, trocar o
+  perfil, desativar, reativar, redefinir a senha e excluir respondem 422 `usuarios.administrador_keycloak` ("Não é
+  possível alterar um administrador do Keycloak pelo hub.") antes de qualquer escrita no Keycloak, e a tentativa vai para
+  a auditoria como `Falha`. O detalhe no app mostra os dados sem ações, com o aviso de usar o console do Keycloak. O
+  adapter lê os papéis do realm e dos clients numa chamada só (`GET users/{id}/role-mappings`), e conta só o papel
+  direto: o realm não dá papel do `realm-management` por grupo nem por papel composto. Sem a recusa, um `hub.admin`
+  redefiniria a senha de um operador do Keycloak e entraria no console de administração com a conta dele, fora das
+  travas e da auditoria.
 - **Senha temporária:** gerada pelo hub (16 caracteres, gerador criptográfico), devolvida uma única vez ao administrador;
   o Keycloak obriga a troca no primeiro login. Nunca vai para log, auditoria, banco ou mensagem de erro, e os DTOs que a
   levam têm um `ToString()` sem ela.
@@ -95,6 +103,9 @@ esgotadas, um `Warning`, e a Api segue no ar.
 - **Tabela única `registros_auditoria`**, no schema da aplicação, só de inserção: quando, ação, objeto, autor (`sub` e
   nome), alvo como estava antes da ação (id, nome e e-mail, para continuar legível depois da exclusão), resultado, campos
   alterados (só os nomes, nunca os valores), perfil dado e o `traceId` do trace.
+- **Nomes no tamanho do Keycloak:** `autor_nome` e `alvo_nome` com até 511 caracteres (nome e sobrenome de até 255 cada
+  no Keycloak, mais o espaço) e `alvo_email` com até 255, o máximo que o Keycloak aceita. Um nome longo, editado fora do
+  hub, não deixa a ação sem registro.
 - **Gravação só pelo `RegistrarAuditoriaRequest`, com transação própria**, chamado pelo handler `[NonTransactional]` da
   ação: `Sucesso` depois da ação; `Falha` no `catch`, que grava o registro e relança a mesma exceção, sem decidir fluxo.
 - **O que vira registro:** a ação que passou da validação e da autorização, com sucesso ou com falha: também as recusas
@@ -124,6 +135,11 @@ esgotadas, um `Warning`, e a Api segue no ar.
   Fase 2. A credencial recusada pelo Keycloak é erro de configuração: 500 e `Error` no log.
 - **Respostas sem cache:** os controllers de usuários e de auditoria respondem com `no-store` no `Cache-Control`, por
   causa dos dados pessoais e da senha temporária.
+- **`Location` relativo:** o 201 da criação devolve `Location: /api/v1/usuarios/{id}`, sem o esquema, o host e a porta
+  internos da Api, que o repasse do Bff não reescreve.
+- **Só GUID no id:** as rotas de usuários com id usam `{id:guid}`. Um id que não é GUID responde 404 sem chegar ao
+  handler, então não vira log de erro com o valor recebido (que poderia forjar linhas no log de texto). O validator
+  continua conferindo o formato do id, como defesa.
 - **Regras de arquitetura com o primeiro código que protegem:** as regras planejadas para as Fases 2 e 3 que já têm alvo
   (handler com port leva `[NonTransactional]`, adapters e queries com `IInjectScoped`, `TransferObjects` como records
   `Dto`, `ExternalModels` só no próprio projeto, chamadas ao bus) passam a valer agora.
@@ -147,8 +163,10 @@ esgotadas, um `Warning`, e a Api segue no ar.
 - o padrão de auditoria e o 503 por sistema servem às Fases 2 a 4.
 
 **Negativas e riscos:**
-- o `manage-users` cria usuários e dá o `hub.admin`: quem tiver o segredo da conta de serviço vira administrador. O
-  segredo fica no cofre e é trocado periodicamente;
+- o `manage-users` cria usuários e dá o `hub.admin`: quem tiver o segredo da conta de serviço vira administrador, e
+  ainda dá papéis de administração do Keycloak que continuam depois da troca do segredo (`SEGURANCA.md` §8). O segredo
+  fica no cofre e é trocado periodicamente;
+- um administrador do Keycloak que estiver no realm do hub só é alterado pelo console do Keycloak;
 - o `view-realm` lê a configuração do realm, além dos papéis;
 - a auditoria guarda dado pessoal (nome e e-mail do autor e do alvo) sem prazo até a Fase 5; só o `hub.admin` a lê;
 - com o banco fora logo depois do sucesso no Keycloak, a ação acontece sem registro; o 500 registra um `Error` com a ação
