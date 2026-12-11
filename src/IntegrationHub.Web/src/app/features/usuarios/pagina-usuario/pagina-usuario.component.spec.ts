@@ -33,6 +33,7 @@ const ana: Usuario = {
   ativo: true,
   criadoEm: '2026-12-09T14:21:07Z',
   trocaSenhaPendente: true,
+  administradorKeycloak: false,
 };
 
 describe('PaginaUsuarioComponent', () => {
@@ -115,12 +116,22 @@ describe('PaginaUsuarioComponent', () => {
     expect(texto('nav.trilha')).toBe('Administração/Usuários/Ana Souza');
     expect(await acoes()).toEqual(['Editar', 'Trocar perfil', 'Desativar', 'Redefinir senha', 'Excluir']);
     expect(texto('ih-dados-usuario dd')).toBe('Ana');
+    expect(texto('ih-aviso')).toBeUndefined();
   });
 
   it('deve oferecer reativar no lugar de desativar ao usuario desativado', async () => {
     await responder(leitura(), { ...ana, ativo: false });
 
     expect(await acoes()).toEqual(['Editar', 'Trocar perfil', 'Reativar', 'Redefinir senha', 'Excluir']);
+  });
+
+  it('deve mostrar o aviso e nenhuma acao para administrador do keycloak', async () => {
+    await responder(leitura(), { ...ana, administradorKeycloak: true });
+
+    expect(await acoes()).toEqual([]);
+    expect(texto('ih-aviso span')).toBe('Este usuário é administrador do Keycloak: altere-o no console do Keycloak.');
+    expect(texto('h1')).toBe('Ana Souza');
+    expect(texto('ih-dados-usuario dd')).toBe('Ana');
   });
 
   it('deve mostrar usuario nao encontrado e voltar para usuarios', async () => {

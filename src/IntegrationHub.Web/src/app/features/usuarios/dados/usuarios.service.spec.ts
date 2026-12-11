@@ -77,7 +77,12 @@ describe('UsuariosService', () => {
   });
 
   it('deve obter o usuario pelo id', () => {
-    const usuario: Usuario = { ...consulta, criadoEm: '2026-12-10T14:03:27Z', trocaSenhaPendente: true };
+    const usuario: Usuario = {
+      ...consulta,
+      criadoEm: '2026-12-10T14:03:27Z',
+      trocaSenhaPendente: true,
+      administradorKeycloak: false,
+    };
 
     const obtido = chamar(service.obter(id));
     const pedido = http.expectOne(`/api/v1/usuarios/${id}`);

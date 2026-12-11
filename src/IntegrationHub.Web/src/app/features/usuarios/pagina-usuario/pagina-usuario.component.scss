@@ -33,8 +33,9 @@
   }
 }
 
-// A recusa de uma ação fica entre o cabeçalho e os dados.
-.recusa {
+// A recusa de uma ação e o aviso do administrador do Keycloak ficam entre o cabeçalho e os dados.
+.recusa,
+.administrador-keycloak {
   margin-bottom: 16px;
 }
 

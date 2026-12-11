@@ -56,5 +56,10 @@
   </ih-cartao-aviso>
 }
 @if (usuario(); as usuario) {
+  @if (usuario.administradorKeycloak) {
+    <ih-aviso class="administrador-keycloak" tipo="atencao">
+      Este usuário é administrador do Keycloak: altere-o no console do Keycloak.
+    </ih-aviso>
+  }
   <ih-dados-usuario [usuario]="usuario" />
 }

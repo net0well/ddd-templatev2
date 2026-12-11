@@ -33,6 +33,7 @@ const ana: Usuario = {
   ativo: true,
   criadoEm: '2026-12-09T14:21:07Z',
   trocaSenhaPendente: true,
+  administradorKeycloak: false,
 };
 
 describe('DialogoTrocarPerfilComponent', () => {

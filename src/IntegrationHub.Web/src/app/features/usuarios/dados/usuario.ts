@@ -18,6 +18,8 @@ export interface Usuario extends UsuarioResumo {
   // Data e hora em ISO 8601, em UTC.
   criadoEm: string;
   trocaSenhaPendente: boolean;
+  // Tem papel do client realm-management: só muda pelo console do Keycloak.
+  administradorKeycloak: boolean;
 }
 
 // Corpo da edição.
