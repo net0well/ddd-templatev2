@@ -20,6 +20,12 @@ export const routes: Routes = [
         canActivate: [papelGuard('hub.admin')],
         loadChildren: () => import('./features/usuarios/usuarios.routes'),
       },
+      {
+        path: 'auditoria',
+        title: 'Auditoria · IntegrationHub',
+        canActivate: [papelGuard('hub.admin')],
+        loadChildren: () => import('./features/auditoria/auditoria.routes'),
+      },
       // Avisos: acesso negado e página não encontrada.
       { path: '', loadChildren: () => import('./features/avisos/avisos.routes') },
     ],

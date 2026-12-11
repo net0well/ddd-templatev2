@@ -12,6 +12,7 @@ const papelDeCadaRota: [string, string][] = [
   ['/rest', 'hub.analista'],
   ['/usuarios', 'hub.admin'],
   ['/usuarios/6f0e8a52-3b1d-4c9e-8a7f-1d2c3b4a5e60', 'hub.admin'],
+  ['/auditoria', 'hub.admin'],
 ];
 
 // Rota do layout que leva o guard de cada caminho: o detalhe de um usuário fica sob o guard de /usuarios.
