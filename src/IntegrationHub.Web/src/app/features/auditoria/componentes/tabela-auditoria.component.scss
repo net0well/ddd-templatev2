@@ -1,0 +1,113 @@
+:host {
+  display: block;
+  overflow-x: auto;
+}
+
+// Cada linha começa no alto da célula: o alvo e a ação podem ter uma segunda linha.
+.mat-mdc-cell {
+  vertical-align: top;
+}
+
+.mat-column-quando,
+.mat-column-quem,
+.mat-column-acao {
+  white-space: nowrap;
+}
+
+.mat-column-quando {
+  font-variant-numeric: tabular-nums;
+}
+
+.detalhe {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--ih-texto-secundario);
+}
+
+.mat-column-traceId code {
+  font-size: 0.76rem;
+  color: var(--ih-texto-secundario);
+  white-space: nowrap;
+}
+
+// No celular, cada registro vira um bloco: quando e resultado no alto, a ação e, com o nome da coluna à esquerda, quem,
+// alvo e traceId.
+@media (max-width: 600px) {
+  .tabela {
+    display: block;
+
+    thead {
+      display: none;
+    }
+
+    tbody {
+      display: block;
+    }
+  }
+
+  .mat-mdc-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--ih-linhas-tabela);
+  }
+
+  .tabela .mat-mdc-cell {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .mat-column-quando {
+    font-weight: 600;
+  }
+
+  .mat-column-resultado {
+    grid-area: 1 / 2;
+  }
+
+  .mat-column-acao,
+  .mat-column-quem,
+  .mat-column-alvo,
+  .mat-column-traceId {
+    grid-column: 1 / -1;
+  }
+
+  .mat-column-acao {
+    grid-row: 2;
+    font-weight: 600;
+
+    .detalhe {
+      font-weight: 400;
+    }
+  }
+
+  .mat-column-quem {
+    grid-row: 3;
+  }
+
+  .mat-column-alvo {
+    grid-row: 4;
+  }
+
+  .mat-column-traceId {
+    grid-row: 5;
+  }
+
+  .tabela .mat-mdc-cell[data-rotulo] {
+    position: relative;
+    padding-left: 64px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+
+    &::before {
+      content: attr(data-rotulo);
+      position: absolute;
+      left: 0;
+      font-size: 0.8rem;
+      line-height: 1.5rem;
+      color: var(--ih-texto-secundario);
+    }
+  }
+}
