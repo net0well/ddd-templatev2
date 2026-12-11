@@ -1,0 +1,37 @@
+<h2 mat-dialog-title>Trocar perfil</h2>
+<mat-dialog-content>
+  @if (falha(); as falha) {
+    <ih-aviso tipo="erro">{{ falha }}</ih-aviso>
+  }
+  <p class="identidade">
+    <strong>{{ nome }}</strong>
+    <span>{{ usuario.email }} · perfil atual: {{ perfilAtual }}</span>
+  </p>
+  <mat-radio-group aria-label="Perfil novo" [formField]="formulario.perfil">
+    <mat-radio-button value="Analista">
+      <span class="opcao">Analista</span>
+      <span class="opcao-descricao">Consulta os dados, acompanha execuções e lotes e gera exportações.</span>
+    </mat-radio-button>
+    <mat-radio-button value="Administrador">
+      <span class="opcao">Administrador</span>
+      <span class="opcao-descricao">
+        Tudo do analista, mais atualizações, lotes, sincronismo, ferramentas, usuários e auditoria.
+      </span>
+    </mat-radio-button>
+  </mat-radio-group>
+  <p class="secundario">As sessões abertas do usuário são encerradas, e o perfil novo vale em até 5 minutos.</p>
+</mat-dialog-content>
+<mat-dialog-actions>
+  <button matButton type="button" [disabled]="formulario().submitting()" [mat-dialog-close]="false">Cancelar</button>
+  <button
+    matButton="filled"
+    type="button"
+    [disabled]="!mudou() || formulario().submitting()"
+    (click)="trocar()"
+  >
+    @if (formulario().submitting()) {
+      <mat-progress-spinner mode="indeterminate" diameter="16" aria-label="Trocando o perfil" />
+    }
+    <span>Trocar perfil</span>
+  </button>
+</mat-dialog-actions>

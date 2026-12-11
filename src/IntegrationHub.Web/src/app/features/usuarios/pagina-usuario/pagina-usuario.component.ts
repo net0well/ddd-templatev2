@@ -13,6 +13,7 @@ import { DadosUsuarioComponent } from '../componentes/dados-usuario.component';
 import { Usuario } from '../dados/usuario';
 import { UsuariosService } from '../dados/usuarios.service';
 import { abrirEditarUsuario } from '../dialogos/dialogo-editar-usuario.component';
+import { abrirTrocarPerfil } from '../dialogos/dialogo-trocar-perfil.component';
 import { AcaoUsuario, acoesDisponiveis } from '../regras/acoes-usuario';
 import { mensagemDaFalhaNoDetalhe } from '../regras/mensagens-usuario';
 import { nomeCompleto } from '../regras/rotulos-usuario';
@@ -95,6 +96,12 @@ export class PaginaUsuarioComponent {
           .afterClosed()
           .pipe(filter(Boolean))
           .subscribe(() => this.concluir('Usuário alterado.'));
+        break;
+      case 'trocar-perfil':
+        abrirTrocarPerfil(this.dialog, usuario)
+          .afterClosed()
+          .pipe(filter(Boolean))
+          .subscribe(() => this.concluir('Perfil alterado.'));
         break;
     }
   }

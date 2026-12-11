@@ -10,6 +10,7 @@ import { MatDialogHarness } from '@angular/material/dialog/testing';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatProgressBarHarness } from '@angular/material/progress-bar/testing';
+import { MatRadioButtonHarness } from '@angular/material/radio/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -186,5 +187,24 @@ describe('PaginaUsuarioComponent', () => {
     expect(edicao.request.body).toEqual({ nome: 'Ana Paula', sobrenome: 'Souza', email: 'ana.souza@exemplo.com' });
     expect(aviso).toBe('Usuário alterado.');
     expect(texto('h1')).toBe('Ana Paula Souza');
+  });
+
+  it('deve trocar o perfil pelo dialogo e recarregar com o aviso curto', async () => {
+    await responder(leitura(), ana);
+
+    await clicar(/Trocar perfil/);
+    const dialogo = await documento.getHarness(MatDialogHarness);
+    const titulo = await dialogo.getTitleText();
+    await (await dialogo.getHarness(MatRadioButtonHarness.with({ label: /^Administrador/ }))).check();
+    await (await dialogo.getHarness(MatButtonHarness.with({ text: 'Trocar perfil' }))).click();
+    const troca = http.expectOne({ method: 'PUT', url: `/api/v1/usuarios/${id}/perfil` });
+    await responderAcao(troca, null, 204);
+    const aviso = await avisoCurto();
+    await responder(leitura(), { ...ana, perfil: 'Administrador' });
+
+    expect(titulo).toBe('Trocar perfil');
+    expect(troca.request.body).toEqual({ perfil: 'Administrador' });
+    expect(aviso).toBe('Perfil alterado.');
+    expect(texto('ih-dados-usuario dl:last-child dd')).toBe('Administrador');
   });
 });
