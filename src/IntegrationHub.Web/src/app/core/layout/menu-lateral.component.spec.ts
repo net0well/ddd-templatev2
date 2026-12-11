@@ -61,34 +61,43 @@ describe('MenuLateralComponent', () => {
       { titulo: 'Monitoramento', itens: ['Status'] },
       { titulo: 'Integrações', itens: ['Sincronizações em breve', 'Lotes em breve', 'Exportações em breve'] },
       { titulo: 'Operação', itens: ['Hangfire em breve'] },
-      { titulo: 'Administração', itens: ['Usuários em breve'] },
+      { titulo: 'Administração', itens: ['Usuários', 'Auditoria'] },
       { titulo: 'Ferramentas', itens: ['Swagger', 'Grafana'] },
     ]);
     expect(await status.getHref()).toBe('/rest');
     expect(await status.isActivated()).toBe(true);
-    for (const futuro of ['Sincronizações', 'Lotes', 'Exportações', 'Hangfire', 'Usuários']) {
+    expect(await (await item(menu, 'Usuários')).getHref()).toBe('/usuarios');
+    expect(await (await item(menu, 'Auditoria')).getHref()).toBe('/auditoria');
+    for (const futuro of ['Sincronizações', 'Lotes', 'Exportações', 'Hangfire']) {
       const emBreve = await item(menu, `${futuro} em breve`);
       expect(await emBreve.isDisabled()).toBe(true);
       expect(await emBreve.getHref()).toBeNull();
     }
   });
 
-  it('deve desabilitar as ferramentas sem endereco quando nao for hub admin', async () => {
-    const menu = await abrirCom(['crm.leitura'], [{ nome: 'Painel do Aspire', url: null }]);
+  it('deve desabilitar sem endereco as ferramentas usuarios e auditoria para o analista', async () => {
+    const menu = await abrirCom(['hub.analista'], [{ nome: 'Painel do Aspire', url: null }]);
 
-    const ferramentas = (await menu.getItemsGroupedBySubheader()).at(-1);
-    const titulos = await Promise.all(ferramentas?.items.map((ferramenta) => ferramenta.getFullText()) ?? []);
+    const grupos = await menu.getItemsGroupedBySubheader();
+    const titulos = async (titulo: string): Promise<string[]> =>
+      Promise.all(grupos.find((grupo) => grupo.heading === titulo)?.items.map((itemDoGrupo) => itemDoGrupo.getFullText()) ?? []);
+    const administracao = await titulos('Administração');
+    const ferramentas = await titulos('Ferramentas');
 
-    expect(titulos).toEqual(['Swagger', 'Painel do Aspire']);
-    for (const nome of titulos) {
-      const ferramenta = await item(menu, nome);
-      expect(await ferramenta.isDisabled()).toBe(true);
-      expect(await ferramenta.getHref()).toBeNull();
-      expect(await (await ferramenta.host()).getAttribute('title')).toBe('Disponível para hub.admin');
+    expect(administracao).toEqual(['Usuários', 'Auditoria']);
+    expect(ferramentas).toEqual(['Swagger', 'Painel do Aspire']);
+    for (const nome of [...administracao, ...ferramentas]) {
+      const desabilitado = await item(menu, nome);
+      expect(await desabilitado.isDisabled()).toBe(true);
+      expect(await desabilitado.getHref()).toBeNull();
+      expect(await (await desabilitado.host()).getAttribute('title')).toBe('Disponível para hub.admin');
     }
     const html = (fixture.nativeElement as HTMLElement).innerHTML;
     expect(html).not.toContain('/swagger');
     expect(html).not.toContain('localhost');
+    expect(html).not.toContain('/usuarios');
+    expect(html).not.toContain('/auditoria');
+    expect(await (await item(menu, 'Status')).isDisabled()).toBe(false);
     expect(await (await item(menu, 'Status')).getHref()).toBe('/rest');
   });
 
@@ -122,7 +131,7 @@ describe('MenuLateralComponent', () => {
     expect(await swagger.getHref()).toBe('/swagger');
     expect(await (await swagger.host()).getAttribute('target')).toBeNull();
     // Fora do roteador do Angular: sem routerLink, o clique é do navegador, que recarrega a página.
-    expect(comRouterLink).toEqual(['/rest']);
+    expect(comRouterLink).toEqual(['/rest', '/usuarios', '/auditoria']);
   });
 
   it('deve mostrar os links de observabilidade na ordem em nova aba', async () => {
