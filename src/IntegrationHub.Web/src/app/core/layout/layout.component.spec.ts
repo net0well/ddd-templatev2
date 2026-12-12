@@ -6,6 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSidenavHarness } from '@angular/material/sidenav/testing';
 import { Router, provideRouter } from '@angular/router';
 import { LayoutComponent } from './layout.component';
@@ -37,6 +38,8 @@ describe('LayoutComponent', () => {
         provideHttpClientTesting(),
         provideRouter([{ path: 'rest', component: PaginaFalsaComponent }]),
         { provide: MediaMatcher, useValue: janela(celular) },
+        // Sem animação, o menu termina de abrir antes da navegação, como quando a pessoa toca num item.
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       ],
     });
     fixture = TestBed.createComponent(LayoutComponent);
@@ -76,6 +79,25 @@ describe('LayoutComponent', () => {
       [false, 'over'],
       [true, 'over'],
     ]);
+  });
+
+  it('deve fechar o menu ao navegar no celular e manter aberto no desktop', async () => {
+    await abrir(true);
+    const menuNoCelular = await carregador.getHarness(MatSidenavHarness);
+    await (await carregador.getHarness(MatButtonHarness.with({ selector: '[aria-label="Menu"]' }))).click();
+    const abertoAntes = await menuNoCelular.isOpen();
+    await TestBed.inject(Router).navigateByUrl('/rest');
+    await fixture.whenStable();
+    const celular = [abertoAntes, await menuNoCelular.isOpen()];
+
+    TestBed.resetTestingModule();
+    await abrir(false);
+    await TestBed.inject(Router).navigateByUrl('/rest');
+    await fixture.whenStable();
+    const desktop = await (await carregador.getHarness(MatSidenavHarness)).isOpen();
+
+    expect(celular).toEqual([true, false]);
+    expect(desktop).toBe(true);
   });
 
   it('deve mostrar a barra, o menu e a pagina da rota', async () => {
