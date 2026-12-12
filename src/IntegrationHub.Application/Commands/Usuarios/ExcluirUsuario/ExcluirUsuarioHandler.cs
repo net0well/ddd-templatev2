@@ -33,6 +33,7 @@ public sealed class ExcluirUsuarioHandler(IUsuarioPort usuarios, IMessageBus bus
             throw;
         }
 
-        await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Sucesso }, cancellationToken);
+        // O Keycloak já mudou: o registro sai mesmo se quem chamou desistir da requisição.
+        await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Sucesso }, CancellationToken.None);
     }
 }

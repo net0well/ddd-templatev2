@@ -32,7 +32,8 @@ public sealed class RedefinirSenhaUsuarioHandler(IUsuarioPort usuarios, IMessage
             throw;
         }
 
-        await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Sucesso }, cancellationToken);
+        // O Keycloak já mudou: o registro sai mesmo se quem chamou desistir da requisição.
+        await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Sucesso }, CancellationToken.None);
 
         return new SenhaTemporariaDto(senhaTemporaria);
     }

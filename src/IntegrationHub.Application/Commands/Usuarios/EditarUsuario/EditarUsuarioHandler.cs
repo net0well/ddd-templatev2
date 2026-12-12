@@ -34,7 +34,8 @@ public sealed class EditarUsuarioHandler(IUsuarioPort usuarios, IMessageBus bus)
             throw;
         }
 
-        await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Sucesso }, cancellationToken);
+        // O Keycloak já mudou: o registro sai mesmo se quem chamou desistir da requisição.
+        await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Sucesso }, CancellationToken.None);
     }
 
     // Só os nomes dos campos, nunca os valores. O Keycloak guarda o e-mail em minúsculas: mudar só a caixa não muda nada.

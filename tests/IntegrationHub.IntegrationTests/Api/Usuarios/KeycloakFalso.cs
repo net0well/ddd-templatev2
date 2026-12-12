@@ -85,6 +85,16 @@ public sealed class KeycloakFalso : IDisposable
         _servidor.Given(Request.Create().WithPath(CaminhoAdmin + caminho).UsingMethod(metodo)).RespondWith(resposta);
     }
 
+    // Avisa que a chamada chegou e só responde um pouco depois: quem chamou tem tempo de desistir com ela em andamento.
+    public void ResponderDepoisDeAvisar(string metodo, string caminho, int status, Action aoChegar) =>
+        _servidor.Given(Request.Create().WithPath(CaminhoAdmin + caminho).UsingMethod(metodo))
+            .RespondWith(Response.Create().WithCallback(async _ =>
+            {
+                aoChegar();
+                await Task.Delay(TimeSpan.FromMilliseconds(300));
+                return new ResponseMessage { StatusCode = status };
+            }));
+
     // Toda chamada à Admin API recebe o mesmo status (o token continua saindo).
     public void ResponderTudoNaAdminApi(int status) =>
         _servidor.Given(Request.Create().WithPath($"{CaminhoAdmin}*").UsingAnyMethod())

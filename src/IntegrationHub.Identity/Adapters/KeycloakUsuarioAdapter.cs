@@ -91,12 +91,13 @@ public sealed class KeycloakUsuarioAdapter(
             id = IdCriado(resposta);
         }
 
-        // O usuário já existe: falha ao dar o perfil vira resultado, para a senha não se perder.
+        // O usuário já existe: o perfil é dado mesmo se quem chamou desistir, e a falha ao dar o perfil vira resultado,
+        // para a senha não se perder.
         try
         {
-            await AdicionarPapelAsync(id, papel, cancellationToken);
+            await AdicionarPapelAsync(id, papel, CancellationToken.None);
         }
-        catch (Exception excecao) when (excecao is not OperationCanceledException)
+        catch (Exception excecao)
         {
             logger.LogWarning("O usuário {Id} foi criado, mas o perfil não pôde ser atribuído ({Falha}).", id, excecao.GetType().Name);
             return new ResultadoCriacaoUsuarioDto(id, PerfilAtribuido: false);
@@ -110,7 +111,8 @@ public sealed class KeycloakUsuarioAdapter(
             HttpMethod.Put, $"users/{Uri.EscapeDataString(id)}",
             new UserRepresentation { FirstName = nome, LastName = sobrenome, Email = email }, cancellationToken);
 
-    // O papel novo entra antes de o antigo sair: uma falha no meio deixa os dois (Administrador), nunca nenhum.
+    // O papel novo entra antes de o antigo sair: uma falha no meio deixa os dois (Administrador), nunca nenhum. Com o
+    // papel novo dado, o resto vai até o fim mesmo se quem chamou desistir.
     public async Task TrocarPerfilAsync(string id, PerfilUsuario perfil, CancellationToken cancellationToken)
     {
         var novo = await LerPapelAsync(UsuarioMapper.NomePapel(perfil), cancellationToken);
@@ -118,14 +120,14 @@ public sealed class KeycloakUsuarioAdapter(
             perfil == PerfilUsuario.Administrador ? UsuarioMapper.PapelAnalista : UsuarioMapper.PapelAdministrador, cancellationToken);
 
         await EscreverAsync(HttpMethod.Post, $"users/{Uri.EscapeDataString(id)}/role-mappings/realm", new[] { novo }, cancellationToken);
-        await EscreverAsync(HttpMethod.Delete, $"users/{Uri.EscapeDataString(id)}/role-mappings/realm", new[] { antigo }, cancellationToken);
-        await EncerrarSessoesAsync(id, cancellationToken);
+        await EscreverAsync(HttpMethod.Delete, $"users/{Uri.EscapeDataString(id)}/role-mappings/realm", new[] { antigo }, CancellationToken.None);
+        await EncerrarSessoesAsync(id);
     }
 
     public async Task DesativarAsync(string id, CancellationToken cancellationToken)
     {
         await EscreverAsync(HttpMethod.Put, $"users/{Uri.EscapeDataString(id)}", new UserRepresentation { Enabled = false }, cancellationToken);
-        await EncerrarSessoesAsync(id, cancellationToken);
+        await EncerrarSessoesAsync(id);
     }
 
     public Task ReativarAsync(string id, CancellationToken cancellationToken) =>
@@ -136,7 +138,7 @@ public sealed class KeycloakUsuarioAdapter(
         await EscreverAsync(
             HttpMethod.Put, $"users/{Uri.EscapeDataString(id)}/reset-password",
             new CredentialRepresentation("password", senhaTemporaria, Temporary: true), cancellationToken);
-        await EncerrarSessoesAsync(id, cancellationToken);
+        await EncerrarSessoesAsync(id);
     }
 
     // O Keycloak encerra as sessões do usuário excluído junto.
@@ -203,16 +205,18 @@ public sealed class KeycloakUsuarioAdapter(
         return new RoleRepresentation(representacao.Id, representacao.Name);
     }
 
-    // Último passo, de melhor esforço: se só ele falhar, a mudança já valeu e a sessão cai na renovação seguinte.
-    private async Task EncerrarSessoesAsync(string id, CancellationToken cancellationToken)
+    // Último passo, de melhor esforço: se só ele falhar, a mudança já valeu e a sessão cai na renovação seguinte. O
+    // Keycloak já mudou, então vai até o fim mesmo se quem chamou desistir.
+    private async Task EncerrarSessoesAsync(string id)
     {
         try
         {
-            using var resposta = await keycloak.EnviarAsync(HttpMethod.Post, $"users/{Uri.EscapeDataString(id)}/logout", null, cancellationToken);
+            using var resposta = await keycloak.EnviarAsync(
+                HttpMethod.Post, $"users/{Uri.EscapeDataString(id)}/logout", null, CancellationToken.None);
             if (!resposta.IsSuccessStatusCode)
                 logger.LogWarning("As sessões do usuário {Id} não foram encerradas (status {Status}).", id, (int)resposta.StatusCode);
         }
-        catch (Exception excecao) when (excecao is not OperationCanceledException)
+        catch (Exception excecao)
         {
             logger.LogWarning("As sessões do usuário {Id} não foram encerradas ({Falha}).", id, excecao.GetType().Name);
         }

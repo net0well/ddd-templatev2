@@ -31,10 +31,11 @@ public sealed class CriarUsuarioHandler(IUsuarioPort usuarios, IMessageBus bus)
         }
 
         registro = registro with { Alvo = alvo with { Id = criado.Id } };
-        await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Sucesso }, cancellationToken);
+        // O Keycloak já mudou: o registro sai mesmo se quem chamou desistir da requisição.
+        await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Sucesso }, CancellationToken.None);
         // Criado sem o papel: a atribuição do perfil fica registrada como uma troca de perfil que falhou.
         if (!criado.PerfilAtribuido)
-            await bus.InvokeAsync(registro with { Acao = AcaoAuditoria.TrocarPerfil, Resultado = ResultadoAuditoria.Falha }, cancellationToken);
+            await bus.InvokeAsync(registro with { Acao = AcaoAuditoria.TrocarPerfil, Resultado = ResultadoAuditoria.Falha }, CancellationToken.None);
 
         return new UsuarioCriadoDto(criado.Id, senhaTemporaria, criado.PerfilAtribuido);
     }

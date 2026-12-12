@@ -48,10 +48,10 @@ public sealed class GarantirAdministradorInicialHandler(
         var alvo = AlvoAuditoriaDto.Usuario(existente);
         if (existente.Perfil != PerfilUsuario.Administrador)
             await ExecutarAsync(RegistrarAuditoriaRequest.Iniciar(AcaoAuditoria.TrocarPerfil, Sistema, alvo, PerfilUsuario.Administrador),
-                () => usuarios.TrocarPerfilAsync(existente.Id, PerfilUsuario.Administrador, cancellationToken), cancellationToken);
+                () => usuarios.TrocarPerfilAsync(existente.Id, PerfilUsuario.Administrador, cancellationToken));
         if (!existente.Ativo)
             await ExecutarAsync(RegistrarAuditoriaRequest.Iniciar(AcaoAuditoria.Reativar, Sistema, alvo),
-                () => usuarios.ReativarAsync(existente.Id, cancellationToken), cancellationToken);
+                () => usuarios.ReativarAsync(existente.Id, cancellationToken));
     }
 
     private async Task CriarAsync(string email, string senha, CancellationToken cancellationToken)
@@ -71,15 +71,16 @@ public sealed class GarantirAdministradorInicialHandler(
         }
 
         registro = registro with { Alvo = alvo with { Id = criado.Id } };
-        await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Sucesso }, cancellationToken);
+        // O Keycloak já mudou: o registro sai mesmo se a subida for interrompida.
+        await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Sucesso }, CancellationToken.None);
         // Criado sem o papel: a atribuição fica como troca de perfil que falhou, e a subida seguinte dá o perfil.
         if (!criado.PerfilAtribuido)
-            await bus.InvokeAsync(registro with { Acao = AcaoAuditoria.TrocarPerfil, Resultado = ResultadoAuditoria.Falha }, cancellationToken);
+            await bus.InvokeAsync(registro with { Acao = AcaoAuditoria.TrocarPerfil, Resultado = ResultadoAuditoria.Falha }, CancellationToken.None);
 
         logger.LogInformation("Administrador inicial criado (id {UsuarioId}).", criado.Id);
     }
 
-    private async Task ExecutarAsync(RegistrarAuditoriaRequest registro, Func<Task> acao, CancellationToken cancellationToken)
+    private async Task ExecutarAsync(RegistrarAuditoriaRequest registro, Func<Task> acao)
     {
         try
         {
@@ -92,7 +93,8 @@ public sealed class GarantirAdministradorInicialHandler(
             throw;
         }
 
-        await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Sucesso }, cancellationToken);
+        // O Keycloak já mudou: o registro sai mesmo se a subida for interrompida.
+        await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Sucesso }, CancellationToken.None);
     }
 
     private void AvisarChaveVazia(string propriedade) =>
