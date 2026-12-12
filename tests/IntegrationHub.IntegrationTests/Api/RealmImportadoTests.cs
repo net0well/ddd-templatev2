@@ -113,6 +113,60 @@ public sealed class RealmImportadoTests(KeycloakTeste keycloak) : IClassFixture<
         recusadosPeloKeycloak.ShouldNotContain('-');
     }
 
+    // Todo e-mail que o Keycloak recusa o EmailUsuario() recusa antes, para o admin ver a mensagem no campo e não o 400
+    // genérico. O hub pode recusar a mais (o formato do app é mais estreito que o do Keycloak).
+    [Fact]
+    public async Task DeveRecusarOEmailQueOKeycloakRecusa_QuandoCriarPelaAdminApi()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var token = await keycloak.PedirTokenDaContaDeServicoAsync(cancellationToken);
+        var validator = new CriarUsuarioValidator();
+        string[] candidatos =
+        [
+            "ana souza@exemplo.com", "ana@exem plo.com", "ana\tsouza@exemplo.com", "ana\u00A0souza@exemplo.com",
+            $"{new string('a', 64)}@exemplo.com", $"{new string('a', 65)}@exemplo.com", "ana.verif@exemplo..com",
+            "ana..verif@exemplo.com", ".ana@exemplo.com", "ana.@exemplo.com", "ana@-exemplo.com", "ana@exemplo-.com",
+            "ana@exemplo.com.", "ana@.exemplo.com", "ana@exemplo", $"ana@{new string('d', 63)}.com", $"ana@{new string('d', 64)}.com",
+            "ana@exe_mplo.com", "ana@exemplo!.com", "\u00E3na@exemplo.com", "\"ana souza\"@exemplo.com", "ana(c)@exemplo.com",
+            "ana@@exemplo.com", "ana,maria@exemplo.com", "ana+tag@exemplo.com", "ana'x@exemplo.com", "ana_x@exemplo.com",
+            "ana<x@exemplo.com", "ana;x@exemplo.com", "ana:x@exemplo.com", "ana[x@exemplo.com", "ana\\x@exemplo.com"
+        ];
+        var recusadosPeloKeycloak = new List<string>();
+        var recusadosPeloHub = new List<string>();
+
+        foreach (var email in candidatos)
+        {
+            using var resposta = await keycloak.ChamarAdminApiAsync(HttpMethod.Post, $"{AdminApiDoRealm}/users", token,
+                new { email, firstName = "Ana", lastName = "Teste", enabled = true }, cancellationToken);
+            resposta.StatusCode.ShouldBeOneOf(HttpStatusCode.Created, HttpStatusCode.BadRequest);
+            if (resposta.StatusCode == HttpStatusCode.BadRequest)
+            {
+                (await resposta.Content.ReadAsStringAsync(cancellationToken)).ShouldContain("error-invalid-email");
+                recusadosPeloKeycloak.Add(email);
+            }
+            else
+            {
+                using var exclusao = await keycloak.ChamarAdminApiAsync(
+                    HttpMethod.Delete, resposta.Headers.Location.ShouldNotBeNull().AbsolutePath, token, null, cancellationToken);
+                exclusao.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+            }
+
+            var validacao = validator.Validate(new CriarUsuarioRequest(
+                "Ana", "Teste", email, PerfilUsuario.Analista, new AutorDto(null, "Admin Teste")));
+            if (validacao.Errors.Any(erro => erro.PropertyName == nameof(CriarUsuarioRequest.Email)))
+                recusadosPeloHub.Add(email);
+        }
+
+        recusadosPeloKeycloak.Except(recusadosPeloHub).ShouldBeEmpty();
+        recusadosPeloKeycloak.ShouldContain("ana souza@exemplo.com");
+        recusadosPeloKeycloak.ShouldContain($"{new string('a', 65)}@exemplo.com");
+        recusadosPeloKeycloak.ShouldContain("ana.verif@exemplo..com");
+        recusadosPeloKeycloak.ShouldContain("ana@-exemplo.com");
+        recusadosPeloHub.ShouldNotContain($"{new string('a', 64)}@exemplo.com");
+        recusadosPeloHub.ShouldNotContain($"ana@{new string('d', 63)}.com");
+        recusadosPeloHub.ShouldNotContain("ana+tag@exemplo.com");
+    }
+
     private static string Codigos(IEnumerable<char> caracteres) =>
         string.Join(' ', caracteres.Select(caractere => $"U+{(int)caractere:X4}"));
 

@@ -1,9 +1,10 @@
 using System.Buffers;
+using System.Text.RegularExpressions;
 using FluentValidation;
 
 namespace IntegrationHub.Application.Common.Validation;
 
-public static class RuleBuilderExtensions
+public static partial class RuleBuilderExtensions
 {
     // O que o perfil de usuário do Keycloak 26.8 recusa em nome e sobrenome: estes sinais, os caracteres de controle do
     // ASCII e as quebras de linha do Unicode. Recusados aqui, não chegam ao 400 genérico do Keycloak.
@@ -25,9 +26,18 @@ public static class RuleBuilderExtensions
             .Must(valor => !valor.AsSpan().ContainsAny(ProibidosEmNome))
             .WithMessage($"'{{PropertyName}}' não aceita os caracteres {string.Join(' ', SinaisProibidosEmNome.ToCharArray())}.");
 
+    // O limite vem antes do formato, como no app.
     public static IRuleBuilderOptions<T, string> EmailUsuario<T>(this IRuleBuilderInitial<T, string> regra) =>
         regra.Cascade(CascadeMode.Stop)
             .NotEmpty()
-            .EmailAddress()
-            .MaximumLength(254);
+            .MaximumLength(254)
+            .Matches(FormatoEmail())
+            .WithErrorCode("EmailValidator")
+            .WithMessage("Informe um e-mail válido.");
+
+    // O formato de e-mail do app (o do Angular), que fica dentro do que o Keycloak 26.8 aceita: sem espaço, parte local
+    // com até 64 caracteres e sem ponto nas pontas nem dois seguidos, e rótulos do domínio com letras, dígitos e hífen
+    // no meio, até 63 caracteres cada.
+    [GeneratedRegex(@"^(?=.{1,64}@)[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\z")]
+    private static partial Regex FormatoEmail();
 }

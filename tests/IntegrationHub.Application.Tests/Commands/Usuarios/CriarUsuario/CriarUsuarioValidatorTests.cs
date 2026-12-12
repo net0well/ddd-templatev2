@@ -21,7 +21,12 @@ public sealed class CriarUsuarioValidatorTests
         [
             Valido,
             Valido with { Nome = new string('a', 100), Sobrenome = new string('b', 100) },
-            Valido with { Email = new string('a', 254 - Dominio.Length) + Dominio, Perfil = PerfilUsuario.Administrador },
+            // 254 caracteres no formato que o Keycloak aceita: parte local de 64 e rótulos do domínio de até 63.
+            Valido with
+            {
+                Email = $"{new string('a', 64)}@{new string('b', 63)}.{new string('c', 63)}.{new string('d', 61)}",
+                Perfil = PerfilUsuario.Administrador
+            },
         ];
 
         aceitos.Select(request => _validator.Validate(request)).ShouldAllBe(resultado => resultado.IsValid);

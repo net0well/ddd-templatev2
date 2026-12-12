@@ -10,6 +10,8 @@ public sealed class EditarUsuarioTests(Infraestrutura infraestrutura)
 
     private static readonly string TokenAdmin = TokenTeste.Gerar(AutorId, ["hub.admin", "hub.analista"], nomeCompleto: "Admin Teste");
     private static readonly UsuarioFalso Ana = new(AlvoId, "Ana", "Teste", "ana.teste@exemplo.com", [KeycloakFalso.PapelAnalista]);
+    private static readonly string[] EmailsQueOKeycloakRecusa =
+        ["ana souza@exemplo.com", $"{new string('a', 65)}@exemplo.com", "ana.verif@exemplo..com", "ana@-exemplo.com"];
 
     [Fact]
     public async Task DeveGravarNomeSobrenomeEEmail_QuandoEditar()
@@ -41,6 +43,13 @@ public sealed class EditarUsuarioTests(Infraestrutura infraestrutura)
         var problema = await resultado.ReadAsJsonAsync<JsonElement>();
         problema.GetProperty("codigo").GetString().ShouldBe("comum.validacao");
         problema.GetProperty("errors").EnumerateObject().Select(campo => campo.Name).ShouldBe(["nome", "sobrenome", "email"], ignoreOrder: true);
+        // E-mails que o Keycloak recusa: espaço, parte local acima de 64, pontos seguidos e domínio inválido.
+        foreach (var email in EmailsQueOKeycloakRecusa)
+        {
+            var recusa = await EditarAsync(host, new { nome = "Ana", sobrenome = "Teste", email }, 400);
+            (await recusa.ReadAsJsonAsync<JsonElement>()).GetProperty("errors").EnumerateObject()
+                .Select(campo => $"{email}: {campo.Name}").ShouldBe([$"{email}: email"]);
+        }
         keycloak.Chamadas().ShouldBeEmpty();
     }
 
