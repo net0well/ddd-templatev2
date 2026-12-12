@@ -19,7 +19,9 @@ public sealed class KeycloakUsuarioAdapterTests : IDisposable
     private const string IdAna = "0b9c2f4e-5d1a-4c7e-9a3b-2e8f6d1c4a77";
     private const string IdBruno = "5f1d7c2a-8e3b-4a6d-9c0f-1b2e3d4c5a6b";
     private const string IdCarla = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
+    private const string IdDani = "2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a";
     private const string IdNovo = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
+    private const string IdContaDeServico = "7e6d5c4b-3a29-4f18-8e07-d6c5b4a39281";
     private const string SenhaTemporaria = "k7#Rm2Qx9!Ab4Zp_";
     private const string EmailNovo = "zuleica.quintanilha@exemplo.com";
 
@@ -127,6 +129,8 @@ public sealed class KeycloakUsuarioAdapterTests : IDisposable
         _keycloak.ResponderAdmin("GET", "users", 200, new[] { ana }, ("email", "ana.teste@exemplo.com"), ("exact", "true"));
         _keycloak.ResponderAdmin("GET", $"users/{IdAna}/role-mappings", 200, PapeisDoUsuario(
             [new { id = "id-analista", name = "hub.analista" }, new { id = "id-padrao", name = "default-roles-integrationhub" }]));
+        ResponderContaDeServico();
+        ResponderAdministracao(IdAna);
         using var host = _keycloak.CriarHost();
 
         var porId = await Adapter(host).ObterAsync(IdAna, TestContext.Current.CancellationToken);
@@ -139,35 +143,79 @@ public sealed class KeycloakUsuarioAdapterTests : IDisposable
     }
 
     [Fact]
-    public async Task DeveMarcarAdministradorDoKeycloak_QuandoOUsuarioTiverPapelDoRealmManagement()
+    public async Task DeveMarcarAdministradorDoKeycloak_QuandoOUsuarioTiverPapelEfetivoDoRealmManagement()
     {
-        _keycloak.ResponderAdmin("GET", $"users/{IdAna}", 200, Usuario(IdAna, "Ana", "ana.teste@exemplo.com"));
-        _keycloak.ResponderAdmin("GET", $"users/{IdBruno}", 200, Usuario(IdBruno, "Bruno", "bruno.teste@exemplo.com"));
-        _keycloak.ResponderAdmin("GET", $"users/{IdCarla}", 200, Usuario(IdCarla, "Carla", "carla.teste@exemplo.com"));
-        // Ana administra usuários no Keycloak; Bruno só tem papel do client account; Carla não tem papel de client.
+        ResponderContaDeServico();
+        foreach (var (id, nome) in new[] { (IdAna, "Ana"), (IdBruno, "Bruno"), (IdCarla, "Carla"), (IdDani, "Dani") })
+            _keycloak.ResponderAdmin("GET", $"users/{id}", 200, Usuario(id, nome, $"{nome.ToLowerInvariant()}.teste@exemplo.com"));
+        // Ana tem manage-users direto; Bruno, por um grupo; Carla, por um papel composto do realm; Dani só tem papel do
+        // client account. Só a Ana traz o realm-management nos papéis diretos.
         _keycloak.ResponderAdmin("GET", $"users/{IdAna}/role-mappings", 200, PapeisDoUsuario(
             [new { id = "id-admin", name = "hub.admin" }],
             ("realm-management", [new { id = "id-manage-users", name = "manage-users" }])));
-        _keycloak.ResponderAdmin("GET", $"users/{IdBruno}/role-mappings", 200, PapeisDoUsuario(
+        _keycloak.ResponderAdmin("GET", $"users/{IdBruno}/role-mappings", 200, PapeisDoUsuario([new { id = "id-analista", name = "hub.analista" }]));
+        _keycloak.ResponderAdmin("GET", $"users/{IdCarla}/role-mappings", 200, PapeisDoUsuario(
+            [new { id = "id-analista", name = "hub.analista" }, new { id = "id-administra-usuarios", name = "administra-usuarios" }]));
+        _keycloak.ResponderAdmin("GET", $"users/{IdDani}/role-mappings", 200, PapeisDoUsuario(
             [new { id = "id-analista", name = "hub.analista" }],
             ("account", [new { id = "id-manage-account", name = "manage-account" }])));
-        _keycloak.ResponderAdmin("GET", $"users/{IdCarla}/role-mappings", 200, new { realmMappings = new[] { new { id = "id-analista", name = "hub.analista" } } });
+        ResponderAdministracao(IdAna, "manage-users");
+        ResponderAdministracao(IdBruno, "manage-users");
+        ResponderAdministracao(IdCarla, "view-users", "query-groups", "query-users");
+        ResponderAdministracao(IdDani);
         using var host = _keycloak.CriarHost();
 
-        var ana = (await Adapter(host).ObterAsync(IdAna, TestContext.Current.CancellationToken)).ShouldNotBeNull();
-        var bruno = (await Adapter(host).ObterAsync(IdBruno, TestContext.Current.CancellationToken)).ShouldNotBeNull();
-        var carla = (await Adapter(host).ObterAsync(IdCarla, TestContext.Current.CancellationToken)).ShouldNotBeNull();
+        var lidos = new List<UsuarioDto>();
+        foreach (var id in new[] { IdAna, IdBruno, IdCarla, IdDani })
+            lidos.Add((await Adapter(host).ObterAsync(id, TestContext.Current.CancellationToken)).ShouldNotBeNull());
 
-        (ana.AdministradorKeycloak, ana.Perfil).ShouldBe((true, PerfilUsuario.Administrador));
-        (bruno.AdministradorKeycloak, bruno.Perfil).ShouldBe((false, PerfilUsuario.Analista));
-        (carla.AdministradorKeycloak, carla.Perfil).ShouldBe((false, PerfilUsuario.Analista));
-        // Os papéis do realm e dos clients vêm na mesma chamada: duas por usuário.
+        lidos.Select(usuario => (usuario.Id, usuario.AdministradorKeycloak, usuario.Perfil)).ShouldBe(
+        [
+            (IdAna, true, PerfilUsuario.Administrador),
+            (IdBruno, true, PerfilUsuario.Analista),
+            (IdCarla, true, PerfilUsuario.Analista),
+            (IdDani, false, PerfilUsuario.Analista)
+        ]);
+        // O id do realm-management sai uma vez dos papéis diretos da conta de serviço e fica no cache.
         _keycloak.ChamadasAdmin().Select(chamada => chamada.Path[KeycloakFalso.CaminhoAdmin.Length..]).ShouldBe(
         [
-            $"users/{IdAna}", $"users/{IdAna}/role-mappings",
-            $"users/{IdBruno}", $"users/{IdBruno}/role-mappings",
-            $"users/{IdCarla}", $"users/{IdCarla}/role-mappings"
+            $"users/{IdAna}", $"users/{IdAna}/role-mappings", "users", $"users/{IdContaDeServico}/role-mappings", Efetivos(IdAna),
+            $"users/{IdBruno}", $"users/{IdBruno}/role-mappings", Efetivos(IdBruno),
+            $"users/{IdCarla}", $"users/{IdCarla}/role-mappings", Efetivos(IdCarla),
+            $"users/{IdDani}", $"users/{IdDani}/role-mappings", Efetivos(IdDani)
         ]);
+        var busca = ChamadasA("users").ShouldHaveSingleItem();
+        (Parametro(busca, "username"), Parametro(busca, "exact")).ShouldBe(("service-account-integrationhub-gestao-usuarios", "true"));
+    }
+
+    // Sem o id do realm-management, ler o usuário falha: nenhum alvo passa como se não administrasse o Keycloak.
+    [Fact]
+    public async Task DeveFalharSemLerOsPapeisEfetivos_QuandoNaoAcharOClientRealmManagement()
+    {
+        using var semContaDeServico = new KeycloakFalso();
+        semContaDeServico.ResponderAoToken("token-de-teste");
+        foreach (var keycloak in new[] { _keycloak, semContaDeServico })
+        {
+            keycloak.ResponderAdmin("GET", $"users/{IdAna}", 200, Usuario(IdAna, "Ana", "ana.teste@exemplo.com"));
+            keycloak.ResponderAdmin("GET", $"users/{IdAna}/role-mappings", 200, PapeisDoUsuario([new { id = "id-analista", name = "hub.analista" }]));
+            keycloak.ResponderAdmin("GET", "users/*/role-mappings/clients/*/composite", 200, Array.Empty<object>());
+        }
+        // Uma conta de serviço com os papéis só por grupo, sem o realm-management nos diretos; na outra, ela não é achada.
+        ResponderContaDeServico(("account", [new { id = "id-manage-account", name = "manage-account" }]));
+        semContaDeServico.ResponderAdmin("GET", "users", 200, Array.Empty<object>(),
+            ("username", "service-account-integrationhub-gestao-usuarios"), ("exact", "true"));
+        using var comOsPapeisNoGrupo = _keycloak.CriarHost();
+        using var semAConta = semContaDeServico.CriarHost();
+
+        var falhas = new[]
+        {
+            await Should.ThrowAsync<InvalidOperationException>(() => Adapter(comOsPapeisNoGrupo).ObterAsync(IdAna, TestContext.Current.CancellationToken)),
+            await Should.ThrowAsync<InvalidOperationException>(() => Adapter(semAConta).ObterAsync(IdAna, TestContext.Current.CancellationToken))
+        };
+
+        falhas.ShouldAllBe(falha => falha.Message == "O client realm-management não foi achado nos papéis da conta de serviço.");
+        _keycloak.ChamadasAdmin().Concat(semContaDeServico.ChamadasAdmin())
+            .Where(chamada => chamada.Path.EndsWith("/composite", StringComparison.Ordinal)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -451,6 +499,25 @@ public sealed class KeycloakUsuarioAdapterTests : IDisposable
     }
 
     public void Dispose() => _keycloak.Dispose();
+
+    // A conta de serviço e os papéis diretos dela (por padrão, os do realm-management), de onde o adapter tira o id do
+    // client realm-management.
+    private void ResponderContaDeServico(params (string Client, object[] Papeis)[] dosClients)
+    {
+        _keycloak.ResponderAdmin("GET", "users", 200,
+            new[] { new { id = IdContaDeServico, username = "service-account-integrationhub-gestao-usuarios", enabled = true } },
+            ("username", "service-account-integrationhub-gestao-usuarios"), ("exact", "true"));
+        _keycloak.ResponderAdmin("GET", $"users/{IdContaDeServico}/role-mappings", 200, PapeisDoUsuario([],
+            dosClients.Length > 0
+                ? dosClients
+                : [("realm-management", [new { id = "id-manage-users", name = "manage-users" }, new { id = "id-view-realm", name = "view-realm" }])]));
+    }
+
+    // Os papéis efetivos do usuário no realm-management: diretos, por grupo e por papel composto.
+    private void ResponderAdministracao(string id, params string[] papeis) =>
+        _keycloak.ResponderAdmin("GET", Efetivos(id), 200, papeis.Select(papel => new { id = $"id-{papel}", name = papel }).ToArray());
+
+    private static string Efetivos(string id) => $"users/{id}/role-mappings/clients/id-realm-management/composite";
 
     private void ResponderAosPapeis()
     {

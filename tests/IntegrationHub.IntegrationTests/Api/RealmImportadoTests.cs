@@ -1,9 +1,16 @@
 using System.Buffers.Text;
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using IntegrationHub.Application.Commands.Usuarios.CriarUsuario;
+using IntegrationHub.Application.Ports;
 using IntegrationHub.Application.TransferObjects.Auditoria;
 using IntegrationHub.Domain.Usuarios;
+using IntegrationHub.Identity;
+using IntegrationHub.Identity.Options;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace IntegrationHub.IntegrationTests.Api;
 
@@ -166,6 +173,92 @@ public sealed class RealmImportadoTests(KeycloakTeste keycloak) : IClassFixture<
         recusadosPeloHub.ShouldNotContain($"ana@{new string('d', 63)}.com");
         recusadosPeloHub.ShouldNotContain("ana+tag@exemplo.com");
     }
+
+    // O adapter do hub, só com as permissões da conta de serviço, vê como administrador do Keycloak quem tem papel do
+    // realm-management por grupo ou por papel composto. O grupo e o papel composto são criados pelo administrador do
+    // Keycloak: a conta de serviço não pode.
+    [Fact]
+    public async Task DeveMarcarAdministradorDoKeycloakPorGrupoEPorPapelComposto_QuandoOAdapterLerNoKeycloak()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var admin = await keycloak.PedirTokenDoAdministradorDoKeycloakAsync(cancellationToken);
+        var realmManagement = (await LerAsync(admin, $"{AdminApiDoRealm}/clients?clientId=realm-management", cancellationToken))[0]
+            .GetProperty("id").GetString();
+        var manageUsers = Papel(await LerAsync(admin, $"{AdminApiDoRealm}/clients/{realmManagement}/roles/manage-users", cancellationToken));
+        var viewUsers = Papel(await LerAsync(admin, $"{AdminApiDoRealm}/clients/{realmManagement}/roles/view-users", cancellationToken));
+        var grupo = await CriarAsync(admin, $"{AdminApiDoRealm}/groups", new { name = "administradores-do-keycloak" }, cancellationToken);
+        await EnviarAsync(admin, HttpMethod.Post, $"{AdminApiDoRealm}/groups/{grupo}/role-mappings/clients/{realmManagement}", new[] { manageUsers }, cancellationToken);
+        await EnviarAsync(admin, HttpMethod.Post, $"{AdminApiDoRealm}/roles", new { name = "administra-usuarios-do-keycloak" }, cancellationToken);
+        await EnviarAsync(admin, HttpMethod.Post, $"{AdminApiDoRealm}/roles/administra-usuarios-do-keycloak/composites", new[] { viewUsers }, cancellationToken);
+        var composto = Papel(await LerAsync(admin, $"{AdminApiDoRealm}/roles/administra-usuarios-do-keycloak", cancellationToken));
+        var porGrupo = await CriarUsuarioAsync(admin, "admin.por.grupo@exemplo.com", cancellationToken);
+        await EnviarAsync(admin, HttpMethod.Put, $"{AdminApiDoRealm}/users/{porGrupo}/groups/{grupo}", null, cancellationToken);
+        var porComposto = await CriarUsuarioAsync(admin, "admin.por.composto@exemplo.com", cancellationToken);
+        await EnviarAsync(admin, HttpMethod.Post, $"{AdminApiDoRealm}/users/{porComposto}/role-mappings/realm", new[] { composto }, cancellationToken);
+        var comum = await CriarUsuarioAsync(admin, "usuario.comum@exemplo.com", cancellationToken);
+        using var host = HostDaGestaoDeUsuarios();
+        using var escopo = host.Services.CreateScope();
+        var usuarios = escopo.ServiceProvider.GetRequiredService<IUsuarioPort>();
+
+        var lidos = new List<(string Email, bool AdministradorKeycloak)>();
+        foreach (var id in new[] { porGrupo, porComposto, comum })
+        {
+            var usuario = (await usuarios.ObterAsync(id, cancellationToken)).ShouldNotBeNull();
+            lidos.Add((usuario.Email, usuario.AdministradorKeycloak));
+        }
+
+        lidos.ShouldBe(
+        [
+            ("admin.por.grupo@exemplo.com", true),
+            ("admin.por.composto@exemplo.com", true),
+            ("usuario.comum@exemplo.com", false)
+        ]);
+        // A conta de serviço continua só com manage-users e view-realm.
+        PapeisDoClient(await keycloak.PedirTokenDaContaDeServicoAsync(cancellationToken), "realm-management")
+            .ShouldBe(["manage-users", "view-realm"], ignoreOrder: true);
+    }
+
+    // A gestão de usuários do hub, como a Api a registra, apontada para este Keycloak com o segredo da conta de serviço.
+    private IHost HostDaGestaoDeUsuarios()
+    {
+        var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = Environments.Development });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [$"{KeycloakOptions.Secao}:UrlBase"] = keycloak.Url.ToString(),
+            [$"{KeycloakOptions.Secao}:ClientSecret"] = keycloak.SegredoClientGestaoUsuarios
+        });
+        builder.Services.AddKeycloakIdentity(builder.Configuration);
+
+        return builder.Build();
+    }
+
+    private async Task<JsonElement> LerAsync(string token, string caminho, CancellationToken cancellationToken)
+    {
+        using var resposta = await keycloak.ChamarAdminApiAsync(HttpMethod.Get, caminho, token, null, cancellationToken);
+        resposta.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        return await resposta.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+    }
+
+    private async Task<string> CriarAsync(string token, string caminho, object corpo, CancellationToken cancellationToken)
+    {
+        using var resposta = await keycloak.ChamarAdminApiAsync(HttpMethod.Post, caminho, token, corpo, cancellationToken);
+        resposta.StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        return resposta.Headers.Location.ShouldNotBeNull().AbsolutePath.Split('/')[^1];
+    }
+
+    private Task<string> CriarUsuarioAsync(string token, string email, CancellationToken cancellationToken) =>
+        CriarAsync(token, $"{AdminApiDoRealm}/users", new { email, firstName = "Teste", lastName = "Keycloak", enabled = true }, cancellationToken);
+
+    private async Task EnviarAsync(string token, HttpMethod metodo, string caminho, object? corpo, CancellationToken cancellationToken)
+    {
+        using var resposta = await keycloak.ChamarAdminApiAsync(metodo, caminho, token, corpo, cancellationToken);
+        resposta.IsSuccessStatusCode.ShouldBeTrue($"{metodo} {caminho}: {(int)resposta.StatusCode}");
+    }
+
+    private static object Papel(JsonElement papel) =>
+        new { id = papel.GetProperty("id").GetString(), name = papel.GetProperty("name").GetString() };
 
     private static string Codigos(IEnumerable<char> caracteres) =>
         string.Join(' ', caracteres.Select(caractere => $"U+{(int)caractere:X4}"));

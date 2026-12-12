@@ -11,6 +11,7 @@ using IntegrationHub.Identity.ExternalModels;
 using IntegrationHub.Identity.Http;
 using IntegrationHub.Identity.Mappers;
 using IntegrationHub.Identity.Options;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -19,12 +20,22 @@ namespace IntegrationHub.Identity.Adapters;
 // Só lê e mexe nos papéis hub.admin e hub.analista. Os logs levam só o id do usuário e o status, nunca nome, e-mail ou termo.
 public sealed class KeycloakUsuarioAdapter(
     KeycloakAdminClient keycloak,
+    HybridCache cache,
     IOptions<KeycloakOptions> opcoes,
     ILogger<KeycloakUsuarioAdapter> logger) : IUsuarioPort, IInjectScoped
 {
     private const int TamanhoPagina = 100;
     private const string CodigoNaoEncontrado = "usuarios.usuario_nao_encontrado";
     private const string DadosRecusados = "O Keycloak recusou os dados do usuário.";
+    private const string ClientAdministracaoKeycloak = "realm-management";
+    private const string ChaveClientAdministracao = "keycloak:realm-management:id";
+
+    // O id do client não muda enquanto o realm existir.
+    private static readonly HybridCacheEntryOptions OpcoesCacheClientAdministracao = new()
+    {
+        Expiration = TimeSpan.FromHours(1),
+        LocalCacheExpiration = TimeSpan.FromHours(1)
+    };
 
     public async Task<IReadOnlyList<UsuarioResumoDto>> ListarAsync(string? busca, CancellationToken cancellationToken)
     {
@@ -182,13 +193,35 @@ public sealed class KeycloakUsuarioAdapter(
         return papeis;
     }
 
-    // Uma chamada traz os papéis do realm (o perfil) e os dos clients (administrador do Keycloak).
+    // Os papéis diretos do realm dão o perfil; os efetivos do realm-management (diretos, por grupo ou por papel composto)
+    // dizem se o usuário administra o Keycloak.
     private async Task<UsuarioDto?> ConverterComPapeisAsync(UserRepresentation usuario, CancellationToken cancellationToken)
     {
-        var papeis = await LerAsync<MappingsRepresentation>(
-            $"users/{Uri.EscapeDataString(usuario.Id ?? string.Empty)}/role-mappings", cancellationToken);
+        var id = Uri.EscapeDataString(usuario.Id ?? string.Empty);
+        var papeis = await LerAsync<MappingsRepresentation>($"users/{id}/role-mappings", cancellationToken);
+        if (papeis is null)
+            return null;
 
-        return papeis is null ? null : UsuarioMapper.Converter(usuario, papeis);
+        var client = Uri.EscapeDataString(await cache.GetOrCreateAsync(
+            ChaveClientAdministracao, LerIdClientAdministracaoAsync, OpcoesCacheClientAdministracao, cancellationToken: cancellationToken));
+        var administracao = await LerAsync<List<RoleRepresentation>>(
+            $"users/{id}/role-mappings/clients/{client}/composite", cancellationToken);
+
+        return administracao is null ? null : UsuarioMapper.Converter(usuario, papeis, administracao);
+    }
+
+    // A conta de serviço não lista os clients: o id do realm-management sai dos papéis diretos dela, que vêm desse
+    // client. Sem ele, a leitura falha, para nenhum alvo passar como se não administrasse o Keycloak.
+    private async ValueTask<string> LerIdClientAdministracaoAsync(CancellationToken cancellationToken)
+    {
+        var contaDeServico = Uri.EscapeDataString($"service-account-{opcoes.Value.ClientId}");
+        var encontradas = await LerAsync<List<UserRepresentation>>($"users?username={contaDeServico}&exact=true", cancellationToken) ?? [];
+        var papeis = encontradas.FirstOrDefault()?.Id is { } id
+            ? await LerAsync<MappingsRepresentation>($"users/{Uri.EscapeDataString(id)}/role-mappings", cancellationToken)
+            : null;
+
+        return papeis?.ClientMappings?.GetValueOrDefault(ClientAdministracaoKeycloak)?.Id
+            ?? throw new InvalidOperationException("O client realm-management não foi achado nos papéis da conta de serviço.");
     }
 
     private async Task AdicionarPapelAsync(string id, string papel, CancellationToken cancellationToken) =>

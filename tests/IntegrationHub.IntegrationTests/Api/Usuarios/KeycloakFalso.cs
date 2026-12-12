@@ -15,11 +15,35 @@ public sealed class KeycloakFalso : IDisposable
     public const string PapelAdministrador = "hub.admin";
     public const string PapelAnalista = "hub.analista";
 
+    private const string IdContaDeServico = "id-conta-de-servico";
+    private const string IdClientAdministracao = "id-realm-management";
+
     private readonly WireMockServer _servidor = WireMockServer.Start();
 
-    public KeycloakFalso() =>
+    public KeycloakFalso()
+    {
         _servidor.Given(Request.Create().WithPath(CaminhoDoToken).UsingPost())
             .RespondWith(Json(200, new { access_token = "token-da-conta-de-servico", token_type = "Bearer", expires_in = 300 }));
+        // A conta de serviço e os papéis diretos dela, de onde sai o id do client realm-management. A busca pelo username
+        // tem prioridade sobre a lista de usuários.
+        _servidor.Given(Request.Create().WithPath($"{CaminhoAdmin}users").UsingGet()
+                .WithParam("username", "service-account-integrationhub-gestao-usuarios").WithParam("exact", "true"))
+            .AtPriority(-1)
+            .RespondWith(Json(200, new[] { new { id = IdContaDeServico, username = "service-account-integrationhub-gestao-usuarios" } }));
+        Responder("GET", $"users/{IdContaDeServico}/role-mappings", 200, new
+        {
+            realmMappings = Array.Empty<object>(),
+            clientMappings = new Dictionary<string, object>
+            {
+                ["realm-management"] = new
+                {
+                    id = IdClientAdministracao,
+                    client = "realm-management",
+                    mappings = new[] { new { id = "id-manage-users", name = "manage-users" }, new { id = "id-view-realm", name = "view-realm" } }
+                }
+            }
+        });
+    }
 
     public string Url => _servidor.Url ?? throw new InvalidOperationException("O Keycloak falso não subiu.");
 
@@ -56,7 +80,8 @@ public sealed class KeycloakFalso : IDisposable
         }
     }
 
-    // O detalhe e os papéis diretos, do realm e dos clients, no formato do GET users/{id}/role-mappings.
+    // O detalhe, os papéis diretos, do realm e dos clients, no formato do GET users/{id}/role-mappings, e os papéis
+    // efetivos do realm-management (os diretos e os que vêm por grupo).
     public void ResponderUsuario(UsuarioFalso usuario)
     {
         Responder("GET", $"users/{usuario.Id}", 200, usuario.Representacao());
@@ -64,7 +89,7 @@ public sealed class KeycloakFalso : IDisposable
         if (usuario.PapeisRealmManagement is { Length: > 0 } papeisAdministracao)
             dosClients["realm-management"] = new
             {
-                id = "id-realm-management",
+                id = IdClientAdministracao,
                 client = "realm-management",
                 mappings = papeisAdministracao.Select(papel => new { id = $"id-{papel}", name = papel }).ToArray()
             };
@@ -73,7 +98,16 @@ public sealed class KeycloakFalso : IDisposable
             realmMappings = usuario.Papeis.Select(papel => new { id = $"id-{papel}", name = papel }).ToArray(),
             clientMappings = dosClients
         });
+        Responder("GET", $"users/{usuario.Id}/role-mappings/clients/{IdClientAdministracao}/composite", 200,
+            (usuario.PapeisRealmManagement ?? []).Concat(usuario.PapeisRealmManagementPorGrupo ?? [])
+                .Select(papel => new { id = $"id-{papel}", name = papel }).ToArray());
     }
+
+    // A conta de serviço sem o realm-management nos papéis diretos (todos por grupo, por exemplo): o client não é achado.
+    public void TirarOClientAdministracaoDaContaDeServico() =>
+        _servidor.Given(Request.Create().WithPath($"{CaminhoAdmin}users/{IdContaDeServico}/role-mappings").UsingGet())
+            .AtPriority(-1)
+            .RespondWith(Json(200, new { realmMappings = Array.Empty<object>(), clientMappings = new Dictionary<string, object>() }));
 
     // Responde na Admin API ao método e ao caminho (relativo a /admin/realms/integrationhub/).
     public void Responder(string metodo, string caminho, int status, object? corpo = null, string? location = null)

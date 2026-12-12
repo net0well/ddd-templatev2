@@ -3,7 +3,8 @@ using Alba;
 
 namespace IntegrationHub.IntegrationTests.Api.Usuarios;
 
-// Quem tem papel do client realm-management administra o Keycloak: o hub mostra, mas não altera.
+// Quem tem papel efetivo do client realm-management (direto, por grupo ou por papel composto) administra o Keycloak: o
+// hub mostra, mas não altera.
 public sealed class AdministradorKeycloakTests(Infraestrutura infraestrutura)
 {
     private const string AutorId = "6f1d2c3b-4a59-4e8d-9c7b-1a2b3c4d5e6f";
@@ -12,14 +13,19 @@ public sealed class AdministradorKeycloakTests(Infraestrutura infraestrutura)
 
     private static readonly string TokenAdmin = TokenTeste.Gerar(AutorId, ["hub.admin", "hub.analista"], nomeCompleto: "Admin Teste");
 
-    [Fact]
-    public async Task DeveRecusarCom422SemMudarNada_QuandoOAlvoForAdministradorDoKeycloak()
+    // Por grupo, os papéis diretos do alvo não trazem o realm-management: só os efetivos mostram.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeveRecusarCom422SemMudarNada_QuandoOAlvoForAdministradorDoKeycloak(bool porGrupo)
     {
+        string[] papeisAdministracao = ["manage-users", "view-realm"];
         using var keycloak = new KeycloakFalso();
         keycloak.Cadastrar(
             new UsuarioFalso(AutorId, "Admin", "Teste", "admin.teste@exemplo.com", [KeycloakFalso.PapelAdministrador]),
             new UsuarioFalso(AlvoId, "Olga", "Operadora", "olga@exemplo.com", [KeycloakFalso.PapelAnalista],
-                PapeisRealmManagement: ["manage-users", "view-realm"]));
+                PapeisRealmManagement: porGrupo ? null : papeisAdministracao,
+                PapeisRealmManagementPorGrupo: porGrupo ? papeisAdministracao : null));
         await using var host = await AppTeste.IniciarAsync(infraestrutura, keycloak.Configurar);
 
         var resultados = new List<string>
@@ -61,6 +67,48 @@ public sealed class AdministradorKeycloakTests(Infraestrutura infraestrutura)
             cenario.StatusCodeShouldBe(200);
         });
         (await detalhe.ReadAsJsonAsync<JsonElement>()).GetProperty("administradorKeycloak").GetBoolean().ShouldBeTrue();
+    }
+
+    // Sem achar o client realm-management, nenhuma ação passa como se o alvo não administrasse o Keycloak.
+    [Fact]
+    public async Task DeveFalharSemMudarNada_QuandoNaoAcharOClientRealmManagement()
+    {
+        using var keycloak = new KeycloakFalso();
+        keycloak.Cadastrar(
+            new UsuarioFalso(AutorId, "Admin", "Teste", "admin.teste@exemplo.com", [KeycloakFalso.PapelAdministrador]),
+            new UsuarioFalso(AlvoId, "Olga", "Operadora", "olga@exemplo.com", [KeycloakFalso.PapelAnalista]));
+        keycloak.TirarOClientAdministracaoDaContaDeServico();
+        await using var host = await AppTeste.IniciarAsync(infraestrutura, keycloak.Configurar);
+
+        var resultados = new List<string>
+        {
+            await RecusaAsync(host, "PUT", $"/api/v1/usuarios/{AlvoId}", new { nome = "Olga", sobrenome = "Operadora", email = "olga.nova@exemplo.com" }),
+            await RecusaAsync(host, "PUT", $"/api/v1/usuarios/{AlvoId}/perfil", new { perfil = "Administrador" }),
+            await RecusaAsync(host, "POST", $"/api/v1/usuarios/{AlvoId}/desativacoes", null),
+            await RecusaAsync(host, "POST", $"/api/v1/usuarios/{AlvoId}/reativacoes", null),
+            await RecusaAsync(host, "POST", $"/api/v1/usuarios/{AlvoId}/senhas-temporarias", null),
+            await RecusaAsync(host, "DELETE", $"/api/v1/usuarios/{AlvoId}", null),
+        };
+
+        resultados.ShouldBe(
+        [
+            $"PUT /api/v1/usuarios/{AlvoId}: 500",
+            $"PUT /api/v1/usuarios/{AlvoId}/perfil: 500",
+            $"POST /api/v1/usuarios/{AlvoId}/desativacoes: 500",
+            $"POST /api/v1/usuarios/{AlvoId}/reativacoes: 500",
+            $"POST /api/v1/usuarios/{AlvoId}/senhas-temporarias: 500",
+            $"DELETE /api/v1/usuarios/{AlvoId}: 500",
+        ]);
+        keycloak.Escritas().ShouldBeEmpty();
+        (await RegistrosAuditoriaTeste.LinhasAsync(host)).ShouldBe(
+        [
+            $"Editar|Falha|{AutorId}|Admin Teste|{AlvoId}||||",
+            $"TrocarPerfil|Falha|{AutorId}|Admin Teste|{AlvoId}||||Administrador",
+            $"Desativar|Falha|{AutorId}|Admin Teste|{AlvoId}||||",
+            $"Reativar|Falha|{AutorId}|Admin Teste|{AlvoId}||||",
+            $"RedefinirSenha|Falha|{AutorId}|Admin Teste|{AlvoId}||||",
+            $"Excluir|Falha|{AutorId}|Admin Teste|{AlvoId}||||",
+        ]);
     }
 
     private static async Task<string> RecusaAsync(IAlbaHost host, string metodo, string url, object? corpo)
