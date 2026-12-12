@@ -118,8 +118,11 @@ export class PaginaUsuarioComponent {
       case 'trocar-perfil':
         abrirTrocarPerfil(this.dialog, usuario)
           .afterClosed()
-          .pipe(filter(Boolean))
-          .subscribe(() => this.concluir('Perfil alterado.'));
+          .subscribe((fim) => {
+            if (fim === true) this.concluir('Perfil alterado.');
+            // A recusa das travas fica acima dos dados, como no desativar e no excluir.
+            else if (fim) this.recusa.set(mensagemDoErro(fim));
+          });
         break;
       case 'desativar':
         this.confirmarAntes(

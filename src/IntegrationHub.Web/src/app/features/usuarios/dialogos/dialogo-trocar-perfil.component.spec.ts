@@ -15,7 +15,7 @@ import { MatDialogHarness } from '@angular/material/dialog/testing';
 import { MatRadioButtonHarness } from '@angular/material/radio/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Usuario } from '../dados/usuario';
-import { abrirTrocarPerfil } from './dialogo-trocar-perfil.component';
+import { FimTrocarPerfil, abrirTrocarPerfil } from './dialogo-trocar-perfil.component';
 
 // Só dá a fixture que o carregador do documento precisa: o diálogo abre fora dela, no overlay.
 @Component({ selector: 'ih-pagina-falsa', template: '' })
@@ -40,7 +40,7 @@ describe('DialogoTrocarPerfilComponent', () => {
   let fixture: ComponentFixture<PaginaFalsaComponent>;
   let documento: HarnessLoader;
   let http: HttpTestingController;
-  let resultado: boolean | undefined | 'aberto';
+  let resultado: FimTrocarPerfil | undefined | 'aberto';
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -131,7 +131,7 @@ describe('DialogoTrocarPerfilComponent', () => {
     expect(await (await trocar(dialogo)).isDisabled()).toBe(false);
   });
 
-  it('deve mostrar a recusa da trava no topo sem fechar', async () => {
+  it('deve fechar com a recusa da trava para a pagina mostrar', async () => {
     const dialogo = await abrir({ ...ana, perfil: 'Administrador' });
 
     await (await opcao(dialogo, /^Analista/)).check();
@@ -142,7 +142,18 @@ describe('DialogoTrocarPerfilComponent', () => {
       422,
     );
 
-    expect(topo()).toBe('Não é possível: o hub ficaria sem administrador ativo.');
+    expect(resultado).toEqual({ status: 422, codigo: 'usuarios.sem_administrador_ativo', erros: {} });
+    expect(await documento.getAllHarnesses(MatDialogHarness)).toHaveLength(0);
+  });
+
+  it('deve mostrar o keycloak indisponivel no topo sem fechar', async () => {
+    const dialogo = await abrir(ana);
+
+    await (await opcao(dialogo, /^Administrador/)).check();
+    await (await trocar(dialogo)).click();
+    await responder(pedidoDeTroca(), { status: 503, codigo: 'usuarios.keycloak_indisponivel' }, 503);
+
+    expect(topo()).toBe('Não foi possível falar com o Keycloak. Tente de novo em alguns minutos.');
     expect(resultado).toBe('aberto');
     expect(await (await trocar(dialogo)).isDisabled()).toBe(false);
   });

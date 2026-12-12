@@ -21,18 +21,21 @@ import { UsuariosService } from '../dados/usuarios.service';
 import { errosDoFormulario } from '../regras/erros-formulario';
 import { nomeCompleto, rotuloPerfil } from '../regras/rotulos-usuario';
 
-// Fecha com true quando o perfil foi trocado, para o detalhe recarregar.
+// Fecha com true quando o perfil foi trocado, para o detalhe recarregar, ou com a recusa das travas (422), que o
+// detalhe mostra acima dos dados, como nas outras ações.
+export type FimTrocarPerfil = boolean | ProblemaApi;
+
 export function abrirTrocarPerfil(
   dialog: MatDialog,
   usuario: Usuario,
-): MatDialogRef<DialogoTrocarPerfilComponent, boolean> {
-  return dialog.open<DialogoTrocarPerfilComponent, Usuario, boolean>(DialogoTrocarPerfilComponent, {
+): MatDialogRef<DialogoTrocarPerfilComponent, FimTrocarPerfil> {
+  return dialog.open<DialogoTrocarPerfilComponent, Usuario, FimTrocarPerfil>(DialogoTrocarPerfilComponent, {
     data: usuario,
     width: '460px',
   });
 }
 
-// O botão só habilita quando o perfil muda. A recusa das travas aparece no alto, sem fechar.
+// O botão só habilita quando o perfil muda. As falhas que não são das travas aparecem no alto, sem fechar.
 @Component({
   imports: [
     AvisoComponent,
@@ -53,7 +56,7 @@ export function abrirTrocarPerfil(
 export class DialogoTrocarPerfilComponent {
   private readonly usuariosService = inject(UsuariosService);
   private readonly dialogRef =
-    inject<MatDialogRef<DialogoTrocarPerfilComponent, boolean>>(MatDialogRef);
+    inject<MatDialogRef<DialogoTrocarPerfilComponent, FimTrocarPerfil>>(MatDialogRef);
   private readonly router = inject(Router);
   protected readonly usuario = inject<Usuario>(MAT_DIALOG_DATA);
   protected readonly nome = nomeCompleto(this.usuario);
@@ -91,11 +94,15 @@ export class DialogoTrocarPerfilComponent {
     });
   }
 
-  // O papel retirado na sessão leva ao acesso negado; o resto aparece no alto.
+  // O papel retirado na sessão leva ao acesso negado; a recusa das travas fecha; o resto aparece no alto.
   private recusar(problema: ProblemaApi): void {
     if (problema.status === 403) {
       this.dialogRef.close(false);
       void this.router.navigate(['/acesso-negado'], { queryParams: { papel: 'hub.admin' } });
+      return;
+    }
+    if (problema.status === 422) {
+      this.dialogRef.close(problema);
       return;
     }
     this.falha.set(errosDoFormulario(problema, []).topo);

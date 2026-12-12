@@ -357,6 +357,26 @@ describe('PaginaUsuarioComponent', () => {
     expect(await carregador.getAllHarnesses(MatButtonHarness.with({ ancestor: '.acoes', disabled: true }))).toHaveLength(0);
   });
 
+  it('deve fechar o dialogo e mostrar acima das acoes a recusa ao rebaixar o proprio admin', async () => {
+    const admin: Usuario = { ...ana, nome: 'Admin', sobrenome: 'Teste', perfil: 'Administrador', trocaSenhaPendente: false };
+    await responder(leitura(), admin);
+
+    await clicar(/Trocar perfil/);
+    const dialogo = await documento.getHarness(MatDialogHarness);
+    await (await dialogo.getHarness(MatRadioButtonHarness.with({ label: /^Analista/ }))).check();
+    await (await dialogo.getHarness(MatButtonHarness.with({ text: 'Trocar perfil' }))).click();
+    await responderAcao(
+      http.expectOne({ method: 'PUT', url: `/api/v1/usuarios/${id}/perfil` }),
+      { status: 422, codigo: 'usuarios.proprio_acesso', detail: 'Não é possível alterar o próprio acesso.' },
+      422,
+    );
+
+    expect(await documento.getAllHarnesses(MatDialogHarness)).toHaveLength(0);
+    expect(recusa()).toBe('Não é possível alterar o próprio acesso.');
+    expect((roteador.routeNativeElement as HTMLElement).querySelector('header + ih-aviso.recusa + ih-dados-usuario')).not.toBeNull();
+    expect(texto('ih-dados-usuario dl:last-child dd')).toBe('Administrador');
+  });
+
   it('deve mostrar o keycloak indisponivel acima das acoes e tirar a recusa na acao seguinte', async () => {
     await responder(leitura(), { ...ana, ativo: false });
 
