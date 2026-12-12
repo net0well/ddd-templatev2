@@ -10,7 +10,7 @@ public sealed class ValidacaoTests(AppTeste app) : IClassFixture<AppTeste>
     {
         var request = new ValidarRegistrosRequest(
         [
-            new("001Xx000003DGb2AAG"), new("001Xx000003DGb3AAG"), new("001Xx000003DGb4AAG"), new("001-curto")
+            new("0f6a1c2e-8b1d-4c53-9a3e-2d7f5b6c8a10"), new("1f6a1c2e-8b1d-4c53-9a3e-2d7f5b6c8a10"), new("2f6a1c2e-8b1d-4c53-9a3e-2d7f5b6c8a10"), new("curto")
         ]);
 
         var resultado = await app.Host.Scenario(cenario =>
@@ -25,8 +25,8 @@ public sealed class ValidacaoTests(AppTeste app) : IClassFixture<AppTeste>
         problema.GetProperty("title").GetString().ShouldBe("Dados inválidos");
         problema.GetProperty("codigo").GetString().ShouldBe("comum.validacao");
         var erros = problema.GetProperty("errors").EnumerateObject().ToList();
-        erros.ShouldHaveSingleItem().Name.ShouldBe("registros[3].idCrm");
+        erros.ShouldHaveSingleItem().Name.ShouldBe("registros[3].idUsuario");
         erros[0].Value.EnumerateArray().Select(mensagem => mensagem.GetString())
-            .ShouldBe(["Informe um ID do Salesforce com 18 caracteres."]);
+            .ShouldBe(["Informe um id de usuário válido."]);
     }
 }

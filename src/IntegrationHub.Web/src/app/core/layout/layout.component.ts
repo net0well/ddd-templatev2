@@ -1,9 +1,9 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Component, inject, linkedSignal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatSidenav, MatSidenavContainer, MatSidenavContent } from '@angular/material/sidenav';
-import { RouterOutlet } from '@angular/router';
-import { map } from 'rxjs';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { BarraSuperiorComponent } from './barra-superior.component';
 import { MenuLateralComponent } from './menu-lateral.component';
 
@@ -24,4 +24,16 @@ export class LayoutComponent {
 
   // Volta ao padrão da largura quando ela muda; o botão de menu troca na hora.
   protected readonly menuAberto = linkedSignal(() => !this.celular());
+
+  // No celular o menu cobre a página: fecha a cada navegação, para mostrar a página escolhida.
+  constructor() {
+    inject(Router)
+      .events.pipe(
+        filter((evento) => evento instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => {
+        if (this.celular()) this.menuAberto.set(false);
+      });
+  }
 }

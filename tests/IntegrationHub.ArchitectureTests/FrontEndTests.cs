@@ -9,11 +9,11 @@ public sealed partial class FrontEndTests
     private const string Bff = "IntegrationHub.Bff";
 
     private static readonly string[] ArquivosPermitidosNaRaiz =
-        ["app.ts", "app.html", "app.scss", "app.spec.ts", "app.config.ts", "app.routes.ts"];
+        ["app.ts", "app.html", "app.scss", "app.spec.ts", "app.config.ts", "app.routes.ts", "app.routes.spec.ts"];
 
     private static readonly string[] PastasDaRaiz = ["core", "shared", "features"];
 
-    private static readonly string[] AreasAtuais = ["status", "avisos"];
+    private static readonly string[] AreasAtuais = ["status", "avisos", "usuarios", "auditoria"];
 
     private static readonly string[] ExtensoesDeTexto = [".cs", ".csproj", ".json", ".js", ".css", ".html", ".props"];
 

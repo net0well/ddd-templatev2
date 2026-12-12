@@ -61,6 +61,8 @@ public sealed class AutenticacaoTests(AppTeste app, Infraestrutura infraestrutur
             builder.UseSetting("ConnectionStrings:rabbitmq", infraestrutura.ConnectionStringDoRabbitMq);
             builder.UseSetting("Autenticacao:Authority", "https://127.0.0.1:1/realms/integrationhub");
             builder.UseSetting("Autenticacao:Audience", TokenTeste.Audience);
+            builder.UseSetting("Identidade:Keycloak:UrlBase", "https://127.0.0.1:1");
+            builder.UseSetting("Identidade:Keycloak:ClientSecret", "segredo-de-teste");
             builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", infraestrutura.EnderecoDoColetorDeTelemetria);
             builder.UseSetting("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf");
         });
@@ -69,7 +71,7 @@ public sealed class AutenticacaoTests(AppTeste app, Infraestrutura infraestrutur
     public async Task DeveOmitirOMotivoDaRecusa_QuandoOAmbienteNaoForDevelopment()
     {
         await using var producao = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
-        var vencido = TokenTeste.Gerar("usuario-1", ["crm.leitura"], validade: TimeSpan.FromMinutes(-10));
+        var vencido = TokenTeste.Gerar("usuario-1", ["hub.analista"], validade: TimeSpan.FromMinutes(-10));
 
         var noDesenvolvimento = await app.Host.Scenario(cenario =>
         {
@@ -94,15 +96,15 @@ public sealed class AutenticacaoTests(AppTeste app, Infraestrutura infraestrutur
         var outraChave = new SymmetricSecurityKey("outra-chave-que-o-host-de-teste-nao-conhece-1234"u8.ToArray());
         string[] tokensRecusados =
         [
-            TokenTeste.Gerar("usuario-1", ["crm.leitura"], chave: outraChave),
-            TokenTeste.Gerar("usuario-1", ["crm.leitura"], validade: TimeSpan.FromMinutes(-10)),
-            TokenTeste.Gerar("usuario-1", ["crm.leitura"], audience: "outra-api")
+            TokenTeste.Gerar("usuario-1", ["hub.analista"], chave: outraChave),
+            TokenTeste.Gerar("usuario-1", ["hub.analista"], validade: TimeSpan.FromMinutes(-10)),
+            TokenTeste.Gerar("usuario-1", ["hub.analista"], audience: "outra-api")
         ];
 
         var valido = await app.Host.Scenario(cenario =>
         {
             cenario.Get.Url("/teste/autenticado");
-            cenario.WithBearerToken(TokenTeste.Gerar("usuario-1", ["crm.leitura"]));
+            cenario.WithBearerToken(TokenTeste.Gerar("usuario-1", ["hub.analista"]));
             cenario.StatusCodeShouldBe(200);
         });
         var recusados = new List<JsonElement>();
@@ -129,7 +131,7 @@ public sealed class AutenticacaoTests(AppTeste app, Infraestrutura infraestrutur
         var identidade = new ClaimsIdentity(
             [
                 new Claim("sub", "usuario-1"),
-                new Claim("realm_access", """{"roles":["crm.leitura","hub.admin"]}""", JsonClaimValueTypes.Json)
+                new Claim("realm_access", """{"roles":["hub.admin","hub.analista"]}""", JsonClaimValueTypes.Json)
             ],
             "Bearer", "preferred_username", "role");
 
@@ -137,7 +139,7 @@ public sealed class AutenticacaoTests(AppTeste app, Infraestrutura infraestrutur
         var segunda = await transformacao.TransformAsync(primeira);
 
         transformacao.ShouldBeOfType<KeycloakRolesClaimsTransformation>();
-        segunda.FindAll("role").Select(claim => claim.Value).ShouldBe(["crm.leitura", "hub.admin"]);
+        segunda.FindAll("role").Select(claim => claim.Value).ShouldBe(["hub.admin", "hub.analista"]);
         segunda.IsInRole("hub.admin").ShouldBeTrue();
     }
 }

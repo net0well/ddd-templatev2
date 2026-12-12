@@ -13,7 +13,7 @@ namespace IntegrationHub.Api.Controllers.v1;
 public sealed class StatusController(IMessageBus bus) : ApiControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = Politicas.HubAdmin)]
+    [Authorize(Policy = Politicas.HubAnalista)]
     [EndpointSummary("Mostra a versão da aplicação e a situação das dependências")]
     [ProducesResponseType<StatusDto>(StatusCodes.Status200OK)]
     public Task<StatusDto> Obter(CancellationToken cancellationToken) =>

@@ -10,7 +10,7 @@ const limiteDaConsultaMs = 10_000;
 export class StatusService {
   private readonly http = inject(HttpClient);
 
-  // Uma consulta ao GET /api/v1/status pelo repasse do Web. Só o 200 com um status válido vira "ok"; a Api fora, lenta,
+  // Uma consulta ao GET /api/v1/status pelo repasse do Bff. Só o 200 com um status válido vira "ok"; a Api fora, lenta,
   // com outro status ou com um corpo que não é o status vira "api-indisponivel". O 401 fica com o interceptor, que leva
   // ao login: a consulta termina sem resultado.
   consultar(): Observable<ResultadoConsulta> {

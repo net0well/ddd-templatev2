@@ -8,7 +8,6 @@ public static class TitulosErro
     public const string RecursoNaoEncontrado = "Recurso não encontrado";
     public const string Conflito = "Conflito";
     public const string RegraDeNegocioViolada = "Regra de negócio violada";
-    public const string RecusadoPeloCrm = "Recusado pelo CRM";
     public const string LimiteDeRequisicoesExcedido = "Limite de requisições excedido";
     public const string ErroInterno = "Erro interno";
     public const string SistemaExternoIndisponivel = "Sistema externo indisponível";

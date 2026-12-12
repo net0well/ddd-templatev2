@@ -1,3 +1,3 @@
 namespace IntegrationHub.IntegrationTests.Api.Exemplos;
 
-public sealed record RegistroExemplo(string IdCrm);
+public sealed record RegistroExemplo(string IdUsuario);

@@ -5,7 +5,6 @@ using IntegrationHub.SharedKernel.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Polly;
 
 namespace IntegrationHub.Api.ErrorHandling;
 
@@ -15,7 +14,6 @@ public sealed class ProblemDetailsExceptionHandler(
     ILogger<ProblemDetailsExceptionHandler> logger) : IExceptionHandler
 {
     private const string DetalheDaConcorrencia = "O registro foi alterado por outra operação. Tente de novo.";
-    private const string DetalheDoSistemaExterno = "Não foi possível consultar o CRM no momento.";
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
@@ -49,10 +47,8 @@ public sealed class ProblemDetailsExceptionHandler(
             Problema(TitulosErro.Conflito, CodigosErro.Concorrencia, DetalheDaConcorrencia)),
         BusinessRuleViolationException regra => (StatusCodes.Status422UnprocessableEntity,
             Problema(TitulosErro.RegraDeNegocioViolada, regra.Code, regra.Message)),
-        RejeitadoPeloCrmException rejeitado => (StatusCodes.Status422UnprocessableEntity,
-            Problema(TitulosErro.RecusadoPeloCrm, rejeitado.Codigo, rejeitado.Message)),
-        HttpRequestException or ExecutionRejectedException => (StatusCodes.Status503ServiceUnavailable,
-            Problema(TitulosErro.SistemaExternoIndisponivel, CodigosErro.SistemaExternoIndisponivel, DetalheDoSistemaExterno)),
+        ServiceUnavailableException indisponivel => (StatusCodes.Status503ServiceUnavailable,
+            Problema(TitulosErro.SistemaExternoIndisponivel, indisponivel.Codigo, indisponivel.Message)),
         _ => (StatusCodes.Status500InternalServerError,
             Problema(TitulosErro.ErroInterno, CodigosErro.ErroInterno, ambiente.IsDevelopment() ? exception.Message : null))
     };
@@ -65,7 +61,7 @@ public sealed class ProblemDetailsExceptionHandler(
             .GroupBy(erro => NomeEmCamelCase(erro.PropertyName))
             .ToDictionary(grupo => grupo.Key, grupo => grupo.Select(erro => erro.ErrorMessage).ToArray());
 
-    // "Registros[3].IdCrm" vira "registros[3].idCrm", no mesmo formato do JSON.
+    // "Registros[3].IdUsuario" vira "registros[3].idUsuario", no mesmo formato do JSON.
     private static string NomeEmCamelCase(string propriedade) =>
         string.Join('.', propriedade.Split('.').Select(JsonNamingPolicy.CamelCase.ConvertName));
 }

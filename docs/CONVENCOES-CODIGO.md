@@ -3,7 +3,8 @@
 As decisões estão nos ADRs [0022](adr/0022-organizacao-do-codigo.md), [0023](adr/0023-injecao-por-interfaces-de-ciclo-de-vida.md),
 [0024](adr/0024-nomes-em-portugues.md), [0025](adr/0025-timeprovider-e-guid-v7.md),
 [0030](adr/0030-salesforce-fora-da-transacao.md), [0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md),
-[0039](adr/0039-regras-de-nomes.md) e, no front-end, [0040](adr/0040-front-end-angular-com-bff.md). O passo a passo de
+[0039](adr/0039-regras-de-nomes.md), [0041](adr/0041-gestao-de-usuarios-papeis-e-auditoria.md) e, no front-end,
+[0040](adr/0040-front-end-angular-com-bff.md). O passo a passo de
 cada tipo de mudança está no [GUIA-DE-IMPLEMENTACAO.md](GUIA-DE-IMPLEMENTACAO.md).
 
 ## 1. Regras gerais
@@ -51,7 +52,7 @@ As regras completas, com os motivos, estão no [ADR-0039](adr/0039-regras-de-nom
   `HistoricoSessao`, `ResultadoConsulta`). "De", "Da", "Do", "Dos" e "Das" não aparecem como palavra no nome de um tipo;
   o `NomesTests` confere.
 - **R5. Conector só para critério:** `Por`, `Com`, `Sem`, `Em` ou `Pelo`, no máximo um por nome (`ObterPorIdAsync`,
-  `AtualizacaoEmLote`, `RejeitadoPeloCrmException`).
+  `AtualizacaoEmLote`, `ObterPorEmailAsync`).
 - **R6. Classe estática:** `<Assunto>Helper` com um propósito só; métodos de extensão em `<TipoEstendido>Extensions`;
   nada de `Utils`.
 - **R7. HttpClient tipado:** `<Assunto>Client`.
@@ -63,24 +64,24 @@ As regras completas, com os motivos, estão no [ADR-0039](adr/0039-regras-de-nom
 - **R10. Records e enums:** record de transporte `<Assunto>Dto`; record de tela ou resultado com substantivo em
   português (R4); enum no singular, sem `Enum`.
 - **R11. Pastas:** técnicas em inglês (`Authentication/`, `Options/`, `Navigation/`); de assunto em português
-  (`Status/`, `Crm/`).
+  (`Status/`, `Usuarios/`, `Auditoria/`).
 - **R12. Testes:** classe `<Alvo>Tests`; método `Deve<Resultado>_Quando<Condicao>`.
 
 | Elemento | Padrão | Exemplo |
 |---|---|---|
-| Caso de uso chamado pelo mediator (HTTP ou job) | `<Acao>Request`, `<Acao>Response`, `<Acao>Handler`, `<Acao>Validator` | `ListarContasRequest`, `IniciarSincronizacaoHandler` |
+| Caso de uso chamado pelo mediator (HTTP ou job) | `<Acao>Request`, `<Acao>Response`, `<Acao>Handler`, `<Acao>Validator` | `DesativarUsuarioRequest`, `ListarContasRequest`, `IniciarSincronizacaoHandler` |
 | Comando enviado para uma fila | `<Acao>Command` + `<Acao>Handler` | `SincronizarContasCommand`, `SincronizarContasHandler` |
 | Fila do RabbitMQ | `<acao-em-kebab>` | `sincronizar-contas` |
 | Job do Hangfire | `<Acao>Job` | `SincronizarCrmJob` |
-| Entidade e enum | Substantivo | `Conta`, `ExecucaoSincronizacao`, `StatusAtualizacaoEmLote` |
+| Entidade e enum | Substantivo | `RegistroAuditoria`, `PerfilUsuario`, `Conta`, `ExecucaoSincronizacao` |
 | Dados lidos do CRM que viram entidade | `Dados<Entidade>` (record do domínio) | `DadosConta` |
 | Campos que podem ser alterados no CRM | `Campos<Entidade>Dto` | `CamposContaDto` |
-| Regra | `<Descricao>Rule` | `SomenteAtualizacaoRecebidaPodeSerEnviadaRule` |
-| Repositório e query service | `I<Entidade>Repository`, `I<Entidade>Queries` | `IContaRepository`, `IContaQueries` |
-| Port do Salesforce e adapter | `ICrm<Assunto>Port`, `Salesforce<Assunto>Adapter` | `ICrmLeadPort`, `SalesforceLeadAdapter` |
+| Regra | `<Descricao>Rule` | `ProprioAcessoNaoPodeMudarRule`, `SomenteAtualizacaoRecebidaPodeSerEnviadaRule` |
+| Repositório e query service | `I<Entidade>Repository`, `I<Entidade>Queries` | `IRegistroAuditoriaRepository`, `IRegistroAuditoriaQueries`, `IContaQueries` |
+| Port de sistema externo e adapter | `I<Assunto>Port`, `<Sistema><Assunto>Adapter`; no Salesforce, `ICrm<Assunto>Port` | `IUsuarioPort` e `KeycloakUsuarioAdapter`; `ICrmLeadPort` e `SalesforceLeadAdapter` |
 | DTO | `<Nome>Dto` | `ContaDto`, `AtualizacaoContaDto` |
-| Controller | `<Recurso>Controller` | `ContasController` |
-| HttpClient tipado | `<Assunto>Client` | `StatusClient` |
+| Controller | `<Recurso>Controller` | `UsuariosController`, `ContasController` |
+| HttpClient tipado | `<Assunto>Client` | `KeycloakAdminClient` |
 | Serviço com interface | `I<Assunto>Service`, `<Assunto>Service` | `IStatusService`, `StatusService` |
 | Classe estática de apoio | `<Assunto>Helper` | `SchemaHelper`, `LikeHelper` |
 | Métodos de extensão | `<TipoEstendido>Extensions` | `RuleBuilderExtensions`, `InjectableServicesExtensions` |
@@ -90,8 +91,8 @@ As regras completas, com os motivos, estão no [ADR-0039](adr/0039-regras-de-nom
 | Métodos | Verbo em português | `Criar`, `AplicarDoCrm`, `ObterPorIdsCrmAsync` |
 | Identificador do Salesforce | `IdCrm`, `<Objeto>IdCrm` | `IdCrm`, `ContaIdCrm`, `JobIdCrm` |
 | Genéricos, parâmetros e tipos-base técnicos | Inglês | `TCommand command`, `IBusinessRule.Code` |
-| Código de erro | `<assunto>.<descricao_snake_case>` | `contas.conta_nao_encontrada` |
-| Tabela | Plural em snake_case, declarada no `SchemaHelper` | `contas`, `execucoes_sincronizacao` |
+| Código de erro | `<assunto>.<descricao_snake_case>` | `usuarios.email_em_uso`, `contas.conta_nao_encontrada` |
+| Tabela | Plural em snake_case, declarada no `SchemaHelper` | `registros_auditoria`, `contas` |
 | Teste | `<Alvo>Tests`, `Deve<Resultado>_Quando<Condicao>` | `DeveIgnorar_QuandoModificacaoForIgual` |
 
 **O nome diz como o caso de uso roda:** `Request` responde na hora (mediator); `Command` vai para uma fila.
@@ -151,9 +152,9 @@ public static class InjectableServicesExtensions
 
 | Ciclo | Usar em |
 |---|---|
-| `IInjectScoped` (padrão) | Repositórios, query services, adapters do conector |
+| `IInjectScoped` (padrão) | Repositórios, query services, adapters (do `Identity` e dos conectores) |
 | `IInjectTransient` | Classes leves sem estado que dependem de serviços scoped (por exemplo a transformação de claims) |
-| `IInjectSingleton` | Só classes sem estado e sem dependência scoped (métricas, provedor de token do Salesforce, formatador do lote, gerador de CSV) |
+| `IInjectSingleton` | Só classes sem estado e sem dependência scoped (provedor de token do Keycloak e do Salesforce, `AutorizacaoProblemDetails`, métricas, formatador do lote, gerador de CSV) |
 
 **Regras:**
 - **Uma implementação por interface.** Se duas classes marcadas implementarem a mesma interface, a última vence; um
@@ -165,7 +166,8 @@ public static class InjectableServicesExtensions
   Wolverine recusa gerar o handler (`InvalidServiceLocationException`), como o spike da Fase 0 confirmou.
 - **Não marcar:**
   - `DbContext`, `HttpClient` tipados, `DelegatingHandler` e options, que têm registro próprio;
-  - handlers e jobs, que o Wolverine e o Hangfire criam sozinhos.
+  - handlers e jobs, que o Wolverine e o Hangfire criam sozinhos;
+  - serviços de segundo plano (`BackgroundService`), registrados com `AddHostedService` no `DependencyInjection.cs`.
 - **Erros de ciclo:** o .NET acusa na subida, em desenvolvimento, se um `Singleton` depender de um `Scoped`.
 
 ## 5. Relógio e datas
@@ -204,6 +206,35 @@ IntegrationHub.SharedKernel/
 ├─ Rules/        IBusinessRule.cs
 └─ Exceptions/   DomainException.cs · BusinessRuleViolationException.cs
 ```
+
+**Hoje** ({A}):
+
+```
+IntegrationHub.Domain/
+├─ Usuarios/    PerfilUsuario.cs · TravaAcessoHelper.cs
+│  └─ Rules/    ProprioAcessoNaoPodeMudarRule.cs · HubMantemAdministradorAtivoRule.cs
+└─ Auditoria/   RegistroAuditoria.cs · AcaoAuditoria.cs · ObjetoAuditoria.cs · ResultadoAuditoria.cs
+                IRegistroAuditoriaRepository.cs
+```
+
+```csharp
+namespace IntegrationHub.Domain.Usuarios.Rules;
+
+public sealed class HubMantemAdministradorAtivoRule(bool alvoEhAdministradorAtivo, int administradoresAtivos) : IBusinessRule
+{
+    public string Code => "usuarios.sem_administrador_ativo";
+    public string Message => "Não é possível: o hub ficaria sem administrador ativo.";
+    public bool IsBroken() => alvoEhAdministradorAtivo && administradoresAtivos <= 1;
+}
+```
+
+- **Regras que valem juntas** ficam num `<Assunto>Helper` estático do domínio, que confere cada uma na ordem e lança a
+  `BusinessRuleViolationException` da primeira quebrada: o `ConferirRetirada` do `TravaAcessoHelper` confere o próprio
+  acesso e o último administrador ativo.
+- **Entidade só de inserção:** o `RegistroAuditoria` nasce pelo `Registrar(..., agora)`, com o id
+  `Guid.CreateVersion7(agora)` e a hora em UTC, e não tem método que o altere.
+
+**Com as Fases 2 a 4** entram as pastas das cópias locais, das execuções, dos lotes e das exportações:
 
 ```
 IntegrationHub.Domain/
@@ -253,14 +284,49 @@ public sealed class SomenteSincronizacaoEmAndamentoPodeMudarRule(StatusSincroniz
 
 ## 7. Application
 
+**Hoje:**
+
 ```
 IntegrationHub.Application/
 ├─ DependencyInjection.cs
 ├─ Common/
-│  ├─ Exceptions/  NotFoundException.cs · ConflictException.cs · RejeitadoPeloCrmException.cs
+│  ├─ Exceptions/  NotFoundException.cs · ConflictException.cs · ServiceUnavailableException.cs
 │  ├─ Pagination/  PagedResponse.cs
-│  ├─ Validation/  RuleBuilderExtensions.cs
-│  ├─ Options/     SincronismoOptions.cs · AtualizacoesEmLoteOptions.cs · ExportacoesOptions.cs
+│  ├─ Validation/  RuleBuilderExtensions.cs        (NomeUsuario, EmailUsuario, IdUsuario)
+│  ├─ Options/     BootstrapOptions.cs             (seção Bootstrap, sem validação na subida)
+│  ├─ Lifetimes/   IInjectScoped.cs · IInjectTransient.cs · IInjectSingleton.cs · InjectableServicesExtensions.cs
+│  └─ Status/      SituacaoDependencia.cs
+├─ Ports/          IUsuarioPort.cs
+├─ Abstractions/   IRegistroAuditoriaQueries.cs · IInformacoesAplicacao.cs · IDependenciasService.cs
+├─ Commands/
+│  ├─ Usuarios/
+│  │  ├─ SenhaTemporariaHelper.cs
+│  │  ├─ CriarUsuario/ · EditarUsuario/ · TrocarPerfilUsuario/ · DesativarUsuario/   Request · Handler · Validator
+│  │  ├─ ReativarUsuario/ · RedefinirSenhaUsuario/ · ExcluirUsuario/                Request · Handler · Validator
+│  │  └─ GarantirAdministradorInicial/                                             Request · Handler
+│  └─ Auditoria/RegistrarAuditoria/                                                 Request · Handler
+├─ Queries/
+│  ├─ Usuarios/    ListarUsuarios/ · ObterUsuario/   (Request · Handler · Validator)
+│  ├─ Auditoria/   ListarRegistrosAuditoria/         (Request · Handler · Validator)
+│  └─ Status/      ObterStatus/                      (Request · Handler)
+└─ TransferObjects/
+   ├─ Usuarios/    UsuarioResumoDto · UsuarioDto · NovoUsuarioDto · DadosUsuarioDto · NovoPerfilDto
+   │               UsuarioCriadoDto · SenhaTemporariaDto · ResultadoCriacaoUsuarioDto
+   ├─ Auditoria/   AutorDto · AlvoAuditoriaDto · FiltroAuditoriaDto · RegistroAuditoriaDto
+   └─ Status/      StatusDto · DependenciaDto
+```
+
+**Com as Fases 2 a 4** (as pastas de hoje continuam; cada fase cria as suas):
+
+```
+IntegrationHub.Application/
+├─ DependencyInjection.cs
+├─ Common/
+│  ├─ Exceptions/  NotFoundException.cs · ConflictException.cs · ServiceUnavailableException.cs
+│  │               RejeitadoPeloCrmException.cs   (recusa do Salesforce, Fase 2)
+│  ├─ Pagination/  PagedResponse.cs
+│  ├─ Validation/  RuleBuilderExtensions.cs       (+ IdCrm, TextoAlteravel e PaginaDentroDoLimiteDoCrm, Fase 2)
+│  ├─ Options/     BootstrapOptions.cs · SincronismoOptions.cs · AtualizacoesEmLoteOptions.cs · ExportacoesOptions.cs
 │  ├─ Lifetimes/   IInjectScoped.cs · IInjectTransient.cs · IInjectSingleton.cs · InjectableServicesExtensions.cs
 │  ├─ Status/      SituacaoDependencia.cs
 │  └─ Metrics/     IntegrationHubMetrics.cs   (métricas próprias, IInjectSingleton, criado por IMeterFactory)
@@ -341,9 +407,9 @@ IntegrationHub.Application/
   - tudo o que o handler alterou pelo repositório e enviou com `IMessageBus` é salvo junto no fim
     ([ADR-0007](adr/0007-transacao-e-outbox-do-wolverine.md)).
 - **Envio para fila:** `await bus.SendAsync(new XCommand(...))`, só em handler com transação.
-- **Salesforce e trabalho longo** ([ADR-0030](adr/0030-salesforce-fora-da-transacao.md)):
-  - handler que chama o Salesforce (recebe um `ICrm*Port`) ou faz trabalho longo (gerar exportação) leva
-    **`[NonTransactional]`** e não altera o banco direto;
+- **Sistema externo e trabalho longo** ([ADR-0030](adr/0030-salesforce-fora-da-transacao.md)):
+  - handler que chama um sistema externo (recebe um `I*Port`: o `IUsuarioPort` do Keycloak, os `ICrm*Port` do
+    Salesforce) ou faz trabalho longo (gerar exportação) leva **`[NonTransactional]`** e não altera o banco direto;
   - para gravar um resultado, chama um `Request` de gravação com `await bus.InvokeAsync(...)`, que roda na sua própria
     transação curta;
   - **handler `[NonTransactional]` não envia mensagem para fila.** Sem a transação, o Wolverine grava a mensagem no
@@ -353,9 +419,64 @@ IntegrationHub.Application/
     `InvokeAsync` abriria uma segunda transação escondida.
 - **Retorno:** handler de `Request` que devolve algo é chamado com `InvokeAsync<T>`. Assim o Wolverine devolve o valor
   a quem chamou, em vez de tratá-lo como mensagem em cascata.
-- **Desfechos e falhas:** desfecho esperado (registro ignorado, lote com falhas) é resultado registrado; recusa do
-  Salesforce numa chamada síncrona é `RejeitadoPeloCrmException` (422); exceção é para falha técnica e regra violada.
-  Sem `try/catch` para decidir fluxo.
+- **Desfechos e falhas:** desfecho esperado (registro ignorado, lote com falhas) é resultado registrado; exceção é para
+  falha técnica e regra violada: `BusinessRuleViolationException` (422, pela regra), `NotFoundException` (404),
+  `ConflictException` (409) e `ServiceUnavailableException` (503, sistema externo fora do ar, com erro de servidor ou
+  lento, com o código e o texto do sistema). A recusa do Salesforce numa chamada síncrona ganha a sua exceção na Fase 2.
+  Sem `try/catch` para decidir fluxo; o único `catch` é o da ação auditada, que grava a falha e relança a mesma exceção.
+- **Nenhum `Handle` devolve tipo primitivo** (`int`, `string`, `bool`): devolve um DTO (`record`) ou nada
+  ([armadilha do Wolverine 6.67](GUIA-DE-IMPLEMENTACAO.md#11-armadilhas-conhecidas)).
+- **`ToString()` sem dado pessoal:** quando um handler falha, o Wolverine escreve a mensagem no log de erro com o
+  `ToString()` do record. Todo `Request` e DTO que leva nome, e-mail ou senha sobrescreve o `ToString()` com só o id e o
+  que não é pessoal (`CriarUsuarioRequest`, `EditarUsuarioRequest`, `ListarUsuariosRequest`,
+  `ListarRegistrosAuditoriaRequest`, `AutorDto`, `AlvoAuditoriaDto`, `UsuarioCriadoDto`, `SenhaTemporariaDto`).
+- **Handler com port que usa `HttpClient` tipado:** o código que o Wolverine gera não monta um serviço que vem de uma
+  fábrica (como o `KeycloakAdminClient`). A Api registra o port no `AlwaysUseServiceLocationFor`
+  (`opts.CodeGeneration.AlwaysUseServiceLocationFor<IUsuarioPort>()`), e o handler recebe o adapter pelo contêiner; port
+  novo nas mesmas condições entra do mesmo jeito.
+
+**Ação auditada (sem transação, com o registro de auditoria):** todo handler que muda um usuário segue este formato. O
+alvo é lido dentro do bloco, para a falha do Keycloak também virar registro; a ação sem mudança sai antes, sem registro.
+
+```csharp
+namespace IntegrationHub.Application.Commands.Usuarios.DesativarUsuario;
+
+public sealed class DesativarUsuarioHandler(IUsuarioPort usuarios, IMessageBus bus)
+{
+    [NonTransactional]
+    public async Task Handle(DesativarUsuarioRequest request, CancellationToken cancellationToken)
+    {
+        var registro = RegistrarAuditoriaRequest.Iniciar(AcaoAuditoria.Desativar, request.Autor, AlvoAuditoriaDto.SoId(request.Id));
+        try
+        {
+            var alvo = await usuarios.ObterAsync(request.Id, cancellationToken)
+                ?? throw new NotFoundException("usuarios.usuario_nao_encontrado", "Usuário não encontrado.");
+            registro = registro with { Alvo = AlvoAuditoriaDto.Usuario(alvo) };
+            if (!alvo.Ativo)
+                return;
+
+            TravaAcessoHelper.ConferirRetirada(request.Autor.Id, alvo.Id, await usuarios.ListarAdministradoresAtivosAsync(cancellationToken));
+            await usuarios.DesativarAsync(alvo.Id, cancellationToken);
+        }
+        catch (Exception)
+        {
+            // A ação falhou: o registro fica como Falha, mesmo se quem chamou desistir da requisição.
+            await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Falha }, CancellationToken.None);
+            throw;
+        }
+
+        await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Sucesso }, cancellationToken);
+    }
+}
+```
+
+- **`RegistrarAuditoriaRequest`** é o `Request` de gravação: o handler dele depende do repositório e do `TimeProvider`,
+  roda na transação do Wolverine e lê o `traceId` da atividade atual. Só os handlers `[NonTransactional]` o chamam.
+- **O autor** vem do controller (`ApiControllerBase.Autor`: o `sub` e o nome do token); na subida da Api, é
+  `new AutorDto(null, "Sistema (subida)")`.
+- **O alvo** é guardado como estava antes da ação; da edição, só os nomes dos campos alterados.
+- **Nas Fases 2 a 4,** a atualização imediata, os lotes, o sincronismo manual e as exportações gravam as próprias ações
+  com o mesmo formato, com um `ObjetoAuditoria` e as `AcaoAuditoria` delas.
 
 **Request que grava e envia para a fila (com transação):**
 
@@ -528,7 +649,13 @@ public sealed class AtualizarContasEmLoteValidator : AbstractValidator<Atualizar
 }
 ```
 
-`Common/Validation/RuleBuilderExtensions.cs` guarda as regras repetidas:
+`Common/Validation/RuleBuilderExtensions.cs` guarda as regras repetidas. Hoje:
+- `IdUsuario()`: o id do Keycloak, um GUID com hífens (36 caracteres);
+- `NomeUsuario()`: obrigatório, até 100 caracteres, sem os sinais e os caracteres de controle que o perfil de usuário do
+  Keycloak recusa;
+- `EmailUsuario()`: obrigatório, e-mail válido, até 254 caracteres.
+
+Na Fase 2, com o Salesforce:
 - `IdCrm()`: 18 caracteres alfanuméricos;
 - `TextoAlteravel(tamanho)`: se informado, não vazio, sem `#N/A` e dentro do tamanho;
 - `PaginaDentroDoLimiteDoCrm(...)`: no máximo 2.000 registros pulados.
@@ -637,6 +764,36 @@ marca `Falhou`.
 
 ## 8. Persistence
 
+**Hoje:**
+
+```
+IntegrationHub.Persistence/
+├─ Context/         IntegrationHubDbContext.cs (DbSet RegistrosAuditoria) · IntegrationHubDbContextOptions.cs
+│                   IntegrationHubDbContextFactory.cs
+├─ Helpers/         SchemaHelper.cs · LikeHelper.cs
+├─ Configurations/  RegistroAuditoriaConfiguration.cs
+├─ Repositories/    RegistroAuditoriaRepository.cs   (só Adicionar)
+├─ Queries/         RegistroAuditoriaQueries.cs      (AsNoTracking, projeção para o RegistroAuditoriaDto)
+├─ Migrations/      CriarTabelaRegistrosAuditoria (com o .Designer.cs) · IntegrationHubDbContextModelSnapshot.cs
+└─ DependencyInjection.cs
+```
+
+```csharp
+namespace IntegrationHub.Persistence.Helpers;
+
+public static class SchemaHelper
+{
+    public const string SchemaAplicacao = "integrationhub";
+    public const string SchemaWolverine = "wolverine";
+    public const string TabelaHistoricoMigrations = "__ef_migrations_history";
+
+    public const string RegistrosAuditoria = "registros_auditoria";
+}
+```
+
+**Com as Fases 2 a 4**, entram as configurações, os repositórios, as queries e as tabelas das cópias locais, das
+execuções, dos lotes e das exportações, e o schema do Hangfire:
+
 ```
 IntegrationHub.Persistence/
 ├─ Context/
@@ -666,9 +823,10 @@ public static class SchemaHelper
 {
     public const string SchemaAplicacao = "integrationhub";
     public const string SchemaWolverine = "wolverine";
-    public const string SchemaHangfire = "hangfire";
+    public const string SchemaHangfire = "hangfire";                 // com o Hangfire
     public const string TabelaHistoricoMigrations = "__ef_migrations_history";
 
+    public const string RegistrosAuditoria = "registros_auditoria";
     public const string Contas = "contas";
     public const string Contatos = "contatos";
     public const string Oportunidades = "oportunidades";
@@ -790,24 +948,68 @@ public sealed class ContaQueries(IntegrationHubDbContext contexto) : IContaQueri
 - **Exportação:** a consulta de situação projeta só os metadados; o `Arquivo` (`bytea`) só é lido no download.
 - **Repositório e query service:** `public sealed`, marcados com `IInjectScoped`. O registro é pelo tipo, então o
   Wolverine enxerga o `DbContext` e aplica a transação.
+- **`DbContext` com o Wolverine:** o `AddPersistence` registra o contexto com `AddDbContext` e
+  `optionsLifetime: ServiceLifetime.Singleton`. Com as opções `Scoped` (o padrão), o Wolverine recusa gerar o handler com
+  transação; o `AddDbContextWithWolverineIntegration` também funcionaria, mas levaria o Wolverine ao Jobs, que ainda não
+  o usa.
+- **Enum como texto** (`HasConversion<string>()` com tamanho): o registro continua legível e não depende da ordem do
+  enum. Lista de texto em `text[]`.
 - **Migrations só pelo `dotnet ef`**, nunca na subida da aplicação
-  ([DESENVOLVIMENTO-LOCAL.md](DESENVOLVIMENTO-LOCAL.md#6-migrations)). O `IntegrationHubDbContextFactory` deixa o
-  `dotnet ef` trabalhar sem subir a Api e **repete as mesmas opções do runtime** (Npgsql, `UseSnakeCaseNamingConvention`,
-  tabela de histórico); sem isso a migration sai com nomes diferentes.
+  ([DESENVOLVIMENTO-LOCAL.md](DESENVOLVIMENTO-LOCAL.md#6-migrations)), com o `dotnet-ef` na mesma versão do EF Core. O
+  `IntegrationHubDbContextFactory` deixa o `dotnet ef` trabalhar sem subir a Api e **repete as mesmas opções do runtime**
+  (Npgsql, `UseSnakeCaseNamingConvention`, tabela de histórico); sem isso a migration sai com nomes diferentes.
+- **Migrations são código gerado:** a migration, o `.Designer.cs` e o snapshot saem do comando e não são editados à mão
+  (nem para seguir estas convenções); o SQL é revisado com `dotnet ef migrations script` antes do commit.
 - **Tabelas das bibliotecas:** as tabelas do Wolverine e do Hangfire são criadas pelas próprias bibliotecas, nos schemas
-  `wolverine` e `hangfire` ([ADR-0027](adr/0027-migrations-por-comando.md)).
+  `wolverine` (na subida da Api) e `hangfire` (quando o Hangfire entrar) ([ADR-0027](adr/0027-migrations-por-comando.md)).
 
 ## 9. Infrastructure
 
 ```
 IntegrationHub.Infrastructure/
-├─ Csv/GeradorCsv.cs        (implementa IGeradorCsv com CsvHelper, IInjectSingleton)
-└─ DependencyInjection.cs   (Wolverine + RabbitMQ: filas, outbox, retry, DLQ; armazenamento do Hangfire)
+├─ Csv/GeradorCsv.cs        (Fase 4: implementa IGeradorCsv com CsvHelper, IInjectSingleton)
+└─ DependencyInjection.cs   (hoje: ConfigurarWolverineComum com a persistência no PostgreSQL, a transação do EF Core,
+                             a validação e a descoberta dos handlers; depois, RabbitMQ, filas, retry, DLQ e o
+                             armazenamento do Hangfire)
 ```
 
 Detalhes em [FILAS.md](FILAS.md) e [JOBS.md](JOBS.md).
 
-## 10. Connectors
+## 10. Connectors e Identity
+
+**Identity** ([ADR-0041](adr/0041-gestao-de-usuarios-papeis-e-auditoria.md)): o adapter do Keycloak, provedor de
+identidade do hub, num projeto próprio que só a Api referencia, com a mesma estrutura de um conector, mas fora da lista
+de conectores do `GET /api/v1/status`.
+
+```
+IntegrationHub.Identity/
+├─ Adapters/        KeycloakUsuarioAdapter               (IUsuarioPort, IInjectScoped)
+├─ Authentication/  IKeycloakTokenProvider · KeycloakTokenProvider (IInjectSingleton) · KeycloakAutenticacaoHandler
+├─ Http/            KeycloakAdminClient (HttpClient tipado) · KeycloakIndisponivelHandler
+├─ Options/         KeycloakOptions                      (seção Identidade:Keycloak)
+├─ ExternalModels/  UserRepresentation · RoleRepresentation · CredentialRepresentation · ErrorRepresentation · TokenResposta
+├─ Mappers/         UsuarioMapper                        (representação ↔ DTO; papéis ↔ perfil)
+└─ DependencyInjection.cs                                 (AddKeycloakIdentity)
+```
+
+- **Registro** (`AddKeycloakIdentity`, chamado só pela Api): `KeycloakOptions` validadas na subida (`UrlBase` e
+  `ClientSecret` obrigatórios, `https` fora do `Development`); `HybridCache` para o token; um cliente nomeado para o
+  token (`keycloak-token`) e o `KeycloakAdminClient`, os dois com `AddStandardResilienceHandler` (5 s por tentativa, 10 s no
+  total, duas novas tentativas só nos métodos seguros); o `KeycloakIndisponivelHandler` por fora do
+  `KeycloakAutenticacaoHandler`.
+- **Token:** `HybridCache.GetOrCreateAsync` com `DisableDistributedCache` e 4 min de validade, pedido com
+  `scope=kc-admin-api`. O 401 da Admin API descarta o token e repete uma vez. Erro de servidor no pedido do token vira
+  indisponível (503); outra recusa é a credencial recusada (500).
+- **Tradução:** 404 → `null` na leitura e `NotFoundException` na escrita; 409 → `ConflictException`; 400 →
+  `ValidationException` com uma mensagem fixa (só o `errorMessage` do Keycloak vai para o log, sem os `params`); 401 e
+  403 → `InvalidOperationException` sem o corpo (500); erro de servidor, conexão recusada e demora → a
+  `ServiceUnavailableException("usuarios.keycloak_indisponivel", ...)` do `KeycloakIndisponivelHandler` (503).
+- **Ordem segura:** trocar o perfil dá o papel novo antes de tirar o antigo; encerrar as sessões é o último passo, de
+  melhor esforço (`Warning` com o id, sem lançar).
+- **Logs:** só o id do usuário e o status HTTP; nunca nome, e-mail, termo de busca, corpo ou senha. A query string
+  (`search`, `email`) já sai mascarada nos logs e traces do `HttpClient`.
+
+**Salesforce** (Fase 2):
 
 ```
 IntegrationHub.Connectors.Salesforce/
@@ -831,11 +1033,12 @@ Detalhes em [CONECTORES.md](CONECTORES.md).
 IntegrationHub.Api/
 ├─ Controllers/
 │  ├─ ApiControllerBase.cs
-│  └─ v1/  StatusController
-│          ContasController · ContatosController · OportunidadesController
+│  └─ v1/  StatusController · UsuariosController · AuditoriaController
+│          (Fases 2 a 4: ContasController · ContatosController · OportunidadesController
 │          LeadsController · CasosController · ProdutosController
-│          SincronizacoesController · AtualizacoesEmLoteController · ExportacoesController
-├─ Authorization/  Politicas · RateLimitPolicies · KeycloakRolesClaimsTransformation
+│          SincronizacoesController · AtualizacoesEmLoteController · ExportacoesController)
+├─ Authorization/  Politicas (HubAnalista, HubAdmin) · RateLimitPolicies · KeycloakRolesClaimsTransformation
+├─ Bootstrap/      AdministradorInicialHostedService (primeiro administrador na subida)
 ├─ ErrorHandling/  ProblemDetailsExceptionHandler · AutorizacaoProblemDetails · CodigosErro · TitulosErro
 ├─ HealthChecks/   RabbitMqHealthCheck · KeycloakHealthCheck · Dependencias (nomes e tag)
 ├─ Status/         InformacoesAplicacao · DependenciasService
@@ -849,27 +1052,64 @@ IntegrationHub.Api/
 ```csharp
 namespace IntegrationHub.Api.Controllers.v1;
 
+// Dados pessoais e a senha temporária nunca ficam em cache.
+[ApiVersion(1.0)]
+[Route("api/v{version:apiVersion}/usuarios")]
+[Authorize(Policy = Politicas.HubAdmin)]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class UsuariosController(IMessageBus bus) : ApiControllerBase
+{
+    [HttpPost]
+    [EndpointSummary("Cria o usuário no Keycloak com o perfil escolhido e devolve a senha temporária, uma única vez")]
+    [ProducesResponseType<UsuarioCriadoDto>(StatusCodes.Status201Created)]
+    public async Task<CreatedAtActionResult> Criar(NovoUsuarioDto dto, CancellationToken cancellationToken)
+    {
+        var criado = await bus.InvokeAsync<UsuarioCriadoDto>(
+            new CriarUsuarioRequest(dto.Nome.Trim(), dto.Sobrenome.Trim(), dto.Email.Trim(), dto.Perfil, Autor), cancellationToken);
+
+        return CreatedAtAction(nameof(Obter), new { id = criado.Id }, criado);
+    }
+
+    [HttpPost("{id}/desativacoes")]
+    [EndpointSummary("Desativa o usuário no Keycloak e encerra as sessões dele")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<NoContentResult> Desativar(string id, CancellationToken cancellationToken)
+    {
+        await bus.InvokeAsync(new DesativarUsuarioRequest(id, Autor), cancellationToken);
+
+        return NoContent();
+    }
+
+    // Listar, Obter, Editar, TrocarPerfil, Reativar, RedefinirSenha e Excluir seguem o mesmo formato.
+}
+```
+
+Um controller das Fases 2 a 4, com a policy de cada action pelo papel (leitura e exportação com `hub.analista`, o resto
+com `hub.admin`):
+
+```csharp
+namespace IntegrationHub.Api.Controllers.v1;
+
 [ApiVersion(1.0)]
 [Route("api/v{version:apiVersion}/contas")]
 public sealed class ContasController(IMessageBus bus) : ApiControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = Politicas.CrmLeitura)]
+    [Authorize(Policy = Politicas.HubAnalista)]
     [EndpointSummary("Lista as contas da cópia local")]
     [ProducesResponseType<PagedResponse<ContaDto>>(StatusCodes.Status200OK)]
     public Task<PagedResponse<ContaDto>> Listar([FromQuery] ListarContasRequest request, CancellationToken cancellationToken) =>
         bus.InvokeAsync<PagedResponse<ContaDto>>(request, cancellationToken);
 
     [HttpGet("{idCrm}")]
-    [Authorize(Policy = Politicas.CrmLeitura)]
+    [Authorize(Policy = Politicas.HubAnalista)]
     [EndpointSummary("Obtém uma conta da cópia local")]
     [ProducesResponseType<ContaDto>(StatusCodes.Status200OK)]
     public Task<ContaDto> Obter(string idCrm, CancellationToken cancellationToken) =>
         bus.InvokeAsync<ContaDto>(new ObterContaRequest(idCrm), cancellationToken);
 
     [HttpPatch("{idCrm}")]
-    [Authorize(Policy = Politicas.CrmAtualizacao)]
-    [EnableRateLimiting(RateLimitPolicies.Salesforce)]
+    [Authorize(Policy = Politicas.HubAdmin)]
     [EndpointSummary("Atualiza uma conta direto no Salesforce")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Atualizar(string idCrm, [FromBody] CamposContaDto campos, CancellationToken cancellationToken)
@@ -879,8 +1119,7 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
     }
 
     [HttpPost("sincronizacoes")]
-    [Authorize(Policy = Politicas.CrmSincronizacao)]
-    [EnableRateLimiting(RateLimitPolicies.Salesforce)]
+    [Authorize(Policy = Politicas.HubAdmin)]
     [EndpointSummary("Inicia a sincronização das contas com o Salesforce")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> Sincronizar([FromQuery] bool completa, CancellationToken cancellationToken)
@@ -890,8 +1129,7 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
     }
 
     [HttpPost("atualizacoes-em-lote")]
-    [Authorize(Policy = Politicas.CrmAtualizacao)]
-    [EnableRateLimiting(RateLimitPolicies.Salesforce)]
+    [Authorize(Policy = Politicas.HubAdmin)]
     [EndpointSummary("Atualiza até 2.000 contas no Salesforce pelo sObject Collections")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public Task<IActionResult> AtualizarEmLote(
@@ -899,8 +1137,7 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
         CriarLoteAsync(registros, ViaAtualizacao.Collections, cancellationToken);
 
     [HttpPost("atualizacoes-em-massa")]
-    [Authorize(Policy = Politicas.CrmAtualizacao)]
-    [EnableRateLimiting(RateLimitPolicies.Salesforce)]
+    [Authorize(Policy = Politicas.HubAdmin)]
     [EndpointSummary("Atualiza até 10.000 contas no Salesforce pelo Bulk API 2.0")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public Task<IActionResult> AtualizarEmMassa(
@@ -908,7 +1145,7 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
         CriarLoteAsync(registros, ViaAtualizacao.Bulk, cancellationToken);
 
     [HttpPost("exportacoes")]
-    [Authorize(Policy = Politicas.CrmExportacao)]
+    [Authorize(Policy = Politicas.HubAnalista)]
     [EndpointSummary("Gera um CSV das contas da cópia local")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> Exportar([FromQuery] FiltroContasDto filtro, CancellationToken cancellationToken)
@@ -931,15 +1168,23 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
   - `[ApiController]` e `[Authorize]`;
   - os erros comuns no Swagger (`ProducesResponseType<ProblemDetails>` com `application/problem+json`), sem
     `[Produces("application/json")]`, que trocaria o tipo dos ProblemDetails;
-  - a propriedade `UsuarioId` (claim `sub`).
+  - as propriedades `UsuarioId` (claim `sub`) e `Autor` (o `sub` e o nome do token, claim `name` ou, sem ela, o
+    `preferred_username`), que vai no `Request` das ações auditadas.
 - **Limite `por-usuario`:** é o limitador global, configurado no `DependencyInjection.cs`; não vai em atributo.
 - **Versão:** `[ApiVersion(1.0)]` e pasta `v1`.
-- **Toda action** tem `[Authorize(Policy = ...)]`, `[EndpointSummary]` e `ProducesResponseType`.
-- **Rotas que gastam cota do Salesforce** (consulta na hora, atualização, sincronismo) levam
-  `[EnableRateLimiting(RateLimitPolicies.Salesforce)]`.
-- **Corpo da action:** só monta o Request e chama o mediator. Sem `try/catch` e sem `ModelState`.
+- **Toda action** tem a policy de um dos dois papéis (`Politicas.HubAnalista` ou `Politicas.HubAdmin`, na action ou
+  no controller inteiro), `[EndpointSummary]` e `ProducesResponseType`.
+- **Dados pessoais ou segredo na resposta:** `[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]` no
+  controller (`Cache-Control: no-store,no-cache`).
+- **Rotas que gastam cota do Salesforce** (consulta na hora, atualização, sincronismo) ganham na Fase 2 uma política de
+  limite própria, por atributo; hoje só existe o limite global `por-usuario`.
+- **Corpo da action:** só monta o Request (aparando os textos do corpo com `Trim`) e chama o mediator. Sem `try/catch` e
+  sem `ModelState`.
 
 ## 12. Jobs
+
+Hoje o Jobs só sobe com as camadas de baixo, sem job nem Wolverine; os jobs entram com o Hangfire (o processo será
+revisto no início da Fase 3, [ROADMAP.md](ROADMAP.md#proposta-processos-api-workers-e-scheduler)):
 
 ```
 IntegrationHub.Jobs/
@@ -972,18 +1217,20 @@ O job é fino como um controller: só chama o mediator, e a regra fica no `Appli
 ```
 Api/Program.cs  ─► Api/DependencyInjection.cs  ─┬─► Application · Persistence · Infrastructure · Connectors.Salesforce
 Jobs/Program.cs ─► Jobs/DependencyInjection.cs ─┘
+Api/DependencyInjection.cs ─► Identity            (só a Api)
 Bff/Program.cs  ─► Bff/DependencyInjection.cs       (sem referência a outro projeto)
 ```
 
 | Projeto | O que registra |
 |---|---|
-| `Api` | Telemetria, health checks, autenticação, policies, rate limit, CORS, proxy confiável, controllers, ProblemDetails, versionamento, Swagger, Wolverine (sem consumir filas) e as camadas de baixo. O painel do Hangfire fica no Bff ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) |
-| `Jobs` | Telemetria, servidor do Hangfire e jobs recorrentes, Wolverine (consumindo as filas) e as camadas de baixo |
+| `Api` | Telemetria, health checks, autenticação, policies (`hub.analista` e `hub.admin`), rate limit, CORS, proxy confiável, controllers, ProblemDetails, versionamento, Swagger, Wolverine (sem consumir filas, com o `AlwaysUseServiceLocationFor<IUsuarioPort>()`), o serviço do primeiro administrador (`AddHostedService`) e as camadas de baixo, inclusive o `Identity`. O painel do Hangfire fica no Bff ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) |
+| `Jobs` | Hoje, só o relógio e as camadas de baixo (sem o `Identity`); com o Hangfire, telemetria, servidor do Hangfire e jobs recorrentes, Wolverine (consumindo as filas) |
 | `Bff` | Telemetria, options validadas na subida, login (OIDC e cookie) com a renovação do token, policies, `/alive`, a sessão do app (`/bff/sessao`), o logout com antiforgery, a entrega do app Angular, a página de erro, a tela do Swagger e o repasse do YARP. Registra os serviços um a um, sem as interfaces `IInject*`, porque não referencia o `Application` ([ADR-0040](adr/0040-front-end-angular-com-bff.md)) |
-| `Application` | Options (`SincronismoOptions`, `AtualizacoesEmLoteOptions`, `ExportacoesOptions`), idioma pt-BR do FluentValidation e `AddInjectableServices` do próprio assembly |
-| `Persistence` | `IntegrationHubDbContext` (integrado ao Wolverine) e `AddInjectableServices` |
-| `Infrastructure` | `ConfigurarWolverineComum` (validação, descoberta dos handlers e, a partir da Fase 3, persistência, RabbitMQ, filas e políticas de erro), armazenamento do Hangfire e `AddInjectableServices` (gerador de CSV) |
-| `Connectors.Salesforce` | Options, HybridCache, `HttpClient` com autenticação e resiliência, e `AddInjectableServices` |
+| `Application` | Options (hoje o `BootstrapOptions`, sem validação na subida; nas Fases 3 e 4, `SincronismoOptions`, `AtualizacoesEmLoteOptions` e `ExportacoesOptions`), idioma pt-BR do FluentValidation e `AddInjectableServices` do próprio assembly |
+| `Persistence` | `IntegrationHubDbContext` (`AddDbContext` com `optionsLifetime: ServiceLifetime.Singleton`, para a transação do Wolverine) e `AddInjectableServices` |
+| `Infrastructure` | `ConfigurarWolverineComum` (persistência no PostgreSQL, transação do EF Core, validação, descoberta dos handlers e `Solo` no dev; a partir da Fase 3, RabbitMQ, filas e políticas de erro), armazenamento do Hangfire e `AddInjectableServices` (gerador de CSV) |
+| `Identity` | `AddKeycloakIdentity`: `KeycloakOptions` validadas na subida, HybridCache, o cliente do token e o `KeycloakAdminClient` com os handlers e a resiliência, e `AddInjectableServices` |
+| `Connectors.Salesforce` | Na Fase 2: options, HybridCache, `HttpClient` com autenticação e resiliência, e `AddInjectableServices` |
 
 ```csharp
 // IntegrationHub.Api/Program.cs

@@ -1,10 +1,13 @@
+using System.Reflection;
 using System.Security.Claims;
 using System.Text.Json;
 using Alba;
 using IntegrationHub.Api.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace IntegrationHub.IntegrationTests.Api;
 
@@ -35,13 +38,13 @@ public sealed class AutorizacaoTests(AppTeste app, Infraestrutura infraestrutura
         var semOPapel = await app.Host.Scenario(cenario =>
         {
             cenario.Get.Url("/teste/politicas/hub-admin");
-            cenario.WithBearerToken(TokenTeste.Gerar("consulta.teste", ["crm.leitura"]));
+            cenario.WithBearerToken(TokenTeste.Gerar("consulta.teste", ["hub.analista"]));
             cenario.StatusCodeShouldBe(403);
         });
         await app.Host.Scenario(cenario =>
         {
             cenario.Get.Url("/teste/politicas/hub-admin");
-            cenario.WithBearerToken(TokenTeste.Gerar("admin.teste", ["crm.leitura", "hub.admin"]));
+            cenario.WithBearerToken(TokenTeste.Gerar("admin.teste", ["hub.admin", "hub.analista"]));
             cenario.StatusCodeShouldBe(204);
         });
 
@@ -53,34 +56,33 @@ public sealed class AutorizacaoTests(AppTeste app, Infraestrutura infraestrutura
     }
 
     [Fact]
-    public async Task DeveExigirOPapelDeMesmoNome_QuandoUsarCadaPolicy()
+    public async Task DeveTerSoAsPoliciesHubAnalistaEHubAdmin_QuandoLerAsPoliciesDaApi()
     {
+        var opcoes = app.Host.Services.GetRequiredService<IOptions<AuthorizationOptions>>().Value;
         var autorizacao = app.Host.Services.GetRequiredService<IAuthorizationService>();
-        (string Politica, string Papel)[] esperadas =
-        [
-            (Politicas.CrmLeitura, "crm.leitura"),
-            (Politicas.CrmAtualizacao, "crm.atualizacao"),
-            (Politicas.CrmSincronizacao, "crm.sincronizacao"),
-            (Politicas.CrmExportacao, "crm.exportacao"),
-            (Politicas.HubAdmin, "hub.admin")
-        ];
-        var todosOsPapeis = esperadas.Select(esperada => esperada.Papel).ToList();
+        var nomes = typeof(Politicas).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(campo => campo.IsLiteral)
+            .Select(campo => (string)campo.GetRawConstantValue()!)
+            .ToList();
 
-        var resultados = new List<(string Politica, bool ComOPapel, bool ComOsOutros)>();
-        foreach (var (politica, papel) in esperadas)
+        var papeisExigidos = nomes.Select(nome => opcoes.GetPolicy(nome).ShouldNotBeNull().Requirements
+                .ShouldHaveSingleItem().ShouldBeOfType<RolesAuthorizationRequirement>().AllowedRoles.ToList())
+            .ToList();
+        var resultados = new List<(string Politica, bool SoAnalista, bool SoAdmin, bool Admin)>();
+        foreach (var politica in nomes)
         {
-            var comOPapel = await autorizacao.AuthorizeAsync(Usuario([papel]), politica);
-            var comOsOutros = await autorizacao.AuthorizeAsync(Usuario(todosOsPapeis.Where(outro => outro != papel)), politica);
-            resultados.Add((politica, comOPapel.Succeeded, comOsOutros.Succeeded));
+            var soAnalista = await autorizacao.AuthorizeAsync(Usuario(["hub.analista"]), politica);
+            var soAdmin = await autorizacao.AuthorizeAsync(Usuario(["hub.admin"]), politica);
+            var admin = await autorizacao.AuthorizeAsync(Usuario(["hub.admin", "hub.analista"]), politica);
+            resultados.Add((politica, soAnalista.Succeeded, soAdmin.Succeeded, admin.Succeeded));
         }
 
+        nomes.ShouldBe(["hub.analista", "hub.admin"]);
+        papeisExigidos.ShouldBe([["hub.analista"], ["hub.admin"]]);
         resultados.ShouldBe(
         [
-            (Politicas.CrmLeitura, true, false),
-            (Politicas.CrmAtualizacao, true, false),
-            (Politicas.CrmSincronizacao, true, false),
-            (Politicas.CrmExportacao, true, false),
-            (Politicas.HubAdmin, true, false)
+            (Politicas.HubAnalista, true, false, true),
+            (Politicas.HubAdmin, false, true, true)
         ]);
     }
 
@@ -99,17 +101,14 @@ public sealed class AutorizacaoTests(AppTeste app, Infraestrutura infraestrutura
             cenario.StatusCodeShouldBe(204);
         });
 
-        await using var homologacao = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Staging"));
         await using var producao = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
 
         var noDesenvolvimento = await StatusSemTokenAsync(app.Host);
-        var naHomologacao = await StatusSemTokenAsync(homologacao);
         var naProducao = await StatusSemTokenAsync(producao);
 
         var problema = await semToken.ReadAsJsonAsync<JsonElement>();
         problema.GetProperty("codigo").GetString().ShouldBe("comum.nao_autenticado");
         noDesenvolvimento.ShouldBe([200, 200, 200, 200]);
-        naHomologacao.ShouldBe([200, 200, 401, 401]);
         naProducao.ShouldBe([200, 200, 401, 401]);
     }
 

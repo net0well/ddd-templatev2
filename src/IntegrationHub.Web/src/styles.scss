@@ -105,6 +105,31 @@ html {
       outlined-outline-color: var(--ih-primaria),
     )
   );
+
+  // Diálogos no tamanho dos painéis: título como o da página, sem a fonte grande do Material.
+  @include mat.dialog-overrides(
+    (
+      subhead-size: 1.1rem,
+      subhead-weight: 600,
+      subhead-line-height: 1.43,
+      supporting-text-color: var(--ih-texto),
+      supporting-text-size: 0.875rem,
+      supporting-text-line-height: 1.43,
+      headline-padding: 6px 24px 6px,
+      with-actions-content-padding: 12px 24px 0,
+      actions-padding: 16px 24px,
+    )
+  );
+
+  // Campos contornados com a borda dos campos do app.
+  @include mat.form-field-overrides(
+    (
+      outlined-outline-color: var(--ih-borda-campos),
+      outlined-hover-outline-color: var(--ih-texto-secundario),
+      container-text-size: 0.875rem,
+      outlined-label-text-size: 0.875rem,
+    )
+  );
 }
 
 body {
@@ -239,8 +264,105 @@ body {
   color: var(--ih-erro);
 }
 
+.situacao-neutra {
+  color: var(--ih-texto-secundario);
+}
+
 .mono,
 code {
   font-family: var(--ih-fonte-mono);
   font-size: 0.82rem;
+}
+
+// Busca e filtros no alto de um painel com tabela.
+.barra-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--ih-borda);
+}
+
+// Tabelas das listas (mat-table), densas como a de dependências da página de status.
+.mat-mdc-table.tabela {
+  @include mat.table-overrides(
+    (
+      background-color: transparent,
+      header-container-height: auto,
+      row-item-container-height: auto,
+      header-headline-color: var(--ih-texto-secundario),
+      header-headline-weight: 700,
+      header-headline-tracking: normal,
+      row-item-label-text-color: var(--ih-texto),
+      row-item-label-text-tracking: normal,
+      row-item-outline-color: var(--ih-linhas-tabela),
+    )
+  );
+
+  .mat-mdc-header-cell,
+  .mat-mdc-cell {
+    padding: 6px 16px;
+    line-height: 1.5;
+  }
+
+  // A última linha também tem a linha de baixo, que a separa do paginador.
+  .mdc-data-table__row:last-child > .mat-mdc-cell {
+    border-bottom: 1px solid var(--ih-linhas-tabela);
+  }
+
+  .mat-mdc-row:hover .mat-mdc-cell {
+    background: var(--ih-tabela-hover);
+  }
+}
+
+// O "Cancelar" dos diálogos na altura e na fonte dos outros botões.
+.mat-mdc-dialog-actions {
+  @include mat.button-overrides(
+    (
+      text-container-height: 30px,
+      text-horizontal-padding: 10px,
+      text-label-text-size: 0.875rem,
+      text-label-text-weight: 600,
+    )
+  );
+}
+
+// Nome e e-mail do usuário no alto dos diálogos.
+.identidade {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--ih-borda-campos);
+  background: color-mix(in srgb, var(--ih-texto) 3%, var(--ih-superficie));
+
+  strong {
+    display: block;
+    font-weight: 600;
+  }
+
+  span {
+    color: var(--ih-texto-secundario);
+  }
+}
+
+// Link de texto do app: verde, sublinhado só no foco e no ponteiro.
+.link {
+  color: var(--ih-primaria);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+
+// Calendário do período da auditoria: abre fora da página, então o estilo fica aqui, só para a classe que o seletor
+// do período dá ao calendário. A faixa do intervalo usa o verde discreto do tema, e não o verde-claro do Material.
+.calendario-auditoria {
+  @include mat.datepicker-overrides(
+    (
+      calendar-date-in-range-state-background-color: color-mix(in srgb, var(--ih-primaria) 14%, var(--ih-superficie)),
+    )
+  );
 }

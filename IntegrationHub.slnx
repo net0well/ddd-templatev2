@@ -5,6 +5,7 @@
     <Project Path="src/IntegrationHub.Application/IntegrationHub.Application.csproj" />
     <Project Path="src/IntegrationHub.Bff/IntegrationHub.Bff.csproj" />
     <Project Path="src/IntegrationHub.Domain/IntegrationHub.Domain.csproj" />
+    <Project Path="src/IntegrationHub.Identity/IntegrationHub.Identity.csproj" />
     <Project Path="src/IntegrationHub.Infrastructure/IntegrationHub.Infrastructure.csproj" />
     <Project Path="src/IntegrationHub.Jobs/IntegrationHub.Jobs.csproj" />
     <Project Path="src/IntegrationHub.Persistence/IntegrationHub.Persistence.csproj" />
@@ -18,6 +19,7 @@
     <Project Path="tests/IntegrationHub.ArchitectureTests/IntegrationHub.ArchitectureTests.csproj" />
     <Project Path="tests/IntegrationHub.Bff.Tests/IntegrationHub.Bff.Tests.csproj" />
     <Project Path="tests/IntegrationHub.Domain.Tests/IntegrationHub.Domain.Tests.csproj" />
+    <Project Path="tests/IntegrationHub.Identity.Tests/IntegrationHub.Identity.Tests.csproj" />
     <Project Path="tests/IntegrationHub.IntegrationTests/IntegrationHub.IntegrationTests.csproj" />
     <Project Path="tests/IntegrationHub.SharedKernel.Tests/IntegrationHub.SharedKernel.Tests.csproj" />
   </Folder>

@@ -1,0 +1,25 @@
+<h2 mat-dialog-title>Senha temporária</h2>
+<mat-dialog-content>
+  @if (!dados.perfilAtribuido) {
+    <ih-aviso tipo="atencao">Usuário criado sem perfil. Atribua o perfil no detalhe do usuário.</ih-aviso>
+  }
+  <p class="identidade">
+    <strong>{{ nome }}</strong>
+    <span>{{ dados.usuario.email }}</span>
+  </p>
+  <p>Entregue esta senha ao usuário. No primeiro login, ele cria uma senha nova.</p>
+  <div class="senha">
+    <input matInput readonly autocomplete="off" aria-label="Senha temporária" [value]="dados.senhaTemporaria" />
+    <button matButton="outlined" type="button" class="copiar" (click)="copiar()">
+      <mat-icon fontSet="material-icons-outlined">{{ copiada() ? 'check' : 'content_copy' }}</mat-icon>
+      <span>{{ copiada() ? 'Copiada' : 'Copiar' }}</span>
+    </button>
+  </div>
+  <p class="aviso-unico">
+    <mat-icon fontSet="material-icons-outlined">visibility_off</mat-icon>
+    <span>A senha não aparece de novo: ela some ao fechar este diálogo.</span>
+  </p>
+</mat-dialog-content>
+<mat-dialog-actions>
+  <button matButton="filled" type="button" mat-dialog-close>Fechar</button>
+</mat-dialog-actions>

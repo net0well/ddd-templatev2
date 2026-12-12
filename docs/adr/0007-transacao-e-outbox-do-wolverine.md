@@ -1,6 +1,6 @@
 # ADR-0007: Transação e outbox automáticos do Wolverine, sem `IUnitOfWork`
 
-- **Status:** Aceita
+- **Status:** Aceita; complementada pelo [ADR-0041](0041-gestao-de-usuarios-papeis-e-auditoria.md) (a persistência e a transação automática entram com a gestão de usuários, antes do RabbitMQ)
 - **Data:** 2026-12-03
 
 ## Contexto

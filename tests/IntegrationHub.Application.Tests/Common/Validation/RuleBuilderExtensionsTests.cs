@@ -6,54 +6,54 @@ namespace IntegrationHub.Application.Tests.Common.Validation;
 
 public sealed class RuleBuilderExtensionsTests
 {
-    private const string MensagemIdCrm = "Informe um ID do Salesforce com 18 caracteres.";
-    private const string MensagemLimiteDoCrm = "Use filtros para ir além dos 2.000 primeiros registros.";
-
+    // A lista conferida no Keycloak 26.8: sinais, controles do ASCII e quebras de linha do Unicode são recusados;
+    // apóstrofo, hífen, ponto, acentos e o espaço sem quebra passam.
     [Fact]
-    public void DeveRecusarComAMensagemCerta_QuandoOIdCrmNaoTiver18Alfanumericos()
+    public void DeveRecusarSoOQueOKeycloakRecusa_QuandoValidarONomeDoUsuario()
     {
+        const string mensagem = "'Nome' não aceita os caracteres ! \" # $ % & ( ) * / ; < = > ? [ \\ ] ^ { | } ~ §.";
         var validator = new InlineValidator<PedidoExemplo>();
-        validator.RuleFor(p => p.IdCrm).IdCrm();
+        validator.RuleFor(p => p.Nome).NomeUsuario();
 
-        var valido = validator.Validate(new PedidoExemplo(IdCrm: "001Xx000003DGb2AAG"));
-        var recusados = new[] { "001Xx000003DGb2", "001Xx000003DGb2AAGX", "001Xx000003DGb2AA-", "001Xx000003DGb2AA ", "" }
-            .Select(idCrm => validator.Validate(new PedidoExemplo(IdCrm: idCrm)))
+        var aceitos = new[] { "Ana", "Ana Maria", "D'Ávila", "Ana-Maria", "J. R. Conceição", "Ana_Maria", "O`Neil", "Ana+1", "Ana, Maria", "Ana:Maria", "ana@exemplo", "Ana\u00A0Maria", "Ana\u0080" }
+            .Select(nome => validator.Validate(new PedidoExemplo(Nome: nome)))
             .ToList();
-
-        valido.IsValid.ShouldBeTrue();
-        recusados.ShouldAllBe(resultado =>
-            resultado.Errors.Count == 1 && resultado.Errors[0].ErrorMessage == MensagemIdCrm);
-    }
-
-    [Fact]
-    public void DeveAceitarNaoInformadoERecusarVazioNaETamanho_QuandoValidarTextoAlteravel()
-    {
-        var validator = new InlineValidator<PedidoExemplo>();
-        validator.RuleFor(p => p.Texto).TextoAlteravel(10);
-
-        var aceitos = new[] { null, "Acme", "1234567890" }
-            .Select(texto => validator.Validate(new PedidoExemplo(Texto: texto)))
-            .ToList();
-        var recusados = new[] { "", "   ", "#N/A", " #n/a ", "12345678901" }
-            .Select(texto => validator.Validate(new PedidoExemplo(Texto: texto)))
+        var recusados = "!\"#$%&()*/;<=>?[\\]^{|}~§\u0000\t\n\r\u001F\u007F\u0085\u2028\u2029"
+            .Select(caractere => validator.Validate(new PedidoExemplo(Nome: $"Ana{caractere}Maria")))
             .ToList();
 
         aceitos.ShouldAllBe(resultado => resultado.IsValid);
-        recusados.ShouldAllBe(resultado => !resultado.IsValid);
+        recusados.ShouldAllBe(resultado => resultado.Errors.Count == 1 && resultado.Errors[0].ErrorMessage == mensagem);
     }
 
+    // Os recusados são os que o Keycloak 26.8 devolveu com error-invalid-email: espaço, parte local acima de 64, pontos
+    // seguidos ou nas pontas, e domínio inválido. Os aceitos o Keycloak também aceita.
     [Fact]
-    public void DeveRecusarComAMensagemCerta_QuandoPassarDe2000Registros()
+    public void DeveRecusarOQueOKeycloakRecusa_QuandoValidarOEmailDoUsuario()
     {
         var validator = new InlineValidator<PedidoExemplo>();
-        validator.RuleFor(p => p.Pagina).PaginaDentroDoLimiteDoCrm(p => p.TamanhoPagina);
+        validator.RuleFor(p => p.Email).EmailUsuario();
+        string[] aceitos =
+        [
+            $"{new string('a', 64)}@exemplo.com", $"ana@{new string('d', 63)}.com", "ana+tag@exemplo.com", "Ana@Exemplo.COM",
+            "ana-x@exemplo.com", "ana_x@exemplo.com", "ana'x@exemplo.com", "ana@exemplo-a.com", "ana@1exemplo.com", "ana@exemplo",
+            $"{new string('a', 64)}@{new string('b', 63)}.{new string('c', 63)}.{new string('d', 61)}"
+        ];
+        string[] recusados =
+        [
+            "ana souza@exemplo.com", "ana@exem plo.com", "ana\tsouza@exemplo.com", $"{new string('a', 65)}@exemplo.com",
+            "ana.verif@exemplo..com", "ana..verif@exemplo.com", ".ana@exemplo.com", "ana.@exemplo.com",
+            "ana@-exemplo.com", "ana@exemplo-.com", "ana@exemplo.com.", "ana@.exemplo.com", $"ana@{new string('d', 64)}.com",
+            "ana@exe_mplo.com", "ana(c)@exemplo.com", "ana@@exemplo.com", "ana,maria@exemplo.com", "ana<x@exemplo.com",
+            "ana>x@exemplo.com", "ana;x@exemplo.com", "ana:x@exemplo.com", "ana[x@exemplo.com", "ana\\x@exemplo.com",
+            "ana@exemplo.com\n"
+        ];
 
-        var noLimite = validator.Validate(new PedidoExemplo(Pagina: 21, TamanhoPagina: 100));
-        var acimaDoLimite = validator.Validate(new PedidoExemplo(Pagina: 22, TamanhoPagina: 100));
-        var muitoAcimaDoLimite = validator.Validate(new PedidoExemplo(Pagina: int.MaxValue, TamanhoPagina: 100));
+        var resultadosAceitos = aceitos.Select(email => validator.Validate(new PedidoExemplo(Email: email))).ToList();
+        var resultadosRecusados = recusados.Select(email => (Email: email, Resultado: validator.Validate(new PedidoExemplo(Email: email)))).ToList();
 
-        noLimite.IsValid.ShouldBeTrue();
-        acimaDoLimite.Errors.ShouldHaveSingleItem().ErrorMessage.ShouldBe(MensagemLimiteDoCrm);
-        muitoAcimaDoLimite.Errors.ShouldHaveSingleItem().ErrorMessage.ShouldBe(MensagemLimiteDoCrm);
+        resultadosAceitos.ShouldAllBe(resultado => resultado.IsValid);
+        resultadosRecusados.Where(item => item.Resultado.Errors.Count != 1 || item.Resultado.Errors[0].ErrorMessage != "Informe um e-mail válido.")
+            .Select(item => item.Email).ShouldBeEmpty();
     }
 }

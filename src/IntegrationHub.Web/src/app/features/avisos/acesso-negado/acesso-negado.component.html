@@ -5,10 +5,22 @@
   </div>
 </header>
 <ih-cartao-aviso tipo="erro">
+  <!-- Cada trecho num elemento próprio: o texto dele já traz os espaços. -->
   <p>
-    <mat-icon class="icone-linha" fontSet="material-icons-outlined">lock</mat-icon>
-    O usuário <strong>{{ login() }}</strong> não tem o papel <code>hub.admin</code>, necessário para acessar o
-    IntegrationHub Web.
+    <mat-icon class="icone-linha" fontSet="material-icons-outlined">lock</mat-icon>&ngsp;
+    @for (trecho of trechos(); track $index) {
+      @switch (trecho.estilo) {
+        @case ('login') {
+          <strong>{{ trecho.texto }}</strong>
+        }
+        @case ('papel') {
+          <code>{{ trecho.texto }}</code>
+        }
+        @default {
+          <span>{{ trecho.texto }}</span>
+        }
+      }
+    }
   </p>
   <p class="secundario">Peça o papel ao administrador do Keycloak ou entre com outro usuário.</p>
   <!-- Sair é um formulário com o token antiforgery da sessão, como o "Sair" da barra superior. -->

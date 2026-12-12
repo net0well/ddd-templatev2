@@ -5,12 +5,15 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
 using IntegrationHub.Api.Authorization;
+using IntegrationHub.Api.Bootstrap;
 using IntegrationHub.Api.ErrorHandling;
 using IntegrationHub.Api.HealthChecks;
 using IntegrationHub.Api.Swagger;
 using IntegrationHub.Application;
 using IntegrationHub.Application.Common.Lifetimes;
+using IntegrationHub.Application.Ports;
 using IntegrationHub.Connectors.Salesforce;
+using IntegrationHub.Identity;
 using IntegrationHub.Infrastructure;
 using IntegrationHub.Persistence;
 using IntegrationHub.Persistence.Context;
@@ -46,9 +49,15 @@ public static class DependencyInjection
             .AddPersistence(builder.Configuration)
             .AddInfrastructure()
             .AddSalesforceConnector()
+            .AddKeycloakIdentity(builder.Configuration)
             .AddInjectableServices(typeof(DependencyInjection).Assembly);
 
-        builder.Host.UseWolverine(opts => opts.ConfigurarWolverineComum());
+        builder.Host.UseWolverine(opts =>
+        {
+            opts.ConfigurarWolverineComum(builder.Configuration, builder.Environment);
+            // O adapter do Keycloak depende de um HttpClient tipado, que o código gerado pelo Wolverine não sabe montar.
+            opts.CodeGeneration.AlwaysUseServiceLocationFor<IUsuarioPort>();
+        });
 
         builder.Services.AddControllers().AddJsonOptions(opcoes => ConfigurarJson(opcoes.JsonSerializerOptions));
         builder.Services.AddApiVersioning(opcoes =>
@@ -82,10 +91,7 @@ public static class DependencyInjection
         // Rota nova nasce protegida: sem policy declarada, ainda exige usuário autenticado.
         builder.Services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
-            .AddPolicy(Politicas.CrmLeitura, politica => politica.RequireRole(Politicas.CrmLeitura))
-            .AddPolicy(Politicas.CrmAtualizacao, politica => politica.RequireRole(Politicas.CrmAtualizacao))
-            .AddPolicy(Politicas.CrmSincronizacao, politica => politica.RequireRole(Politicas.CrmSincronizacao))
-            .AddPolicy(Politicas.CrmExportacao, politica => politica.RequireRole(Politicas.CrmExportacao))
+            .AddPolicy(Politicas.HubAnalista, politica => politica.RequireRole(Politicas.HubAnalista))
             .AddPolicy(Politicas.HubAdmin, politica => politica.RequireRole(Politicas.HubAdmin));
 
         builder.Services.AddRateLimiter(opcoes => ConfigurarLimites(opcoes, builder.Configuration));
@@ -97,6 +103,7 @@ public static class DependencyInjection
 
         AdicionarHealthChecks(builder.Services);
         AdicionarSwagger(builder.Services);
+        builder.Services.AddHostedService<AdministradorInicialHostedService>();
 
         return builder;
     }
@@ -227,7 +234,6 @@ public static class DependencyInjection
     private static void ConfigurarLimites(RateLimiterOptions opcoes, IConfiguration configuracao)
     {
         var porUsuario = configuracao.GetSection("Seguranca:RateLimit:PorUsuario");
-        var salesforce = configuracao.GetSection("Seguranca:RateLimit:Salesforce");
 
         opcoes.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
         opcoes.OnRejected = ResponderLimiteExcedidoAsync;
@@ -238,14 +244,6 @@ public static class DependencyInjection
                 TokenLimit = porUsuario.GetValue<int>("Limite"),
                 TokensPerPeriod = porUsuario.GetValue<int>("Reposicao"),
                 ReplenishmentPeriod = porUsuario.GetValue<TimeSpan>("PeriodoReposicao"),
-                QueueLimit = 0
-            }));
-
-        opcoes.AddPolicy(RateLimitPolicies.Salesforce, contexto =>
-            RateLimitPartition.GetFixedWindowLimiter(Particao(RateLimitPolicies.Salesforce, contexto), _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = salesforce.GetValue<int>("Limite"),
-                Window = salesforce.GetValue<TimeSpan>("Janela"),
                 QueueLimit = 0
             }));
     }

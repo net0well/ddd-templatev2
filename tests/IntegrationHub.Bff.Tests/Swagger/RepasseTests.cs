@@ -12,6 +12,7 @@ namespace IntegrationHub.Bff.Tests.Swagger;
 public sealed class RepasseTests(Infraestrutura infraestrutura)
 {
     private const string Admin = "admin.teste";
+    private const string Analista = "consulta.teste";
 
     [Fact]
     public async Task DeveRepassarComOTokenDoUsuarioEDevolverARespostaDaApi_QuandoChamarAApi()
@@ -23,7 +24,7 @@ public sealed class RepasseTests(Infraestrutura infraestrutura)
         using var cliente = host.Server.CreateClient();
 
         using var resposta = await EnviarAsync(cliente, HttpMethod.Post, "/api/v1/contas/atualizacoes-em-lote?origem=swagger&nome=Jo%C3%A3o%20Silva",
-            SessaoTeste.Cookie(host, Admin, SessaoTeste.SoHubAdmin), Enviado);
+            SessaoTeste.Cookie(host, Admin, SessaoTeste.PapeisAdmin), Enviado);
         var corpo = await resposta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         var chamada = api.Chamadas.ShouldHaveSingleItem();
@@ -49,7 +50,7 @@ public sealed class RepasseTests(Infraestrutura infraestrutura)
         using var api = new ApiFalsa(200, "{}");
         await using var host = await IniciarAsync(api.Url);
         using var cliente = host.Server.CreateClient();
-        var sessao = SessaoTeste.Cookie(host, Admin, SessaoTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(host, Admin, SessaoTeste.PapeisAdmin);
         string[] foraDoRepasse =
         [
             "/hangfire", "/health", "/alive", "/status", "/apis/v1/status", "/swagger/index.html", "/swagger/v1/outro.json",
@@ -73,7 +74,7 @@ public sealed class RepasseTests(Infraestrutura infraestrutura)
         using var api = new ApiFalsa(200, "{}");
         await using var host = await IniciarAsync(api.Url);
         using var cliente = host.Server.CreateClient();
-        var sessao = SessaoTeste.Cookie(host, Admin, SessaoTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(host, Admin, SessaoTeste.PapeisAdmin);
 
         using var resposta = await EnviarAsync(cliente, HttpMethod.Get, "/api/v1/status", sessao + "; tema=escuro; tema-sistema=claro", autorizacao: TokenDoNavegador);
 
@@ -103,20 +104,71 @@ public sealed class RepasseTests(Infraestrutura infraestrutura)
         api.Chamadas.ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task DeveRepassarAApi_QuandoASessaoTiverSoHubAnalista()
+    {
+        const string DaApi = """{"aplicacao":"IntegrationHub"}""";
+        using var api = new ApiFalsa(200, DaApi);
+        await using var host = await IniciarAsync(api.Url);
+        using var cliente = host.Server.CreateClient();
+
+        using var resposta = await EnviarAsync(cliente, HttpMethod.Get, "/api/v1/status", SessaoTeste.Cookie(host, Analista, SessaoTeste.PapeisAnalista));
+
+        resposta.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await resposta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe(DaApi);
+        var chamada = api.Chamadas.ShouldHaveSingleItem();
+        chamada.Path.ShouldBe("/api/v1/status");
+        chamada.Headers!["Authorization"].ShouldBe(["Bearer " + SessaoTeste.AccessToken]);
+    }
+
     [Theory]
-    [InlineData("/api/v1/status")]
-    [InlineData("/swagger/v1/swagger.json")]
-    public async Task DeveResponder403SemChamarAApi_QuandoOUsuarioNaoTiverHubAdmin(string caminho)
+    [InlineData("GET", "/api/v1/status")]
+    [InlineData("POST", "/api/v1/usuarios")]
+    public async Task DeveResponder403SemChamarAApi_QuandoASessaoNaoTiverHubAnalista(string metodo, string caminho)
     {
         using var api = new ApiFalsa(200, "{}");
         await using var host = await IniciarAsync(api.Url);
         using var cliente = host.Server.CreateClient();
 
-        using var resposta = await EnviarAsync(cliente, HttpMethod.Get, caminho, SessaoTeste.Cookie(host, "consulta.teste", SessaoTeste.SemHubAdmin));
+        using var resposta = await EnviarAsync(cliente, new HttpMethod(metodo), caminho, SessaoTeste.Cookie(host, "sem.papel", SessaoTeste.SemPapelHub));
 
         resposta.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         resposta.Headers.Location.ShouldBeNull();
         api.Chamadas.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task DeveResponder403SemChamarAApi_QuandoUmAnalistaPedirOJsonDoSwagger()
+    {
+        using var api = new ApiFalsa(200, "{}");
+        await using var host = await IniciarAsync(api.Url);
+        using var cliente = host.Server.CreateClient();
+
+        using var resposta = await EnviarAsync(cliente, HttpMethod.Get, "/swagger/v1/swagger.json", SessaoTeste.Cookie(host, Analista, SessaoTeste.PapeisAnalista));
+
+        resposta.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        resposta.Headers.Location.ShouldBeNull();
+        api.Chamadas.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task DeveDevolverO403DaApiSemMudanca_QuandoUmAnalistaChamarRotaDeHubAdmin()
+    {
+        const string DaApi = """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.4","title":"Acesso negado","status":403,"codigo":"comum.acesso_negado","traceId":"00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"}""";
+        using var api = new ApiFalsa(403, DaApi, "application/problem+json");
+        await using var host = await IniciarAsync(api.Url);
+        using var cliente = host.Server.CreateClient();
+
+        using var resposta = await EnviarAsync(cliente, HttpMethod.Post, "/api/v1/usuarios", SessaoTeste.Cookie(host, Analista, SessaoTeste.PapeisAnalista),
+            """{"nome":"Ana","sobrenome":"Teste","email":"ana.teste@exemplo.com","perfil":"Analista"}""");
+
+        resposta.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        resposta.Headers.Location.ShouldBeNull();
+        resposta.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe("application/problem+json");
+        (await resposta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe(DaApi);
+        var chamada = api.Chamadas.ShouldHaveSingleItem();
+        chamada.Method.ShouldBe("POST");
+        chamada.Path.ShouldBe("/api/v1/usuarios");
     }
 
     [Fact]
@@ -125,26 +177,26 @@ public sealed class RepasseTests(Infraestrutura infraestrutura)
         using var api = new ApiFalsa(200, "{}");
         await using var host = await IniciarAsync(api.Url);
         using var cliente = host.Server.CreateClient();
-        var semPapel = SessaoTeste.Cookie(host, "consulta.teste", SessaoTeste.SemHubAdmin);
+        var semPapel = SessaoTeste.Cookie(host, "sem.papel", SessaoTeste.SemPapelHub);
 
         foreach (var caminho in new[] { "/swagger/v1/swagger.json/", "/api/v1/status/" })
         {
             using var semSessao = await EnviarAsync(cliente, HttpMethod.Get, caminho, cookie: null);
-            using var semHubAdmin = await EnviarAsync(cliente, HttpMethod.Get, caminho, semPapel);
+            using var semOPapel = await EnviarAsync(cliente, HttpMethod.Get, caminho, semPapel);
 
             semSessao.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, caminho);
             semSessao.Headers.Location.ShouldBeNull(caminho);
-            semHubAdmin.StatusCode.ShouldBe(HttpStatusCode.Forbidden, caminho);
-            semHubAdmin.Headers.Location.ShouldBeNull(caminho);
+            semOPapel.StatusCode.ShouldBe(HttpStatusCode.Forbidden, caminho);
+            semOPapel.Headers.Location.ShouldBeNull(caminho);
         }
         // A página continua levando ao login do Keycloak e à página de acesso negado.
         using var paginaSemSessao = await EnviarAsync(cliente, HttpMethod.Get, "/swagger/index.html", cookie: null);
-        using var paginaSemHubAdmin = await EnviarAsync(cliente, HttpMethod.Get, "/swagger/index.html", semPapel);
+        using var paginaSemPapel = await EnviarAsync(cliente, HttpMethod.Get, "/swagger/index.html", semPapel);
 
         paginaSemSessao.StatusCode.ShouldBe(HttpStatusCode.Redirect);
         paginaSemSessao.Headers.Location.ShouldNotBeNull().GetLeftPart(UriPartial.Path).ShouldBe(infraestrutura.Keycloak.EnderecoDeAutorizacao);
-        paginaSemHubAdmin.StatusCode.ShouldBe(HttpStatusCode.Redirect);
-        paginaSemHubAdmin.Headers.Location.ShouldNotBeNull().AbsolutePath.ShouldBe("/acesso-negado");
+        paginaSemPapel.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        paginaSemPapel.Headers.Location.ShouldNotBeNull().AbsolutePath.ShouldBe("/acesso-negado");
         api.Chamadas.ShouldBeEmpty();
     }
 
@@ -158,7 +210,7 @@ public sealed class RepasseTests(Infraestrutura infraestrutura)
         await using var host = await IniciarAsync(api.Url);
         using var cliente = host.Server.CreateClient();
 
-        using var resposta = await EnviarAsync(cliente, HttpMethod.Get, caminho, SessaoTeste.Cookie(host, Admin, SessaoTeste.SoHubAdmin), csrf: csrf);
+        using var resposta = await EnviarAsync(cliente, HttpMethod.Get, caminho, SessaoTeste.Cookie(host, Admin, SessaoTeste.PapeisAdmin), csrf: csrf);
 
         resposta.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         api.Chamadas.ShouldBeEmpty();
@@ -171,7 +223,7 @@ public sealed class RepasseTests(Infraestrutura infraestrutura)
         await using var host = await IniciarAsync($"http://127.0.0.1:{porta}");
         using var cliente = host.Server.CreateClient();
 
-        using var resposta = await EnviarAsync(cliente, HttpMethod.Get, "/api/v1/status", SessaoTeste.Cookie(host, Admin, SessaoTeste.SoHubAdmin));
+        using var resposta = await EnviarAsync(cliente, HttpMethod.Get, "/api/v1/status", SessaoTeste.Cookie(host, Admin, SessaoTeste.PapeisAdmin));
 
         resposta.StatusCode.ShouldBe(HttpStatusCode.BadGateway);
         // Sem pilha nem mensagem interna: o corpo vem vazio.
@@ -186,7 +238,7 @@ public sealed class RepasseTests(Infraestrutura infraestrutura)
         await using var host = await IniciarAsync(api.Url);
         using var cliente = host.Server.CreateClient();
 
-        using var resposta = await EnviarAsync(cliente, HttpMethod.Get, "/api/v1/status", SessaoTeste.Cookie(host, Admin, SessaoTeste.SoHubAdmin));
+        using var resposta = await EnviarAsync(cliente, HttpMethod.Get, "/api/v1/status", SessaoTeste.Cookie(host, Admin, SessaoTeste.PapeisAdmin));
 
         resposta.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
         (await resposta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe(DaApi);

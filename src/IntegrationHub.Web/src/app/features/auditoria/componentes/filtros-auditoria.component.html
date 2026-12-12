@@ -1,0 +1,23 @@
+<mat-form-field class="periodo">
+  <mat-label>Período (UTC)</mat-label>
+  <mat-date-range-input [rangePicker]="calendario">
+    <input matStartDate placeholder="Início" [formField]="formulario.de" />
+    <input matEndDate placeholder="Fim" [formField]="formulario.ate" />
+  </mat-date-range-input>
+  <mat-datepicker-toggle matIconSuffix [for]="calendario" />
+  <mat-date-range-picker #calendario panelClass="calendario-auditoria" />
+</mat-form-field>
+<mat-form-field class="acao">
+  <mat-label>Ação</mat-label>
+  <select matNativeControl [formField]="formulario.acao">
+    <option value="">Todas</option>
+    @for (acao of acoes; track acao.valor) {
+      <option [value]="acao.valor">{{ acao.rotulo }}</option>
+    }
+  </select>
+</mat-form-field>
+<mat-form-field class="quem">
+  <mat-label>Quem fez</mat-label>
+  <input matInput autocomplete="off" [formField]="formulario.autor" />
+</mat-form-field>
+<button matButton type="button" (click)="limpar()">Limpar filtros</button>

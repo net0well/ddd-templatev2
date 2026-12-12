@@ -1,0 +1,42 @@
+<h2 mat-dialog-title>Editar usuário</h2>
+<form novalidate (submit)="salvar($event)">
+  <mat-dialog-content>
+    @if (falha(); as falha) {
+      <ih-aviso tipo="erro">{{ falha }}</ih-aviso>
+    }
+    <div class="linha">
+      <mat-form-field>
+        <mat-label>Nome</mat-label>
+        <input matInput autocomplete="off" [formField]="formulario.nome" />
+        @if (mensagem('nome'); as mensagem) {
+          <mat-error>{{ mensagem }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Sobrenome</mat-label>
+        <input matInput autocomplete="off" [formField]="formulario.sobrenome" />
+        @if (mensagem('sobrenome'); as mensagem) {
+          <mat-error>{{ mensagem }}</mat-error>
+        }
+      </mat-form-field>
+    </div>
+    <mat-form-field>
+      <mat-label>E-mail</mat-label>
+      <input matInput type="email" autocomplete="off" [formField]="formulario.email" />
+      @if (mensagem('email'); as mensagem) {
+        <mat-error>{{ mensagem }}</mat-error>
+      } @else {
+        <mat-hint>O e-mail é o login: mudar o e-mail muda o login.</mat-hint>
+      }
+    </mat-form-field>
+  </mat-dialog-content>
+  <mat-dialog-actions>
+    <button matButton type="button" [disabled]="formulario().submitting()" [mat-dialog-close]="false">Cancelar</button>
+    <button matButton="filled" type="submit" [disabled]="formulario().submitting()">
+      @if (formulario().submitting()) {
+        <mat-progress-spinner mode="indeterminate" diameter="16" aria-label="Salvando o usuário" />
+      }
+      <span>Salvar</span>
+    </button>
+  </mat-dialog-actions>
+</form>

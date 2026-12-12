@@ -22,7 +22,7 @@ public sealed class LogsTests(Infraestrutura infraestrutura)
             builder.UseSetting("Api:UrlBase", api.Url);
             builder.ConfigureTestServices(servicos => servicos.AddSingleton<ILoggerProvider>(logs));
         });
-        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin);
         using var cliente = host.Server.CreateClient();
         using var requisicao = new HttpRequestMessage(HttpMethod.Get, CaminhoComQuery);
         requisicao.Headers.Add(HeaderNames.Cookie, sessao);

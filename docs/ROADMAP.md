@@ -3,6 +3,10 @@
 Cada fase termina com tudo compilando, testes verdes e a documentação atualizada. Cada item com mais de um arquivo
 passa pelo fluxo de [SDD.md](SDD.md) (spec → plano → tarefas).
 
+O IntegrationHub é também um **template**: o ponto de partida bem estruturado para projetos de integração. Cada padrão
+entra com um exemplo real e completo (código, testes e documentação), sem peças especulativas; quando um recurso só
+precisa existir como referência, fica um exemplo só (como a mensageria, abaixo).
+
 ## Fase 0: Fundação e spikes
 
 - [x] Repositório: `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `BannedSymbols.txt`, `.editorconfig`
@@ -33,16 +37,18 @@ passa pelo fluxo de [SDD.md](SDD.md) (spec → plano → tarefas).
 
 ## Fase 1: Núcleo, persistência e API base
 
-- [x] `SharedKernel` (`Entity`, regras e exceções de domínio) e `Domain/Crm` (`ObjetoCrm`), com nada solto na raiz dos
-      projetos ([ADR-0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md)).
+- [x] `SharedKernel` (`Entity`, regras e exceções de domínio) e `Domain/Crm` (`ObjetoCrm`, retirado sem uso na gestão
+      de usuários; volta na Fase 3), com nada solto na raiz dos projetos
+      ([ADR-0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md)).
 - [x] `Persistence`: `IntegrationHubDbContext`, `SchemaHelper`, `LikeHelper`, factory (com as mesmas opções do runtime).
 - [x] `Api`:
-  - autenticação Keycloak, policies (`crm.leitura`, `crm.atualizacao`, `crm.sincronizacao`, `crm.exportacao` e
-    `hub.admin`), rate limit (429), CORS, forwarded headers e ProblemDetails;
+  - autenticação Keycloak, policies (os papéis por assunto da época e o `hub.admin`, trocados por `hub.analista` e
+    `hub.admin` na gestão de usuários), rate limit (429), CORS, forwarded headers e ProblemDetails;
   - versionamento e Swagger por ambiente;
   - telemetria e health checks anônimos (`/alive` e `/health`);
   - `GET /api/v1/status` ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)).
-- [x] `Application/Common`: exceções, `PagedResponse`, `RuleBuilderExtensions`, options, FluentValidation em pt-BR.
+- [x] `Application/Common`: exceções, `PagedResponse`, `RuleBuilderExtensions`, options, FluentValidation em pt-BR (o
+      que ficou sem uso saiu na gestão de usuários; cada fase recria o que precisar).
 
 ## Página de status (projeto Web)
 
@@ -85,22 +91,30 @@ Funcionalidade própria, antes da gestão de usuários ([ADR-0040](adr/0040-fron
 
 ## Gestão de usuários e permissões (app Angular e Api)
 
-Próxima funcionalidade, com as telas no app Angular e protótipo no mesmo visual.
+Funcionalidade própria, depois do front-end em Angular, com as telas no app e protótipo no mesmo visual
+([ADR-0041](adr/0041-gestao-de-usuarios-papeis-e-auditoria.md)).
 
-- [ ] Telas de usuários no app Angular, só para `hub.admin`: listar, ver, criar usuário e dar papéis, pela API de
-      administração do Keycloak com uma conta de serviço restrita ao realm; habilita o item "Usuários" do menu.
-- [ ] Bootstrap seguro do primeiro `hub.admin` em produção: na subida, se nenhum usuário do realm tiver o papel, o hub
-      cria um com o e-mail da configuração e uma senha temporária do cofre de segredos, e o Keycloak obriga a troca no
-      primeiro login. Idempotente. Nunca o `admin.teste` nem o `consulta.teste`, que ficam só no realm do dev.
-- [ ] Papéis simplificados para dois: `hub.admin` (tudo: status, Swagger, Hangfire, usuários e as operações que alteram
-      dados) e `hub.analista` (só leitura: a `/rest`, os dados de integração e a exportação de relatórios). Os papéis
-      `crm.*` saem do realm, da Api, dos testes e dos docs. A decidir no início: se o `hub.admin` inclui tudo o que o
-      `hub.analista` pode, clientes de máquina e exportação de dados pessoais.
-- [ ] Papel definitivo de cada rota da Api, do Bff e das telas do app, com a tabela de
-      [SEGURANCA.md](SEGURANCA.md#1-keycloak) refeita.
-- [ ] Análise de código morto da solução (tipos, membros, policies, options e testes sem uso, como as policies e
-      constantes `crm.*` e helpers sem chamador), com cada remoção provada pelo build e pelos testes, e os testes
-      ajustados sem perder cobertura de comportamento.
+- [x] Dois papéis: `hub.analista` (status, consultas, acompanhamento e exportações; não altera nada) e `hub.admin`,
+      composto, que inclui o `hub.analista` e dá também alterar dados, o Swagger, o Hangfire, os usuários e a auditoria.
+      Os papéis por assunto saíram do realm, da Api, do Bff, do app, dos testes e dos docs. Clientes de máquina ficam de
+      fora por enquanto.
+- [x] Papel de cada rota da Api, do Bff e das telas do app, hoje e nas Fases 2 a 4, na tabela de
+      [SEGURANCA.md](SEGURANCA.md#1-keycloak): a `/rest` e o `GET /api/v1/status` passaram ao `hub.analista`, o repasse
+      do Bff exige o `hub.analista` e deixa o papel de cada rota para a Api, e o "Acesso negado" diz o papel que falta.
+- [x] Telas de usuários no app, só para `hub.admin`: listar com busca, ver, criar com senha temporária (mostrada uma
+      vez), editar nome e e-mail, trocar o perfil, desativar, reativar, redefinir a senha e excluir, pela Admin API do
+      Keycloak com uma conta de serviço restrita (`manage-users` e `view-realm`) que só a Api tem, no projeto
+      `IntegrationHub.Identity`; travas contra tirar o próprio acesso e o último administrador ativo; o e-mail como
+      login.
+- [x] Auditoria: tabela `registros_auditoria` com cada ação na gestão de usuários (sucesso e falha), gravada pelo
+      `RegistrarAuditoriaRequest`, e a tela "Auditoria" do app, só para `hub.admin`.
+- [x] Persistência e transação automática do Wolverine em uso (schema `wolverine`), sem o RabbitMQ; a Api passa a
+      depender do PostgreSQL na subida.
+- [x] Primeiro administrador: na subida, se nenhum usuário ativo do realm tiver o `hub.admin`, a Api cria (ou reativa)
+      o do e-mail da configuração, com a senha temporária do cofre, e o Keycloak obriga a troca no primeiro login.
+      Idempotente. Nunca os usuários de teste, que ficam só no realm do dev.
+- [x] Código morto removido (papéis antigos, options, helpers e exceções sem chamador da base das Fases 2 a 4), cada
+      remoção provada pelo build e pelos testes; as próximas fases recriam o que precisarem, a partir destes docs.
 
 ## Fase 2: Conector Salesforce, consultas na hora e atualização imediata
 
@@ -110,28 +124,42 @@ Próxima funcionalidade, com as telas no app Angular e protótipo no mesmo visua
 - [ ] Ports, adapters e endpoints de leads, casos e produtos/preços (200, 404, 400 de página, 503).
 - [ ] Atualização imediata (`PATCH`) de contas, contatos e oportunidades (204, 404, 422, 503).
 - [ ] Testes de conector com WireMock (token, SOQL, escape, `PATCH`, resiliência).
+- [ ] Recriar o que saiu sem uso e a fase usa: a política de limite das rotas que gastam cota do Salesforce, a exceção
+      da recusa do Salesforce (422), as validações do CRM (`IdCrm()`, `TextoAlteravel`, limite de página) e o 503 com o
+      código do Salesforce (`ServiceUnavailableException` traduzida num `DelegatingHandler` do conector).
+- [ ] Atualização imediata gravada na auditoria, no padrão da gestão de usuários.
 - [ ] Sem health check do Salesforce: o conector não entra no `/health` nem nas dependências do `GET /api/v1/status`
       (gastaria cota de API a cada verificação); o status só o lista em `conectores`.
 
-Papéis planejados das rotas novas (os definitivos saem da gestão de usuários): consultas de leads, casos e produtos com
-`hub.analista` ou `hub.admin`; `PATCH` de contas, contatos e oportunidades com `hub.admin`.
+Papéis das rotas novas ([SEGURANCA.md](SEGURANCA.md#1-keycloak)): consultas de leads, casos e produtos com
+`hub.analista` (que o `hub.admin` inclui); `PATCH` de contas, contatos e oportunidades com `hub.admin`.
 
 ## Fase 3: Filas e sincronismo
 
+> **A reorganizar no início da fase** ([proposta](#proposta-processos-api-workers-e-scheduler)): cada sincronismo vira
+> um **job recorrente do Hangfire** (sincronismo de contas, de contatos, de oportunidades e assim por diante), rodando
+> no `Scheduler`; por isso o Hangfire sobe da Fase 4 para esta. A mensageria fica só para trabalho pesado sob demanda,
+> como os relatórios e as exportações, com um exemplo completo no `Workers`. Os itens abaixo, escritos com o
+> sincronismo pela fila, serão revistos no estudo.
+
 - [ ] `Infrastructure`: Wolverine com RabbitMQ, filas quorum, DLQ, políticas de erro, circuit breaker e consumidor único
-      nas filas de sincronismo.
-- [ ] Executável `Jobs` consumindo as filas.
+      nas filas de sincronismo (a persistência e a transação já estão em uso desde a gestão de usuários).
+- [ ] Processos separados por papel ([proposta abaixo](#proposta-processos-api-workers-e-scheduler)): `Workers`
+      consumindo as filas e o atual `Jobs` renomeado para `Scheduler`, só com o Hangfire.
 - [ ] Entidades `Conta`, `Contato`, `Oportunidade` e `ExecucaoSincronizacao`, com configurações, repositórios, queries e
-      a migration.
+      a migration; o `ObjetoCrm`, o `SincronismoOptions` e as constantes das tabelas (e do schema do Hangfire) no
+      `SchemaHelper` voltam com elas.
+- [ ] Sincronismo manual gravado na auditoria.
 - [ ] Leitura incremental nos adapters; `Sincronizar<Objetos>`, `Gravar<Objetos>Sincronizadas` e
       `ConcluirSincronizacaoDe<Objetos>`; sincronização completa.
 - [ ] Endpoints: `POST /<objeto>/sincronizacoes`, `GET /sincronizacoes`, consultas da cópia local.
 - [ ] Testes: carga inicial em páginas, alteração, exclusão, volta da lixeira, completa com registro sumido, 409,
       execução sem progresso.
-- [ ] App Angular: tela de consulta das execuções de sincronismo, habilitando o item "Sincronizações" do menu.
+- [ ] App Angular: tela de consulta das execuções de sincronismo, habilitando o item "Sincronizações" do menu (em
+      discussão: ver "Logs de erro no app" nas decisões em aberto).
 
-Papéis planejados das rotas novas: consultas da cópia local (`GET /contas`, `/contatos`, `/oportunidades`) e
-`GET /sincronizacoes` com `hub.analista` ou `hub.admin`; `POST /<objeto>/sincronizacoes` com `hub.admin`.
+Papéis das rotas novas: consultas da cópia local (`GET /contas`, `/contatos`, `/oportunidades`) e `GET /sincronizacoes`
+com `hub.analista`; `POST /<objeto>/sincronizacoes` com `hub.admin`.
 
 ## Fase 4: Lotes, exportações e jobs do Hangfire
 
@@ -145,14 +173,22 @@ Papéis planejados das rotas novas: consultas da cópia local (`GET /contas`, `/
 - [ ] Endpoints `POST /<objeto>/atualizacoes-em-lote` (Collections), `POST /<objeto>/atualizacoes-em-massa` (Bulk) e
       `GET /atualizacoes-em-lote` (com falhas).
 - [ ] Fila `enviar-atualizacao-em-lote`, `AcompanharAtualizacoesEmLoteJob`, envio interrompido e expiração.
-- [ ] `Exportacao` com a migration, `IGeradorCsv`, fila `gerar-exportacao`, endpoints e `ExpirarExportacoesJob`.
+- [ ] `Exportacao` com a migration, `IGeradorCsv`, fila `gerar-exportacao`, endpoints e `ExpirarExportacoesJob`; o
+      `AtualizacoesEmLoteOptions` e o `ExportacoesOptions` voltam com os lotes e as exportações.
+- [ ] Lotes e exportações gravados na auditoria.
 - [ ] Testes: lote por Collections e por Bulk (concluído, com falhas, rejeitado, interrompido, expirado); exportação
       (filtro, limite, download por outro usuário); painel sem sessão (login) e sem o papel (403).
-- [ ] App Angular: telas de consulta dos lotes e das exportações, habilitando os itens "Lotes" e "Exportações" do menu.
+- [ ] App Angular: tela de exportações, para pedir a exportação de dados, acompanhar e baixar o CSV, habilitando o item
+      "Exportações" do menu.
+- [ ] App Angular: tela de Lotes, habilitando o item "Lotes" do menu (mantida pelo usuário; detalhes a discutir no
+      início da Fase 3): lista com objeto, via, situação, total, processados, com falha, quem pediu e quando, e o
+      detalhe com as falhas registro a registro (`IdCrm` e mensagem do Salesforce), para quem precisa corrigir e
+      reenviar. Complementa os logs de erro: as falhas de um lote são, em geral, de negócio (um registro recusado), e
+      os logs cobrem as falhas técnicas.
 
-Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`, `GET /exportacoes` e o download) e
-`GET /atualizacoes-em-lote` com `hub.analista` ou `hub.admin`; `POST /<objeto>/atualizacoes-em-lote` e
-`/atualizacoes-em-massa` com `hub.admin`; painel do Hangfire com `hub.admin`.
+Papéis das rotas novas: exportações (`POST /<objeto>/exportacoes`, `GET /exportacoes` e o download) e
+`GET /atualizacoes-em-lote` com `hub.analista`; `POST /<objeto>/atualizacoes-em-lote` e `/atualizacoes-em-massa` com
+`hub.admin`; painel do Hangfire com `hub.admin`.
 
 ## Fase 5: Endurecimento
 
@@ -166,8 +202,11 @@ Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`,
 - [ ] CI: build, testes, testes de arquitetura, build, lint, `knip` e testes do app Angular, script idempotente de
       migrations e pacotes vulneráveis (NuGet e npm).
 - [ ] Produção: HTTPS, restrição de rede do `/hangfire` e do `/health` (só a rede interna), `AllowedHosts` com o domínio
-      real, org e usuário de integração de produção, retenção (logs, DLQ,
-      histórico do Hangfire, execuções, lotes e exportações).
+      real, org e usuário de integração de produção, retenção (logs, DLQ, histórico do Hangfire, execuções, lotes,
+      exportações e auditoria).
+- [ ] Gestão de usuários em produção: o client `integrationhub-gestao-usuarios` no Keycloak de produção, com o secret no
+      cofre e a troca periódica; o `Bootstrap:*` no cofre; a Api chamando o Keycloak pelo mesmo endereço do token (a
+      audiência da Admin API depende dele); os eventos de administração do Keycloak sem a representação do usuário.
 - [ ] Bff em produção: chaves do Data Protection compartilhadas (várias instâncias e reinício do container), cabeçalhos
       de segurança, HSTS e CSP completa (cobrindo o app e a tela do Swagger em `/swagger`, com o `frame-ancestors 'self'`
       que o app e a `/erro` já têm e a `/swagger` ainda não), `AllowedHosts` com o domínio do Bff, as
@@ -176,6 +215,18 @@ Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`,
 - [ ] Realm de produção, no mínimo: proteção contra força bruta, política de senha e tempos de sessão revisados, sem os
       usuários de teste. O "Revoke Refresh Token" fica desligado: duas abas com a mesma sessão renovam no Bff com o
       mesmo refresh token, e com ele ligado a sessão cairia.
+- [ ] Auditoria: guardar e mostrar também o login (ou o `sub`) do autor, com filtro por ele; hoje a tela mostra só o
+      nome, que o próprio autor pode trocar.
+- [ ] Primeiro administrador: tirar o `Bootstrap:*` do cofre depois do primeiro login e registrar um `Warning` com o id
+      quando a subida reativar ou promover alguém.
+- [ ] Máscara da query string nos traces: o deploy não leva as variáveis do Aspire que a desligam no dev, para a busca de
+      usuários e o filtro da auditoria não aparecerem nos spans.
+- [ ] Realm de produção: tirar do usuário a edição do próprio nome, sobrenome e e-mail no perfil de usuário, ou desligar
+      o console de conta, para ninguém trocar o próprio nome ou o login fora do hub.
+- [ ] Lista de usuários: acompanhar o custo na Admin API (até 30 chamadas por página com 1.000 usuários) quando o realm
+      crescer, e a categoria `Polly` em `Warning` no `appsettings.json` da Api.
+- [ ] Senha temporária: o diálogo lembra de entregá-la por um canal seguro, porque ela fica na área de transferência do
+      sistema (e no histórico dela, no Windows).
 - [ ] Revisão de segurança e de dados pessoais.
 
 ## Definição de pronto (qualquer tarefa)
@@ -187,11 +238,142 @@ Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`,
 - Tabela nova declarada no `SchemaHelper`, com mapeamento em `Configurations/`.
 - Migration gerada quando muda o banco, e nunca aplicada fora do ambiente local.
 - Nenhuma chamada nova ao Salesforce sem pensar no custo de cota.
-- Toda rota nova ou alterada (Api, Bff ou tela do app) com a policy do papel que exige, o papel no realm e na tabela do
-  [SEGURANCA.md](SEGURANCA.md#1-keycloak), e teste de 401 e 403.
+- Toda rota nova ou alterada (Api, Bff ou tela do app) com a policy do papel que exige (`hub.analista` ou `hub.admin`), na
+  tabela do [SEGURANCA.md](SEGURANCA.md#1-keycloak), e teste de 401 e 403.
+- Ação que muda dado a pedido de uma pessoa gravada na auditoria.
 - Mudança no front-end com o build, o lint, o `knip` e os testes do Angular verdes, sem warnings.
 - [Checklist de revisão](GUIA-DE-IMPLEMENTACAO.md#12-checklist-de-revisão) cumprido.
 - Documentação e ADR atualizados quando a decisão muda.
+
+## Proposta: processos Api, Workers e Scheduler
+
+Decidido pelo usuário para o início da Fase 3, com estudo antes (detalhes viram ADR, revendo o ADR-0003):
+
+| Processo | Papel | Não faz |
+|---|---|---|
+| `IntegrationHub.Api` | Só HTTP: recebe a requisição, executa o comando (ou responde a consulta) e, quando precisa, publica na fila | Consumir fila, rodar job |
+| `IntegrationHub.Workers` (novo) | Escuta as filas do RabbitMQ e processa as mensagens (sincronismo, lotes, exportações) | Atender HTTP, agendar job |
+| `IntegrationHub.Scheduler` (o atual `Jobs`, renomeado) | Só o Hangfire: jobs em segundo plano, sobretudo os recorrentes (a função principal); um job pode publicar na fila | Consumir fila, atender HTTP |
+
+**Papel de cada um no trabalho em segundo plano** (decidido pelo usuário):
+
+- **Sincronismo por job recorrente do Hangfire:** um job por objeto (sincronismo de contas, de contatos, de
+  oportunidades e assim por diante), no `Scheduler`, que faz o trabalho ele mesmo, sem passar pela fila. O job é fino:
+  chama o handler da `Application` pelo mediator, e a lógica fica lá.
+- **Mensageria só para trabalho pesado sob demanda,** como relatórios e exportações: a Api publica, o `Workers`
+  processa. Como o projeto é um template, basta um exemplo completo (a exportação), sem pôr fila em tudo.
+
+**A estudar antes** (com o MCP do Microsoft Learn para o .NET e a documentação oficial do Wolverine e do Hangfire):
+
+- **Nome:** `Scheduler`, escolhido pelo usuário; `Hangfire` foi descartado porque o namespace `IntegrationHub.Hangfire`
+  esconderia o do pacote (`Hangfire.X` apontaria para o projeto).
+- **Mensagens sem projeto de contratos** (decidido pelo usuário): os comandos (`<Acao>Command`) continuam na
+  `Application` (`Commands/<Assunto>/<Acao>/`), que a Api, o `Scheduler` e o `Workers` referenciam. A estudar: onde
+  ficam os handlers das filas e como configurar as rotas para a Api e o `Scheduler` publicarem na fila em vez de
+  executar na hora, já que o Wolverine encontra o handler no próprio processo.
+- **Wolverine em cada processo:** a Api e o Hangfire só enviam (outbox no PostgreSQL); o `Workers` só escuta. Conferir
+  como desligar os listeners na Api e no Hangfire e como garantir o consumidor único das filas de sincronismo com mais
+  de uma instância do `Workers` (single active consumer do RabbitMQ).
+- **Sincronismo no Hangfire:** um job por objeto sem duas execuções ao mesmo tempo (o `DisableConcurrentExecution` ou
+  um lock próprio, no lugar do consumidor único da fila); job longo com o tempo de invisibilidade do armazenamento no
+  PostgreSQL (para outra instância não pegar o mesmo job no meio); o sincronismo manual
+  (`POST /<objeto>/sincronizacoes`) enfileirando um job do Hangfire pela Api, que só usa o cliente do armazenamento,
+  sem servidor; e o que muda no `DOMINIO.md` §2, no ADR-0006 (filas de comando) e no ADR-0020.
+- **Lotes:** job em segundo plano do Hangfire (como o acompanhamento do Bulk, que já é job) ou fila; a recomendação
+  inicial é o Hangfire, deixando a fila só no exemplo da exportação.
+- **Transporte da fila do exemplo:** RabbitMQ (ADR-0006, já no AppHost) ou o transporte do Wolverine no próprio
+  PostgreSQL, que dispensa um serviço a mais num template.
+- **Hangfire:** servidor só no processo dele; o painel no Bff (Fase 4) só com o armazenamento; registro dos jobs
+  recorrentes na subida; várias instâncias sem rodar o mesmo job duas vezes.
+- **AppHost e status:** os três processos no Aspire, com `WaitFor` do banco e do RabbitMQ; se a `/rest` mostra se o
+  `Workers` e o Hangfire estão de pé.
+- **Testes de arquitetura:** a Api não referencia o `Workers` nem o Hangfire; o `Workers` não tem controller; os jobs só
+  enviam comandos.
+
+## Proposta: logs de erro no app (integração e aplicação)
+
+Proposta para discutir no início da Fase 3. O app continua como ponto central de status, com os caminhos para o
+Hangfire, o Swagger e o Grafana, e passa a mostrar os erros: quando algo dá errado, a falha fica registrada com
+detalhes, para o analista não precisar abrir o Grafana ou o Hangfire, mas com os links para eles. O objetivo é ninguém
+precisar entrar no servidor nem abrir os logs da Api ou do contêiner para saber se aconteceu algum erro: o problema
+aparece no app, com o detalhe e a origem.
+
+Cobre dois tipos de problema, que podem ficar juntos ou separados (a decidir junto com o usuário):
+
+- **integração:** falhas ao falar com um sistema externo (Salesforce hoje, outros conectores amanhã);
+- **aplicação:** qualquer erro do próprio hub (exceção não tratada na Api, no Jobs ou no Bff, mensagem que vai para a
+  DLQ, job do Hangfire que falha, erro de configuração na subida).
+
+Com isso, a tela de Sincronizações talvez não seja necessária; as de Exportações e Lotes ficam. O
+acompanhamento dos jobs fica no painel do Hangfire.
+
+**Pesquisa antes da Fase 3**, para escolher a melhor forma junto com o usuário, sempre com pacote não comercial e
+sem dado pessoal:
+
+- uma tabela ou duas (integração e aplicação), e o que cada uma guarda;
+- como capturar sem `catch` espalhado: middleware e políticas de erro do Wolverine, `IExceptionHandler` do ASP.NET Core,
+  filtro do Hangfire, `DelegatingHandler`, ou um provedor de `ILogger` que grava só `Error` e acima no banco;
+- gravar pelo próprio hub ou reaproveitar o que a Fase 5 já traz (OpenTelemetry com Loki e Grafana, alertas) e mostrar
+  no app só um resumo com o link;
+- ferramentas de rastreio de erros auto-hospedadas e livres (por exemplo, compatíveis com o protocolo do Sentry) frente
+  a uma tabela própria: custo de operar, agrupamento de erros repetidos, alertas;
+- como agrupar o mesmo erro repetido (contagem e última ocorrência, em vez de mil linhas iguais);
+- desempenho: gravação assíncrona, sem atrasar a requisição nem derrubar o processo se o banco do log falhar.
+- padrões de projeto que deixem a captura limpa, num lugar só e fácil de testar, comparando:
+  - **Decorator** nos ports dos conectores (`ICrm*Port` e os próximos), registrado pelo `Decorate` do Scrutor, que já
+    está no projeto: envolve cada chamada ao conector e sabe a origem (conector, port e método) sem tocar no adapter;
+  - **Chain of Responsibility** no pipeline do `HttpClient` (`DelegatingHandler`), para o que é HTTP (status, rota,
+    duração, novas tentativas);
+  - **Middleware/Pipeline** do Wolverine nos handlers e nas filas;
+  - interceptadores e proxies dinâmicos (AOP), só para registrar por que ficariam de fora, se ficarem;
+  - logging de alto desempenho do .NET (`LoggerMessage` gerado em compilação) para a parte que vai ao `ILogger`.
+
+**Captura num ponto só, sem `catch` espalhado:**
+
+| Onde a falha acontece | Quem registra |
+|---|---|
+| Handler de mediator ou de fila (inclusive a mensagem que vai para a DLQ) | Middleware do Wolverine |
+| Chamada HTTP de saída de qualquer conector (hoje Salesforce e Keycloak) | Um `DelegatingHandler` comum, registrado no `HttpClient` de cada conector com o nome dele |
+| Requisição que falha na Api | Tratamento central de exceções (o mesmo que monta o ProblemDetails) |
+| Job do Hangfire | Filtro do Hangfire |
+| Exceção não tratada no Bff ou erro na subida de um processo | Tratamento central de exceções do processo |
+
+**Serve a qualquer conector.** Hoje só existe o Salesforce, mas a tabela, as categorias e a captura não citam nenhum
+sistema: um conector novo grava no mesmo log só por registrar o `DelegatingHandler` comum e usar os handlers do
+Wolverine, sem migration nem tela nova, e aparece no filtro "Sistema" assim que registrar a primeira falha. Um teste de
+arquitetura confere que todo `HttpClient` de conector tem o handler do log.
+
+**Campos de cada registro** (estruturados, para filtrar e agrupar):
+
+| Grupo | Campos | Exemplo |
+|---|---|---|
+| Quando e gravidade | `Quando` (UTC), `Nivel` | `Erro`, `Aviso` |
+| Origem | `Processo`, `Camada`, `Componente`, `Operacao` | `Jobs` · `Connectors.Salesforce` · `SalesforceContaAdapter` · `LerContasAlteradas` |
+| Sistema externo | `Sistema` (nome do conector, texto livre, não uma lista fixa) | `Salesforce`, `Keycloak`, um conector futuro, nenhum |
+| Assunto | `Objeto`, `Referencia` (execução, lote ou exportação) e `IdExterno` (id do registro no sistema de origem) | `Conta` · lote `0193a5d0-...` · `001...` |
+| Falha | `Categoria`, `Codigo`, `Mensagem` (sem dado pessoal), `TipoExcecao` | `Indisponivel`, `RejeitadoPeloSistema`, `LimiteDeApi`, `Timeout`, `Validacao`, `Autenticacao`, `ErroInterno` |
+| HTTP | `Metodo`, `Rota` (modelo, sem valores), `StatusHttp`, `DuracaoMs` | `PATCH` · `sobjects/Account/{id}` · `503` · `5012` |
+| Mensageria | `Fila`, `MensagemId`, `Tentativa` e `TotalTentativas`, `FoiParaDlq` | `sincronizar-contas` · `3/3` · sim |
+| Rastreio | `TraceId`, `JobHangfireId`, `VersaoAplicacao` | link para o Grafana e para o job no Hangfire |
+
+**Tela de erros:** do mais recente ao mais antigo, com o tipo (integração ou aplicação) quando ficarem juntos, com filtros por período, nível, processo, camada,
+componente, sistema, objeto, categoria e status HTTP, e o detalhe de cada registro com os links. Exemplo de leitura:
+"Jobs › Connectors.Salesforce › SalesforceContaAdapter: 503 do Salesforce ao ler contas alteradas, 3ª tentativa,
+foi para a DLQ".
+
+**Limpeza:** um job do Hangfire, uma vez por dia, apaga os registros com mais de 90 dias, para a tabela não crescer
+sem limite (prazo definido pelo usuário; configurável).
+
+**A discutir:**
+
+- o Hangfire mostra só o disparo: o `SincronizarCrmJob` só enfileira, a leitura roda na fila do Wolverine e o
+  sincronismo manual nem passa pelo Hangfire, então o resultado de cada execução depende do log;
+- o painel do Hangfire e o Grafana são só `hub.admin`; o papel da tela (o analista vê, mas os links são do admin);
+- o que entra (só falhas ou também avisos);
+- novas tentativas: uma linha por tentativa ou só a falha final;
+- gravação fora da transação que falhou, senão o registro some junto com o rollback;
+- detalhe sem corpo, SOQL, CSV ou JSON enviado, como nos logs;
+- as entidades `ExecucaoSincronizacao`, `AtualizacaoEmLote` e `Exportacao` continuam sustentando a Api e as regras.
 
 ## Decisões em aberto
 
@@ -205,7 +387,7 @@ Papéis planejados das rotas novas: exportações (`POST /<objeto>/exportacoes`,
 | Tabelas do Wolverine e do Hangfire em produção: criadas na subida (exige permissão de DDL) ou por script aplicado pelo pipeline | Fase 5 |
 | Org Salesforce de produção e quem administra o usuário de integração | Antes da Fase 5 |
 | Como o Bff registra o armazenamento do Hangfire sem referenciar o `Infrastructure` (o Bff não referencia nenhum projeto de `src/`) | Fase 4, antes do painel |
-| Auditoria das integrações: tabela única (quem - `sub` -, quando, ação, objeto, `IdCrm`, resultado e `traceId`, sem valores de campos pessoais), gravada pela atualização imediata, pelos lotes, pelo sincronismo manual, pelas exportações e pela gestão de usuários (criar usuário, dar e tirar papel), com a tela "Administração › Auditoria" no app só para `hub.admin` e a retenção definida na Fase 5; hoje só a `AtualizacaoEmLote` e a `Exportacao` guardam quem pediu, o sincronismo manual e a atualização imediata não guardam, e o sincronismo agendado é registrado na `ExecucaoSincronizacao` (gatilho `Agendado`, totais, erro e horários) | No início da gestão de usuários |
+| **Logs de erro no app** (integração e aplicação): pesquisa, forma final das tabelas, da captura e da tela ([proposta acima](#proposta-logs-de-erro-no-app-integração-e-aplicação)) e se a tela de Sincronizações deixa de existir | Início da Fase 3 |
 | Plataforma de deploy (containers, Kubernetes, nuvem) | Fase 5 |
 | RabbitMQ em produção: gerenciado (CloudAMQP, Amazon MQ), Kubernetes (Cluster Operator) ou VMs; cluster de 3 nós ou nó único | Fase 5, junto com o deploy |
 | Grafana auto-hospedado ou Grafana Cloud | Fase 5 |

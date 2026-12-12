@@ -3,13 +3,17 @@ using Microsoft.Extensions.Logging;
 
 namespace IntegrationHub.IntegrationTests.Api;
 
-// Guarda o texto de cada log Information ou acima: mensagem, propriedades, escopos e exceção.
+// Guarda o texto de cada log Information ou acima: mensagem, propriedades, escopos e exceção. Os de Error ou acima
+// também ficam em Erros.
 public sealed class ColetorLogs : ILoggerProvider, ISupportExternalScope
 {
     private readonly ConcurrentQueue<string> _registros = new();
+    private readonly ConcurrentQueue<string> _erros = new();
     private IExternalScopeProvider? _escopos;
 
     public IReadOnlyCollection<string> Registros => _registros;
+
+    public IReadOnlyCollection<string> Erros => _erros;
 
     public ILogger CreateLogger(string categoryName) => new Logger(categoryName, this);
 
@@ -38,7 +42,10 @@ public sealed class ColetorLogs : ILoggerProvider, ISupportExternalScope
             if (exception is not null)
                 partes.Add(exception.ToString());
 
-            coletor._registros.Enqueue(string.Join(" | ", partes));
+            var texto = string.Join(" | ", partes);
+            coletor._registros.Enqueue(texto);
+            if (logLevel >= LogLevel.Error)
+                coletor._erros.Enqueue(texto);
         }
 
         private static string Texto(object? escopo) => escopo is IEnumerable<KeyValuePair<string, object?>> valores

@@ -25,7 +25,7 @@ public sealed class SessaoEndpointsTests(Infraestrutura infraestrutura)
             builder.UseSetting("Status:IntervaloDeAtualizacao", "00:01:30");
         });
 
-        var resposta = await PedirAsync(host, SessaoTeste.Cookie(host, "admin.teste", ["hub.admin", "crm.leitura"]), 200);
+        var resposta = await PedirAsync(host, SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin), 200);
         using var json = JsonDocument.Parse(await resposta.ReadAsTextAsync());
         var sessao = json.RootElement;
 
@@ -33,7 +33,7 @@ public sealed class SessaoEndpointsTests(Infraestrutura infraestrutura)
         sessao.EnumerateObject().Select(campo => campo.Name)
             .ShouldBe(["login", "papeis", "ambiente", "intervaloDeAtualizacaoSegundos", "tokenAntiforgery", "links"]);
         sessao.GetProperty("login").GetString().ShouldBe("admin.teste");
-        sessao.GetProperty("papeis").EnumerateArray().Select(papel => papel.GetString()).ShouldBe(["hub.admin", "crm.leitura"]);
+        sessao.GetProperty("papeis").EnumerateArray().Select(papel => papel.GetString()).ShouldBe(["hub.admin", "hub.analista"]);
         sessao.GetProperty("ambiente").GetString().ShouldBe("Production");
         sessao.GetProperty("intervaloDeAtualizacaoSegundos").GetInt32().ShouldBe(90);
     }
@@ -42,7 +42,7 @@ public sealed class SessaoEndpointsTests(Infraestrutura infraestrutura)
     public async Task DeveDevolverOTokenAntiforgeryDoLogout_QuandoHouverSessao()
     {
         await using var host = await BffTeste.IniciarAsync(infraestrutura);
-        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin);
 
         var resposta = await PedirAsync(host, sessao, 200);
         using var json = JsonDocument.Parse(await resposta.ReadAsTextAsync());
@@ -76,8 +76,8 @@ public sealed class SessaoEndpointsTests(Infraestrutura infraestrutura)
             builder.UseSetting("Observabilidade:Links:1:Url", "https://grafana.exemplo.com");
         });
 
-        var doAdmin = await LinksAsync(host, SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin));
-        var semHubAdmin = await LinksAsync(host, SessaoTeste.Cookie(host, "consulta.teste", SessaoTeste.SemHubAdmin));
+        var doAdmin = await LinksAsync(host, SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin));
+        var semHubAdmin = await LinksAsync(host, SessaoTeste.Cookie(host, "consulta.teste", SessaoTeste.PapeisAnalista));
 
         doAdmin.ShouldBe([("Painel do Aspire", "https://localhost:17044"), ("Grafana", "https://grafana.exemplo.com")]);
         // Sem o papel, só o nome: o menu mostra o link desabilitado e sem endereço.
@@ -115,8 +115,8 @@ public sealed class SessaoEndpointsTests(Infraestrutura infraestrutura)
         await using var host = await BffTeste.IniciarAsync(infraestrutura, builder =>
             builder.UseSetting("Observabilidade:Links:0:Url", "https://localhost:17044/login?t=" + TokenDoPainel));
 
-        var semHubAdmin = await PedirAsync(host, SessaoTeste.Cookie(host, "consulta.teste", SessaoTeste.SemHubAdmin), 200);
-        var doAdmin = await PedirAsync(host, SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin), 200);
+        var semHubAdmin = await PedirAsync(host, SessaoTeste.Cookie(host, "consulta.teste", SessaoTeste.PapeisAnalista), 200);
+        var doAdmin = await PedirAsync(host, SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin), 200);
 
         var respostaSemHubAdmin = await TudoAsync(semHubAdmin);
         foreach (var proibido in new[] { SessaoTeste.AccessToken, SessaoTeste.RefreshToken, SessaoTeste.IdToken, TokenDoPainel, "17044", "localhost" })
