@@ -53,7 +53,8 @@ Até aqui, o Wolverine da Api só tinha a validação e a descoberta de handlers
     que o Keycloak cria sozinho não resolve na importação do realm;
   - token em cache na memória da Api (`HybridCache`, sem cache distribuído, 4 min, abaixo dos 5 do access token); o 401
     da Admin API descarta o token e repete a chamada uma vez;
-  - o adapter só lê e mexe nos papéis `hub.admin` e `hub.analista`.
+  - o adapter só mexe nos papéis `hub.admin` e `hub.analista`; do `realm-management`, só lê os papéis efetivos de cada
+    usuário.
 - **Projeto `IntegrationHub.Identity`:** o port `IUsuarioPort` fica na Application, e o adapter `KeycloakUsuarioAdapter`
   num projeto próprio, referenciado só pela Api, com a estrutura de um conector (Adapters, Authentication, Http, Options,
   ExternalModels, Mappers) e sem pacote de banco nem de web. Complementa o
@@ -71,12 +72,15 @@ Até aqui, o Wolverine da Api só tinha a validação e a descoberta de handlers
   ao mesmo tempo podem deixar o realm sem `hub.admin` ativo; o primeiro administrador da subida seguinte recria o acesso.
 - **Administradores do Keycloak:** o hub não altera quem tem algum papel do client `realm-management`. Editar, trocar o
   perfil, desativar, reativar, redefinir a senha e excluir respondem 422 `usuarios.administrador_keycloak` ("Não é
-  possível alterar um administrador do Keycloak pelo hub.") antes de qualquer escrita no Keycloak, e a tentativa vai para
-  a auditoria como `Falha`. O detalhe no app mostra os dados sem ações, com o aviso de usar o console do Keycloak. O
-  adapter lê os papéis do realm e dos clients numa chamada só (`GET users/{id}/role-mappings`), e conta só o papel
-  direto: o realm não dá papel do `realm-management` por grupo nem por papel composto. Sem a recusa, um `hub.admin`
-  redefiniria a senha de um operador do Keycloak e entraria no console de administração com a conta dele, fora das
-  travas e da auditoria.
+  possível alterar um administrador do Keycloak pelo hub.") antes de qualquer escrita no Keycloak, e a tentativa vai
+  para a auditoria como `Falha`. O detalhe no app mostra os dados sem ações, com o aviso de usar o console do Keycloak.
+  Vale o papel efetivo: direto, por grupo ou por papel composto. O adapter lê os papéis diretos do realm (o perfil) em
+  `GET users/{id}/role-mappings` e os efetivos do `realm-management` em
+  `GET users/{id}/role-mappings/clients/{id-do-client}/composite`. A conta de serviço não ganhou permissão para isso:
+  ela não lista os clients, então o id do `realm-management` sai dos papéis diretos dela (`clientMappings`). A conta é
+  achada pelo username `service-account-integrationhub-gestao-usuarios`, e o id fica em cache por uma hora. Sem esse
+  id, a leitura do usuário falha e a ação não passa. Sem a recusa, um `hub.admin` redefiniria a senha de um operador do
+  Keycloak e entraria no console de administração com a conta dele, fora das travas e da auditoria.
 - **Senha temporária:** gerada pelo hub (16 caracteres, gerador criptográfico), devolvida uma única vez ao administrador;
   o Keycloak obriga a troca no primeiro login. Nunca vai para log, auditoria, banco ou mensagem de erro, e os DTOs que a
   levam têm um `ToString()` sem ela.
@@ -167,6 +171,7 @@ esgotadas, um `Warning`, e a Api segue no ar.
   ainda dá papéis de administração do Keycloak que continuam depois da troca do segredo (`SEGURANCA.md` §8). O segredo
   fica no cofre e é trocado periodicamente;
 - um administrador do Keycloak que estiver no realm do hub só é alterado pelo console do Keycloak;
+- ler um usuário custa uma chamada a mais à Admin API (os papéis efetivos do `realm-management`);
 - o `view-realm` lê a configuração do realm, além dos papéis;
 - a auditoria guarda dado pessoal (nome e e-mail do autor e do alvo) sem prazo até a Fase 5; só o `hub.admin` a lê;
 - com o banco fora logo depois do sucesso no Keycloak, a ação acontece sem registro; o 500 registra um `Error` com a ação

@@ -63,11 +63,14 @@ atribuível pela gestão de usuários do app.
   exclui o último `hub.admin` ativo (422). As travas olham o Keycloak na hora de cada ação.
   **Limite aceito:** duas ações de dois administradores ao mesmo tempo podem deixar o realm sem `hub.admin` ativo; o
   primeiro administrador da subida seguinte recria o acesso.
-- **Administradores do Keycloak:** o hub não altera quem tem algum papel do client `realm-management`. As ações sobre
-  ele respondem 422 `usuarios.administrador_keycloak` antes de qualquer escrita no Keycloak e gravam a tentativa como
-  `Falha` na auditoria; o detalhe no app mostra o usuário sem ações, com o aviso de usar o console do Keycloak. Conta só
-  o papel direto (o adapter lê `GET users/{id}/role-mappings`): no realm, papel de administração não se dá por grupo nem
-  por papel composto. Quem administra o Keycloak fica no realm `master`, não no `integrationhub`.
+- **Administradores do Keycloak:** o hub não altera quem tem algum papel efetivo do client `realm-management`: direto,
+  por grupo ou por papel composto. As ações sobre ele respondem 422 `usuarios.administrador_keycloak` antes de qualquer
+  escrita no Keycloak e gravam a tentativa como `Falha` na auditoria; o detalhe no app mostra o usuário sem ações, com o
+  aviso de usar o console do Keycloak. O adapter lê os papéis efetivos em
+  `GET users/{id}/role-mappings/clients/{id-do-client}/composite`, sem permissão nova: a conta de serviço não lista os
+  clients, então o id do `realm-management` sai dos papéis diretos dela (guardado em cache por uma hora). Se esse id não
+  for achado, a leitura do usuário falha (500, com `Falha` na auditoria) e nenhuma ação passa como se o alvo não
+  administrasse o Keycloak. Quem administra o Keycloak fica no realm `master`, não no `integrationhub`.
 - **Senha temporária:** 16 caracteres de um gerador criptográfico, com troca obrigatória no primeiro login, devolvida uma
   única vez no corpo do 201 (criar) ou do 200 (redefinir). Nunca vai para log, auditoria, banco nem mensagem de erro.
 - **Sessões:** trocar o perfil, desativar e redefinir a senha encerram as sessões do usuário no Keycloak; o token que o
