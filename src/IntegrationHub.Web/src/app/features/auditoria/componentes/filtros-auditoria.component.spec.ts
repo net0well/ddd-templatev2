@@ -158,6 +158,15 @@ describe('FiltrosAuditoriaComponent', () => {
     expect(emitidos().slice(1)).toEqual([{ ...filtroPadrao, de: '2026-12-02T00:00:00Z', ate: '2026-12-09T00:00:00Z' }]);
   });
 
+  // A classe leva o verde discreto do tema à faixa do intervalo (estilo global, porque o calendário abre fora da página).
+  it('deve abrir o calendario com a classe do estilo da auditoria', async () => {
+    await montar();
+
+    await (await periodo()).openCalendar();
+
+    expect(document.querySelector('.cdk-overlay-pane mat-calendar.calendario-auditoria')).not.toBeNull();
+  });
+
   it('deve voltar ao padrao ao limpar os filtros', async () => {
     await montar();
     await escolherAcao('Excluir');

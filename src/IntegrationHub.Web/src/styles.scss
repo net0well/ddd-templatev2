@@ -356,3 +356,13 @@ code {
     text-decoration: underline;
   }
 }
+
+// Calendário do período da auditoria: abre fora da página, então o estilo fica aqui, só para a classe que o seletor
+// do período dá ao calendário. A faixa do intervalo usa o verde discreto do tema, e não o verde-claro do Material.
+.calendario-auditoria {
+  @include mat.datepicker-overrides(
+    (
+      calendar-date-in-range-state-background-color: color-mix(in srgb, var(--ih-primaria) 14%, var(--ih-superficie)),
+    )
+  );
+}
