@@ -176,7 +176,7 @@ public sealed class RealmImportadoTests(KeycloakTeste keycloak) : IClassFixture<
 
     // O adapter do hub, só com as permissões da conta de serviço, vê como administrador do Keycloak quem tem papel do
     // realm-management por grupo ou por papel composto. O grupo e o papel composto são criados pelo administrador do
-    // Keycloak: a conta de serviço não pode.
+    // Keycloak, porque a conta de serviço não pode criar papel composto.
     [Fact]
     public async Task DeveMarcarAdministradorDoKeycloakPorGrupoEPorPapelComposto_QuandoOAdapterLerNoKeycloak()
     {
