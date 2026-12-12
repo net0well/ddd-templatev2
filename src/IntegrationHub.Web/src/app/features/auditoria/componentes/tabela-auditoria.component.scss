@@ -9,9 +9,18 @@
 }
 
 .mat-column-quando,
-.mat-column-quem,
 .mat-column-acao {
   white-space: nowrap;
+}
+
+// O autor e o e-mail do alvo quebram a linha quando são longos, para a tabela caber no painel sem esconder o traceId;
+// o alvo guarda uma largura mínima para o e-mail não virar uma coluna de poucas letras.
+.mat-column-alvo {
+  min-width: 160px;
+
+  .detalhe {
+    overflow-wrap: anywhere;
+  }
 }
 
 .mat-column-quando {

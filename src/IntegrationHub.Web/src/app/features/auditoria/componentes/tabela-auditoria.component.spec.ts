@@ -115,4 +115,16 @@ describe('TabelaAuditoriaComponent', () => {
 
     expect((await celulas(tabela))[0].slice(3)).toEqual(['—', 'Falha', '—']);
   });
+  // Nomes e e-mails longos (como "Primeiro Administrador" e "admin.teste@integrationhub.local") quebram a linha, e a
+  // tabela cabe no painel em 1440 px sem esconder o traceId.
+  it('deve deixar o autor e o e-mail do alvo quebrarem a linha', async () => {
+    await mostrar([{ ...troca, autorNome: 'Primeiro Administrador', alvoEmail: 'admin.teste@integrationhub.local' }]);
+    const tela = fixture.nativeElement as HTMLElement;
+
+    const quem = getComputedStyle(tela.querySelector('td.mat-column-quem') as HTMLElement);
+    const email = getComputedStyle(tela.querySelector('td.mat-column-alvo .detalhe') as HTMLElement);
+
+    expect(quem.whiteSpace).not.toBe('nowrap');
+    expect(email.overflowWrap).toBe('anywhere');
+  });
 });
