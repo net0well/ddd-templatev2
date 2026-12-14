@@ -13,6 +13,7 @@ public sealed class ValidacaoAtualizacaoTests(Infraestrutura infraestrutura)
 {
     private const string MensagemSemCampo = "Informe pelo menos um campo para atualizar.";
     private const string MensagemIdCrm = "Informe um ID do Salesforce com 18 caracteres.";
+    private const string MensagemEmail = "Informe um e-mail válido.";
 
     // Cada campo de texto de cada rota: o nome no corpo, o nome na mensagem e o tamanho do campo no Salesforce.
     private static readonly CampoTexto[] CamposTexto =
@@ -21,6 +22,9 @@ public sealed class ValidacaoAtualizacaoTests(Infraestrutura infraestrutura)
         new($"/api/v1/contas/{IdConta}", "telefone", "Telefone", 40),
         new($"/api/v1/contas/{IdConta}", "site", "Site", 255),
         new($"/api/v1/contas/{IdConta}", "setor", "Setor", 255),
+        new($"/api/v1/contatos/{IdContato}", "email", "Email", 80),
+        new($"/api/v1/contatos/{IdContato}", "telefone", "Telefone", 40),
+        new($"/api/v1/contatos/{IdContato}", "cargo", "Cargo", 128),
     ];
 
     private int _usuarios;
@@ -108,7 +112,7 @@ public sealed class ValidacaoAtualizacaoTests(Infraestrutura infraestrutura)
         var campos = new List<string>();
         foreach (var campo in CamposTexto)
         {
-            var problema = await ProblemaAsync(host, campo.Url, Corpo(campo.Nome, Texto(campo.Tamanho + 1)));
+            var problema = await ProblemaAsync(host, campo.Url, Corpo(campo.Nome, Texto(campo, campo.Tamanho + 1)));
             var erro = problema.GetProperty("errors").EnumerateObject().ShouldHaveSingleItem();
             var mensagem = erro.Value.EnumerateArray().ShouldHaveSingleItem().GetString();
             campos.Add($"{campo.Url} {erro.Name}: {mensagem!.Contains(campo.Tamanho.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)}");
@@ -120,10 +124,25 @@ public sealed class ValidacaoAtualizacaoTests(Infraestrutura infraestrutura)
         // O tamanho exato do campo passa e vai ao Salesforce.
         var exatos = new List<int>();
         foreach (var campo in CamposTexto)
-            exatos.Add(await StatusAsync(host, campo.Url, Corpo(campo.Nome, Texto(campo.Tamanho))));
+            exatos.Add(await StatusAsync(host, campo.Url, Corpo(campo.Nome, Texto(campo, campo.Tamanho))));
 
         exatos.ShouldAllBe(status => status == 204);
         salesforce.ChamadasApi().Count.ShouldBe(CamposTexto.Length);
+    }
+
+    [Fact]
+    public async Task DeveResponder400NoCampoEmailSemChamarOSalesforce_QuandoOEmailForInvalido()
+    {
+        using var salesforce = new SalesforceFalso();
+        await using var host = await AppTeste.IniciarAsync(infraestrutura, salesforce.Configurar);
+        string[] invalidos = ["nao-e-um-email", "contato@", "@example.com", "contato teste@example.com", "contato@@example.com"];
+
+        var erros = new List<string>();
+        foreach (var email in invalidos)
+            erros.Add($"{email}: {await ErrosAsync(host, $"/api/v1/contatos/{IdContato}", Corpo("email", email))}");
+
+        erros.ShouldBe(invalidos.Select(email => $"{email}: email={MensagemEmail}"));
+        salesforce.Chamadas().ShouldBeEmpty();
     }
 
     [Fact]
@@ -151,7 +170,9 @@ public sealed class ValidacaoAtualizacaoTests(Infraestrutura infraestrutura)
 
     private static string Corpo(string campo, string valor) => JsonSerializer.Serialize(new Dictionary<string, string> { [campo] = valor });
 
-    private static string Texto(int tamanho) => new('a', tamanho);
+    // Um texto com o tamanho pedido; no e-mail, um e-mail válido com esse tamanho.
+    private static string Texto(CampoTexto campo, int tamanho) =>
+        campo.Nome == "email" ? $"{new string('a', 40)}@{new string('b', tamanho - 45)}.com" : new string('a', tamanho);
 
     // Os erros do 400 como "campo=mensagem; campo=mensagem".
     private async Task<string> ErrosAsync(IAlbaHost host, string url, string corpo)

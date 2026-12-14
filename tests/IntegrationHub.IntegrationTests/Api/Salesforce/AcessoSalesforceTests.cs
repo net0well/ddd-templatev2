@@ -31,6 +31,7 @@ public sealed class AcessoSalesforceTests(Infraestrutura infraestrutura)
     private static readonly string[] Atualizacoes =
     [
         "PATCH api/v{version:apiVersion}/contas/{idCrm}",
+        "PATCH api/v{version:apiVersion}/contatos/{idCrm}",
     ];
 
     [Fact]

@@ -11,12 +11,17 @@ public static class AtualizacoesSalesforceTeste
     public const string AutorId = ConsultasSalesforceTeste.AutorId;
     public const string AutorNome = "Admin Teste";
     public const string IdConta = "001gL00002ICAD7QAP";
+    public const string IdContato = "003gL00001MkfZGQAZ";
 
     public static readonly Atualizacao[] Todas =
     [
         new($"/api/v1/contas/{IdConta}", "/api/v1/contas/001gL00002ICAD7", new { nome = "Conta Teste", telefone = "+55 11 5555-0100" },
             "Conta", IdConta, $"sobjects/Account/{IdConta}", """{"Name":"Conta Teste","Phone":"+55 11 5555-0100"}""", "nome,telefone",
             "contas.conta_nao_encontrada", "Conta não encontrada no Salesforce.", ["nome", "telefone", "site", "setor"]),
+        new($"/api/v1/contatos/{IdContato}", "/api/v1/contatos/003gL00001MkfZG",
+            new { email = "contato.teste@example.com", cargo = "Gerente de Compras" }, "Contato", IdContato, $"sobjects/Contact/{IdContato}",
+            """{"Email":"contato.teste@example.com","Title":"Gerente de Compras"}""", "email,cargo",
+            "contatos.contato_nao_encontrado", "Contato não encontrado no Salesforce.", ["email", "telefone", "cargo"]),
     ];
 
     public static string TokenAdmin(string sub = AutorId) =>

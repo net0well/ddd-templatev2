@@ -105,6 +105,9 @@ public sealed class AuditoriaAtualizacaoTests(Infraestrutura infraestrutura)
                 new { nome = "Conta Valor Secreto", telefone = "+55 11 5555-0999", site = "https://valor-secreto.example.com", setor = "Setor Secreto" },
                 "nome,telefone,site,setor"),
             ($"/api/v1/contas/{IdConta}", new { setor = "Setor Secreto" }, "setor"),
+            ($"/api/v1/contatos/{IdContato}", new { email = "valor.secreto@example.com", telefone = "+55 11 5555-0888", cargo = "Cargo Secreto" },
+                "email,telefone,cargo"),
+            ($"/api/v1/contatos/{IdContato}", new { cargo = "Cargo Secreto" }, "cargo"),
         };
 
         foreach (var (url, corpo, _) in envios)
@@ -113,8 +116,32 @@ public sealed class AuditoriaAtualizacaoTests(Infraestrutura infraestrutura)
         (await RegistrosAuditoriaTeste.LinhasComObjetoAsync(host)).Select(linha => linha.Split('|')[8])
             .ShouldBe(envios.Select(envio => envio.Campos));
         var texto = await RegistrosAuditoriaTeste.TextoDeTodasAsColunasAsync(host);
-        string[] valores = ["Conta Valor Secreto", "5555-0999", "valor-secreto.example.com", "Setor Secreto"];
+        string[] valores =
+        [
+            "Conta Valor Secreto", "5555-0999", "valor-secreto.example.com", "Setor Secreto", "valor.secreto@example.com", "5555-0888",
+            "Cargo Secreto"
+        ];
         valores.Where(texto.Contains).ShouldBeEmpty();
+    }
+
+    // Sem detecção de conflito: cada PATCH vai ao Salesforce e grava o próprio registro.
+    [Fact]
+    public async Task DeveResponder204EGravarDoisRegistros_QuandoDoisPatchDoMesmoRegistroChegaremJuntos()
+    {
+        using var salesforce = new SalesforceFalso();
+        // A resposta demora um pouco, para os dois PATCH ficarem no Salesforce ao mesmo tempo.
+        salesforce.Responder("PATCH", $"sobjects/Contact/{IdContato}", 204, espera: TimeSpan.FromMilliseconds(500));
+        await using var host = await AppTeste.IniciarAsync(infraestrutura, salesforce.Configurar);
+
+        var resultados = await Task.WhenAll(
+            AtualizarAsync(host, $"/api/v1/contatos/{IdContato}", new { cargo = "Comprador" }, TokenAdmin()),
+            AtualizarAsync(host, $"/api/v1/contatos/{IdContato}", new { cargo = "Gerente de Compras" }, TokenAdmin()));
+
+        resultados.Select(resultado => resultado.Context.Response.StatusCode).ShouldBe([204, 204]);
+        salesforce.ChamadasApi().Select(chamada => CorpoJson(chamada.Body))
+            .ShouldBe(["""{"Title":"Comprador"}""", """{"Title":"Gerente de Compras"}"""], ignoreOrder: true);
+        (await RegistrosAuditoriaTeste.LinhasComObjetoAsync(host)).ShouldBe(Enumerable.Repeat(
+            $"Atualizar|Contato|Sucesso|{AutorId}|{AutorNome}|{IdContato}|||cargo||{ConsultasSalesforceTeste.TraceId}", 2));
     }
 
     // O hub não lê o registro antes: os mesmos valores vão ao Salesforce, que responde 204, e o registro sai com Sucesso.

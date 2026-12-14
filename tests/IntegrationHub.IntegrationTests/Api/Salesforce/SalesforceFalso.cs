@@ -4,6 +4,7 @@ using WireMock.Matchers;
 using WireMock.RequestBuilders;
 using WireMock.ResponseBuilders;
 using WireMock.Server;
+using WireMock.Types;
 
 namespace IntegrationHub.IntegrationTests.Api.Salesforce;
 
@@ -49,6 +50,20 @@ public sealed class SalesforceFalso : IDisposable
         _servidor.Given(Request.Create().WithPath(CaminhoDaApi + caminho).UsingMethod(metodo))
             .RespondWith(resposta.WithHeader("Sforce-Limit-Info", UsoDaApi));
     }
+
+    // Avisa quando a chamada chega e só responde depois da espera, para quem chamou desistir com ela já enviada.
+    public void ResponderDepoisDeAvisar(string metodo, string caminho, int status, TimeSpan espera, Action aoChegar) =>
+        _servidor.Given(Request.Create().WithPath(CaminhoDaApi + caminho).UsingMethod(metodo))
+            .RespondWith(Response.Create().WithCallback(async _ =>
+            {
+                aoChegar();
+                await Task.Delay(espera);
+                return new ResponseMessage
+                {
+                    StatusCode = status,
+                    Headers = new Dictionary<string, WireMockList<string>> { ["Sforce-Limit-Info"] = new(UsoDaApi) }
+                };
+            }));
 
     // Responde ao GET query cujo SOQL, já decodificado, contém o trecho (expressão regular); com dois que casam, vale o de
     // prioridade menor.
