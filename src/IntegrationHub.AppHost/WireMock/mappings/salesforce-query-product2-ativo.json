@@ -1,0 +1,69 @@
+{
+  "priority": 3,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/services/data/v[0-9.]+/(query|queryAll)/?",
+    "queryParameters": {
+      "q": {
+        "matches": "SELECT Id, Name, ProductCode, Family, IsActive FROM Product2 WHERE (Name LIKE '[^']*' AND )?IsActive = true ORDER BY .*"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=UTF-8",
+      "Sforce-Limit-Info": "api-usage=18/15000"
+    },
+    "jsonBody": {
+      "totalSize": 4,
+      "done": true,
+      "records": [
+        {
+          "attributes": {
+            "type": "Product2",
+            "url": "/services/data/v68.0/sobjects/Product2/01tgL00000WUBbVQAX"
+          },
+          "Id": "01tgL00000WUBbVQAX",
+          "Name": "Produto Teste 01",
+          "ProductCode": "PT-01",
+          "Family": "Equipamentos",
+          "IsActive": true
+        },
+        {
+          "attributes": {
+            "type": "Product2",
+            "url": "/services/data/v68.0/sobjects/Product2/01tgL00000WUBbWQAX"
+          },
+          "Id": "01tgL00000WUBbWQAX",
+          "Name": "Produto Teste 02",
+          "ProductCode": "PT-02",
+          "Family": "Equipamentos",
+          "IsActive": true
+        },
+        {
+          "attributes": {
+            "type": "Product2",
+            "url": "/services/data/v68.0/sobjects/Product2/01tgL00000WUBbXQAX"
+          },
+          "Id": "01tgL00000WUBbXQAX",
+          "Name": "Produto Teste 03",
+          "ProductCode": "PT-03",
+          "Family": "Serviços",
+          "IsActive": true
+        },
+        {
+          "attributes": {
+            "type": "Product2",
+            "url": "/services/data/v68.0/sobjects/Product2/01tgL00000WUBbZQAX"
+          },
+          "Id": "01tgL00000WUBbZQAX",
+          "Name": "Produto Teste 05",
+          "ProductCode": "PT-05",
+          "Family": "Licenças",
+          "IsActive": true
+        }
+      ]
+    }
+  }
+}
