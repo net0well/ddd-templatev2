@@ -1,0 +1,39 @@
+{
+  "priority": 2,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/services/data/v[0-9.]+/(query|queryAll)/?",
+    "queryParameters": {
+      "q": {
+        "matches": ".*FROM Lead WHERE Id = '00QgL00000m8lSjUAI'"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=UTF-8",
+      "Sforce-Limit-Info": "api-usage=18/15000"
+    },
+    "jsonBody": {
+      "totalSize": 1,
+      "done": true,
+      "records": [
+        {
+          "attributes": {
+            "type": "Lead",
+            "url": "/services/data/v68.0/sobjects/Lead/00QgL00000m8lSjUAI"
+          },
+          "Id": "00QgL00000m8lSjUAI",
+          "Name": "Lara Teste",
+          "Company": "Empresa Teste A",
+          "Email": "lara.teste@example.com",
+          "Phone": "+55 11 5555-0300",
+          "Status": "Open - Not Contacted",
+          "LeadSource": "Web",
+          "CreatedDate": "2026-12-09T16:21:33.000+0000"
+        }
+      ]
+    }
+  }
+}
