@@ -20,6 +20,9 @@ public sealed class SalesforceFalso : IDisposable
     public const string CaminhoDoToken = "/services/oauth2/token";
     public const string CaminhoDaApi = "/services/data/v68.0/";
 
+    private const string CenarioDoToken = "token";
+    private const string SegundoToken = "segundo";
+
     private readonly WireMockServer _servidor = WireMockServer.Start();
 
     public string Url => _servidor.Url ?? throw new InvalidOperationException("O Salesforce falso não subiu.");
@@ -33,6 +36,19 @@ public sealed class SalesforceFalso : IDisposable
             resposta.WithDelay(espera.Value);
 
         _servidor.Given(Request.Create().WithPath(CaminhoDoToken).UsingPost()).RespondWith(resposta);
+    }
+
+    // O primeiro pedido recebe o primeiro token; os seguintes, o segundo.
+    public void ResponderAoTokenEmSequencia(string primeiro, string segundo)
+    {
+        _servidor.Given(Request.Create().WithPath(CaminhoDoToken).UsingPost())
+            .InScenario(CenarioDoToken)
+            .WillSetStateTo(SegundoToken)
+            .RespondWith(Json(200, CorpoDoToken(primeiro)));
+        _servidor.Given(Request.Create().WithPath(CaminhoDoToken).UsingPost())
+            .InScenario(CenarioDoToken)
+            .WhenStateIs(SegundoToken)
+            .RespondWith(Json(200, CorpoDoToken(segundo)));
     }
 
     public void ResponderAoTokenComStatus(int status, object corpo) =>
@@ -56,6 +72,12 @@ public sealed class SalesforceFalso : IDisposable
 
     public List<IRequestMessage> ChamadasApi() =>
         Chamadas().Where(chamada => chamada.Path.StartsWith(CaminhoDaApi, StringComparison.Ordinal)).ToList();
+
+    public static string Cabecalho(IRequestMessage chamada, string nome) =>
+        (chamada.Headers ?? new Dictionary<string, WireMock.Types.WireMockList<string>>())
+            .Where(cabecalho => string.Equals(cabecalho.Key, nome, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(cabecalho => cabecalho.Value)
+            .Single();
 
     // Host do Development com o conector apontado para este Salesforce falso (ou para outro endereço). As métricas do hub
     // entram como na Api, onde vêm do AddApplication.
