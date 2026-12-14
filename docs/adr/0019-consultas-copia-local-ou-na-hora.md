@@ -1,6 +1,6 @@
 # ADR-0019: Consultas na cópia local para objetos sincronizados e na hora para os demais
 
-- **Status:** Aceita
+- **Status:** Aceita; o 503 do Salesforce indisponível foi substituído pelo [ADR-0041](0041-gestao-de-usuarios-papeis-e-auditoria.md): cada sistema externo responde com o próprio código, `<assunto>.<sistema>_indisponivel`, e o texto dele (no Salesforce, `comum.salesforce_indisponivel`, pelo [ADR-0042](0042-conector-salesforce-sincrono.md))
 - **Data:** 2026-12-03
 
 ## Contexto
