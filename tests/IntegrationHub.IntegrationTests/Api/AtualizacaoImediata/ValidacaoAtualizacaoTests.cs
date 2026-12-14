@@ -25,6 +25,7 @@ public sealed class ValidacaoAtualizacaoTests(Infraestrutura infraestrutura)
         new($"/api/v1/contatos/{IdContato}", "email", "Email", 80),
         new($"/api/v1/contatos/{IdContato}", "telefone", "Telefone", 40),
         new($"/api/v1/contatos/{IdContato}", "cargo", "Cargo", 128),
+        new($"/api/v1/oportunidades/{IdOportunidade}", "etapa", "Etapa", 255),
     ];
 
     private int _usuarios;
@@ -142,6 +143,52 @@ public sealed class ValidacaoAtualizacaoTests(Infraestrutura infraestrutura)
             erros.Add($"{email}: {await ErrosAsync(host, $"/api/v1/contatos/{IdContato}", Corpo("email", email))}");
 
         erros.ShouldBe(invalidos.Select(email => $"{email}: email={MensagemEmail}"));
+        salesforce.Chamadas().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task DeveResponder400NoCampoValorSemChamarOSalesforce_QuandoOValorForNegativoOuTiverMaisDeDuasCasas()
+    {
+        using var salesforce = new SalesforceFalso();
+        await using var host = await AppTeste.IniciarAsync(infraestrutura, salesforce.Configurar);
+
+        var campos = new List<string>();
+        foreach (var valor in new[] { "-1", "-0.01", "10.123" })
+        {
+            var problema = await ProblemaAsync(host, $"/api/v1/oportunidades/{IdOportunidade}", $$"""{"valor":{{valor}}}""");
+            var erro = problema.GetProperty("errors").EnumerateObject().ShouldHaveSingleItem();
+            campos.Add($"{valor}: {erro.Name} {erro.Value.EnumerateArray().Count()}");
+        }
+
+        campos.ShouldBe(["-1: valor 1", "-0.01: valor 1", "10.123: valor 1"]);
+        salesforce.Chamadas().ShouldBeEmpty();
+    }
+
+    // A data fora de yyyy-MM-dd, a data que não existe e o valor em texto não passam da leitura do corpo: a mensagem sai no
+    // caminho do campo no JSON (e também no parâmetro do corpo, que fica sem valor).
+    [Fact]
+    public async Task DeveResponder400ComFormatoInvalidoSemChamarOSalesforce_QuandoADataOuOValorNaoPuderemSerLidos()
+    {
+        using var salesforce = new SalesforceFalso();
+        await using var host = await AppTeste.IniciarAsync(infraestrutura, salesforce.Configurar);
+        var corpos = new (string Corpo, string Campo)[]
+        {
+            ("""{"dataFechamento":"2027-1-5"}""", "dataFechamento"),
+            ("""{"dataFechamento":"2027-02-30"}""", "dataFechamento"),
+            ("""{"valor":"10"}""", "valor"),
+        };
+
+        var erros = new List<string>();
+        foreach (var (corpo, campo) in corpos)
+        {
+            var problema = await ProblemaAsync(host, $"/api/v1/oportunidades/{IdOportunidade}", corpo);
+            var mensagens = problema.GetProperty("errors").EnumerateObject()
+                .Select(erro => $"{erro.Name}={string.Join(", ", erro.Value.EnumerateArray().Select(mensagem => mensagem.GetString()))}");
+            erros.Add($"{campo}: {string.Join("; ", mensagens.Order(StringComparer.Ordinal))}");
+        }
+
+        erros.ShouldBe(corpos.Select(corpo =>
+            $"{corpo.Campo}: $.{corpo.Campo}=Valor ausente ou em formato inválido.; campos=Valor ausente ou em formato inválido."));
         salesforce.Chamadas().ShouldBeEmpty();
     }
 

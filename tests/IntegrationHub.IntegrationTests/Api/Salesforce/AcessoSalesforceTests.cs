@@ -32,6 +32,7 @@ public sealed class AcessoSalesforceTests(Infraestrutura infraestrutura)
     [
         "PATCH api/v{version:apiVersion}/contas/{idCrm}",
         "PATCH api/v{version:apiVersion}/contatos/{idCrm}",
+        "PATCH api/v{version:apiVersion}/oportunidades/{idCrm}",
     ];
 
     [Fact]

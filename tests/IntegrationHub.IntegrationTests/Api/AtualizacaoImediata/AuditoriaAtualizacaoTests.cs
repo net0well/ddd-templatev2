@@ -108,6 +108,9 @@ public sealed class AuditoriaAtualizacaoTests(Infraestrutura infraestrutura)
             ($"/api/v1/contatos/{IdContato}", new { email = "valor.secreto@example.com", telefone = "+55 11 5555-0888", cargo = "Cargo Secreto" },
                 "email,telefone,cargo"),
             ($"/api/v1/contatos/{IdContato}", new { cargo = "Cargo Secreto" }, "cargo"),
+            ($"/api/v1/oportunidades/{IdOportunidade}", new { etapa = "Etapa Secreta", valor = 98765.43m, dataFechamento = "2031-07-19" },
+                "etapa,valor,dataFechamento"),
+            ($"/api/v1/oportunidades/{IdOportunidade}", new { dataFechamento = "2031-07-19" }, "dataFechamento"),
         };
 
         foreach (var (url, corpo, _) in envios)
@@ -119,7 +122,7 @@ public sealed class AuditoriaAtualizacaoTests(Infraestrutura infraestrutura)
         string[] valores =
         [
             "Conta Valor Secreto", "5555-0999", "valor-secreto.example.com", "Setor Secreto", "valor.secreto@example.com", "5555-0888",
-            "Cargo Secreto"
+            "Cargo Secreto", "Etapa Secreta", "98765", "2031"
         ];
         valores.Where(texto.Contains).ShouldBeEmpty();
     }

@@ -217,11 +217,13 @@ public static class DependencyInjection
         }
     }
 
-    // Nomes em camelCase, enum como texto e propriedade nula mantida no JSON.
+    // Nomes em camelCase, enum como texto, propriedade nula mantida no JSON e número só como número: o texto "10" no lugar
+    // de um número é corpo inválido (o padrão do ASP.NET Core aceitaria).
     private static void ConfigurarJson(JsonSerializerOptions json)
     {
         json.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
         json.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
+        json.NumberHandling = JsonNumberHandling.Strict;
         json.Converters.Add(new JsonStringEnumConverter());
     }
 

@@ -12,6 +12,7 @@ public static class AtualizacoesSalesforceTeste
     public const string AutorNome = "Admin Teste";
     public const string IdConta = "001gL00002ICAD7QAP";
     public const string IdContato = "003gL00001MkfZGQAZ";
+    public const string IdOportunidade = "006gL00000aqXzFQAU";
 
     public static readonly Atualizacao[] Todas =
     [
@@ -22,6 +23,11 @@ public static class AtualizacoesSalesforceTeste
             new { email = "contato.teste@example.com", cargo = "Gerente de Compras" }, "Contato", IdContato, $"sobjects/Contact/{IdContato}",
             """{"Email":"contato.teste@example.com","Title":"Gerente de Compras"}""", "email,cargo",
             "contatos.contato_nao_encontrado", "Contato não encontrado no Salesforce.", ["email", "telefone", "cargo"]),
+        new($"/api/v1/oportunidades/{IdOportunidade}", "/api/v1/oportunidades/006gL00000aqXzF",
+            new { etapa = "Prospecting", valor = 10000.5m, dataFechamento = "2027-01-15" }, "Oportunidade", IdOportunidade,
+            $"sobjects/Opportunity/{IdOportunidade}", """{"StageName":"Prospecting","Amount":10000.5,"CloseDate":"2027-01-15"}""",
+            "etapa,valor,dataFechamento", "oportunidades.oportunidade_nao_encontrada", "Oportunidade não encontrada no Salesforce.",
+            ["etapa", "valor", "dataFechamento"]),
     ];
 
     public static string TokenAdmin(string sub = AutorId) =>
