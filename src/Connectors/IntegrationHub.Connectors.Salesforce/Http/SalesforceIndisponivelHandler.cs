@@ -1,5 +1,5 @@
 using System.Net;
-using System.Net.Http.Json;
+using System.Text.Json;
 using IntegrationHub.Application.Common.Exceptions;
 using IntegrationHub.Connectors.Salesforce.ExternalModels;
 using Microsoft.Extensions.Logging;
@@ -46,11 +46,12 @@ public sealed class SalesforceIndisponivelHandler(ILogger<SalesforceIndisponivel
         return resposta;
     }
 
-    // O corpo fica em buffer: o 403 que não é de limite volta para o cliente com o corpo ainda legível.
+    // Ler os bytes deixa o corpo em buffer sem fechar o stream da resposta: o 403 que não é de limite volta para o cliente
+    // com o corpo ainda legível.
     private static async Task<bool> RecusouPorLimiteAsync(HttpResponseMessage resposta, CancellationToken cancellationToken)
     {
-        await resposta.Content.LoadIntoBufferAsync(cancellationToken);
-        var erros = await resposta.Content.ReadFromJsonAsync<List<ErroSalesforce>>(cancellationToken);
+        var corpo = await resposta.Content.ReadAsByteArrayAsync(cancellationToken);
+        var erros = JsonSerializer.Deserialize<List<ErroSalesforce>>(corpo, JsonSerializerOptions.Web);
 
         return erros?.Any(erro => erro.ErrorCode == LimiteUsoApi) == true;
     }

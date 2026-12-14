@@ -2,9 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Net.Sockets;
 using IntegrationHub.Application.Common.Exceptions;
-using IntegrationHub.Connectors.Salesforce.Authentication;
 using IntegrationHub.Connectors.Salesforce.Http;
-using IntegrationHub.Connectors.Salesforce.Options;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -122,8 +120,10 @@ public sealed class SalesforceIndisponivelHandlerTests
 
         using var resposta = await cliente.SendAsync(Patch("003gL00001MkfZHQAZ"), TestContext.Current.CancellationToken);
 
+        // O corpo é lido pelo stream, como o cliente lê o JSON do erro.
+        using var leitor = new StreamReader(await resposta.Content.ReadAsStreamAsync(TestContext.Current.CancellationToken));
         resposta.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await resposta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe(corpo);
+        (await leitor.ReadToEndAsync(TestContext.Current.CancellationToken)).ShouldBe(corpo);
         logs.Da<SalesforceIndisponivelHandler>().ShouldBeEmpty();
     }
 
@@ -161,16 +161,14 @@ public sealed class SalesforceIndisponivelHandlerTests
             return await Should.ThrowAsync<ServiceUnavailableException>(() => cliente.SendAsync(requisicao, TestContext.Current.CancellationToken));
     }
 
-    // A ordem do conector: indisponibilidade por fora, autenticação e, por dentro, a resiliência. A resiliência vem do
-    // pipeline do cliente do token, montado com a mesma configuração do conector (10 s por tentativa, 30 s no total).
+    // O HttpClient do SalesforceClient, com o pipeline que o conector registra: indisponibilidade por fora, autenticação,
+    // uso da API e a resiliência (10 s por tentativa, 30 s no total). Só o endereço da REST API pode mudar.
     private static HttpClient Cliente(IHost host, string urlDaApi)
     {
-        var indisponivel = ActivatorUtilities.CreateInstance<SalesforceIndisponivelHandler>(host.Services);
-        var autenticacao = ActivatorUtilities.CreateInstance<SalesforceAutenticacaoHandler>(host.Services);
-        autenticacao.InnerHandler = host.Services.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler(SalesforceOptions.ClienteDeToken);
-        indisponivel.InnerHandler = autenticacao;
+        var cliente = host.Services.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(SalesforceClient));
+        cliente.BaseAddress = new Uri(urlDaApi.TrimEnd('/') + SalesforceFalso.CaminhoDaApi);
 
-        return new HttpClient(indisponivel) { BaseAddress = new Uri(urlDaApi.TrimEnd('/') + SalesforceFalso.CaminhoDaApi) };
+        return cliente;
     }
 
     private static int PortaFechada()

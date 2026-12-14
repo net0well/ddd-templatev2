@@ -1,4 +1,6 @@
 using IntegrationHub.Application.Common.Lifetimes;
+using IntegrationHub.Connectors.Salesforce.Authentication;
+using IntegrationHub.Connectors.Salesforce.Http;
 using IntegrationHub.Connectors.Salesforce.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,9 +22,20 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         services.AddHybridCache();
+        services.AddTransient<SalesforceIndisponivelHandler>();
+        services.AddTransient<SalesforceAutenticacaoHandler>();
+        services.AddTransient<SalesforceUsoApiHandler>();
 
         // O pedido do token sai sem o handler de autenticação, mas com os mesmos limites de tempo.
         services.AddHttpClient(SalesforceOptions.ClienteDeToken, (provedor, cliente) => cliente.BaseAddress = EnderecoRaiz(Opcoes(provedor)))
+            .AddStandardResilienceHandler(ConfigurarResiliencia);
+
+        // De fora para dentro: indisponibilidade, autenticação, uso da API e resiliência.
+        services.AddHttpClient<SalesforceClient>((provedor, cliente) =>
+                cliente.BaseAddress = new Uri(EnderecoRaiz(Opcoes(provedor)), $"services/data/{Opcoes(provedor).VersaoApi}/"))
+            .AddHttpMessageHandler<SalesforceIndisponivelHandler>()
+            .AddHttpMessageHandler<SalesforceAutenticacaoHandler>()
+            .AddHttpMessageHandler<SalesforceUsoApiHandler>()
             .AddStandardResilienceHandler(ConfigurarResiliencia);
 
         return services.AddInjectableServices(typeof(DependencyInjection).Assembly);
