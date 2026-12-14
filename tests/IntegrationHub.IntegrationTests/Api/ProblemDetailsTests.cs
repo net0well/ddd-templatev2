@@ -42,16 +42,6 @@ public sealed class ProblemDetailsTests(AppTeste app, Infraestrutura infraestrut
     }
 
     [Fact]
-    public async Task DeveResponder422RejeitadoPeloCrm_QuandoLancarRejeitadoPeloCrmException()
-    {
-        var problema = await ProblemaAsync(app.Host, "/teste/erros/RejeitadoPeloCrm", 422);
-
-        problema.GetProperty("codigo").GetString().ShouldBe("comum.rejeitado_pelo_crm");
-        problema.GetProperty("title").GetString().ShouldBe("Recusado pelo CRM");
-        problema.GetProperty("detail").GetString().ShouldBe("FIELD_CUSTOM_VALIDATION_EXCEPTION: O telefone deve ter DDD.");
-    }
-
-    [Fact]
     public async Task DeveResponder409Concorrencia_QuandoLancarDbUpdateConcurrencyException()
     {
         var problema = await ProblemaAsync(app.Host, "/teste/erros/Concorrencia", 409);
@@ -61,17 +51,15 @@ public sealed class ProblemDetailsTests(AppTeste app, Infraestrutura infraestrut
     }
 
     [Fact]
-    public async Task DeveResponder503_QuandoOSistemaExternoFalhar()
+    public async Task DeveResponder503ComOCodigoEOTextoDoSistema_QuandoOSistemaEstiverIndisponivel()
     {
-        var falhaHttp = await ProblemaAsync(app.Host, "/teste/erros/FalhaHttp", 503);
-        var execucaoRecusada = await ProblemaAsync(app.Host, "/teste/erros/ExecucaoRecusada", 503);
+        var problema = await ProblemaAsync(app.Host, "/teste/erros/SistemaIndisponivel", 503);
 
-        foreach (var problema in new[] { falhaHttp, execucaoRecusada })
-        {
-            problema.GetProperty("codigo").GetString().ShouldBe("comum.sistema_externo_indisponivel");
-            problema.GetProperty("title").GetString().ShouldBe("Sistema externo indisponível");
-            problema.GetProperty("detail").GetString().ShouldBe("Não foi possível consultar o CRM no momento.");
-        }
+        problema.GetProperty("status").GetInt32().ShouldBe(503);
+        problema.GetProperty("codigo").GetString().ShouldBe(LancarErroHandler.CodigoSistemaIndisponivel);
+        problema.GetProperty("title").GetString().ShouldBe("Sistema externo indisponível");
+        problema.GetProperty("detail").GetString().ShouldBe(LancarErroHandler.MensagemSistemaIndisponivel);
+        problema.GetProperty("traceId").GetString().ShouldNotBeNull().ShouldMatch(TraceIdW3C);
     }
 
     [Fact]
@@ -101,7 +89,7 @@ public sealed class ProblemDetailsTests(AppTeste app, Infraestrutura infraestrut
     public async Task DeveOmitirAMensagemInterna_QuandoOCorpoNaoPuderSerLidoForaDoDev()
     {
         await using var producao = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
-        string[] corposIlegiveis = ["{\"registros\":[{\"idCrm\":123}]}", "{\"registros\":\"x\"}"];
+        string[] corposIlegiveis = ["{\"registros\":[{\"idUsuario\":123}]}", "{\"registros\":\"x\"}"];
 
         foreach (var corpoIlegivel in corposIlegiveis)
         {

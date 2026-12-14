@@ -1,0 +1,72 @@
+:host {
+  display: block;
+}
+
+// Duas colunas de rótulo e valor, como o Resumo da página de status.
+.dados {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 32px;
+}
+
+.campos {
+  margin: 0;
+
+  > div {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 12px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--ih-linhas-tabela);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+}
+
+dt {
+  color: var(--ih-texto-secundario);
+}
+
+dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.situacao-e-selo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+// Selo pequeno ao lado da situação, como o "em breve" do menu, na cor de atenção.
+.selo-atencao {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: var(--ih-raio);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  line-height: 18px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ih-atencao);
+}
+
+@media (max-width: 700px) {
+  .dados {
+    grid-template-columns: 1fr;
+  }
+
+  .campos > div {
+    grid-template-columns: 110px minmax(0, 1fr);
+  }
+
+  .campos:first-child > div:last-child {
+    border-bottom: 1px solid var(--ih-linhas-tabela);
+  }
+}

@@ -328,7 +328,7 @@ internal static class SoqlHelper
 |---|---|
 | Encontrado | 200 |
 | Não existe no Salesforce | 404 com o código do assunto (`leads.lead_nao_encontrado`) |
-| Salesforce indisponível, lento ou com circuito aberto | 503 `comum.sistema_externo_indisponivel` |
+| Salesforce indisponível, lento ou com circuito aberto | 503 com o código e o texto do Salesforce: um `DelegatingHandler` do conector traduz a falha em `ServiceUnavailableException`, como o `KeycloakIndisponivelHandler` do `Identity` ([PADROES-API.md](PADROES-API.md#5-erros-problemdetails-rfc-9457)) |
 
 ## 6. Leitura incremental (sincronismo)
 
@@ -388,9 +388,9 @@ O SOQL gerado em cada momento:
 |---|---|---|
 | 204 | `Encontrado: true, Erro: null` | 204 |
 | 404, com `ENTITY_IS_DELETED` (registro na lixeira, ou apagado de vez há pouco) ou `INVALID_CROSS_REFERENCE_KEY` (Id que nunca existiu); o adapter decide pelo status 404, não pelo código | `Encontrado: false` | 404 |
-| 400 com erro de regra (`FIELD_CUSTOM_VALIDATION_EXCEPTION`, `REQUIRED_FIELD_MISSING`, `INVALID_FIELD`...) | `Encontrado: true, Erro: "<código>: <mensagem>"` | 422 `comum.rejeitado_pelo_crm` |
+| 400 com erro de regra (`FIELD_CUSTOM_VALIDATION_EXCEPTION`, `REQUIRED_FIELD_MISSING`, `INVALID_FIELD`...) | `Encontrado: true, Erro: "<código>: <mensagem>"` | 422 com a mensagem do Salesforce (a exceção da recusa entra na Fase 2) |
 | 401 | O handler de autenticação renova o token e repete uma vez | — |
-| 403 `REQUEST_LIMIT_EXCEEDED`, 5xx, timeout, rede | Exceção | 503 |
+| 403 `REQUEST_LIMIT_EXCEEDED`, 5xx, timeout, rede | `ServiceUnavailableException` | 503 com o código do Salesforce |
 
 - **Nulo nunca é enviado:** um campo com `null` no JSON (`"Phone": null`) responde 204 e **apaga** o campo no
   Salesforce, o que o guia da REST não descreve. Por isso o mapper (`ContaMapper.ParaSalesforce`) só escreve os campos

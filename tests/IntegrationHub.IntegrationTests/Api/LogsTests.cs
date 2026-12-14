@@ -1,6 +1,10 @@
 using Alba;
 using IntegrationHub.IntegrationTests.Api.Exemplos;
+using IntegrationHub.Persistence.Context;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 
@@ -21,9 +25,10 @@ public sealed class LogsTests(Infraestrutura infraestrutura)
 
         await using (var host = await AppTeste.IniciarAsync(infraestrutura, builder =>
         {
-            // Senhas recusadas fazem os health checks falharem e registrarem a exceção: o caso em que mais se vaza.
-            builder.UseSetting("ConnectionStrings:integrationhub-db",
-                new NpgsqlConnectionStringBuilder(infraestrutura.ConnectionStringDoPostgres) { Password = SenhaDoBanco }.ConnectionString);
+            // Senhas recusadas fazem os health checks falharem e registrarem a exceção: o caso em que mais se vaza. A do
+            // banco vai só para a conexão do DbContext, porque a Api não sobe sem o banco do Wolverine.
+            builder.ConfigureTestServices(services => services.ConfigureDbContext<IntegrationHubDbContext>(opcoes =>
+                opcoes.UseNpgsql(new NpgsqlConnectionStringBuilder(infraestrutura.ConnectionStringDoPostgres) { Password = SenhaDoBanco }.ConnectionString)));
             builder.UseSetting("ConnectionStrings:rabbitmq",
                 new UriBuilder(infraestrutura.ConnectionStringDoRabbitMq) { Password = SenhaDoRabbitMq }.Uri.ToString());
             builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore", "Information");

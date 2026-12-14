@@ -23,7 +23,7 @@ public static class SessaoEndpoints
                     ambiente.EnvironmentName,
                     (int)status.Value.IntervaloDeAtualizacao.TotalSeconds,
                     // Grava também o cookie antiforgery, que o navegador manda junto com o formulário de logout.
-                    antiforgery.GetAndStoreTokens(contexto).RequestToken!,
+                    TokenAntiforgery(antiforgery, contexto),
                     observabilidade.Value.Links
                         .Select(link => new LinkSessaoDto(link.Nome, usuario.IsInRole(Politicas.PapelHubAdmin) ? link.Url : null))
                         .ToList()));
@@ -32,4 +32,8 @@ public static class SessaoEndpoints
 
         return rotas;
     }
+
+    private static string TokenAntiforgery(IAntiforgery antiforgery, HttpContext contexto) =>
+        antiforgery.GetAndStoreTokens(contexto).RequestToken
+        ?? throw new InvalidOperationException("O antiforgery não gerou o token da sessão.");
 }

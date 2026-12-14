@@ -1,0 +1,45 @@
+:host {
+  display: block;
+  overflow-x: auto;
+}
+
+td {
+  white-space: nowrap;
+}
+
+.mat-column-resumo {
+  display: none;
+}
+
+// No celular, só o resumo: o e-mail, o perfil e a situação vêm abaixo do nome, no lugar das colunas.
+@media (max-width: 600px) {
+  .mat-column-nome,
+  .mat-column-email,
+  .mat-column-perfil,
+  .mat-column-situacao {
+    display: none;
+  }
+
+  .mat-column-resumo {
+    display: table-cell;
+    white-space: normal;
+  }
+
+  .link,
+  .email,
+  .perfil-situacao {
+    display: block;
+  }
+
+  .email {
+    font-size: 0.8rem;
+    color: var(--ih-texto-secundario);
+    overflow-wrap: anywhere;
+  }
+
+  .perfil-situacao {
+    display: flex;
+    gap: 12px;
+    font-size: 0.8rem;
+  }
+}

@@ -1,0 +1,29 @@
+@use '@angular/material' as mat;
+
+// O fundo, os cantos, o título e o texto do diálogo vêm do tema e do styles.scss.
+:host {
+  display: block;
+}
+
+p {
+  margin: 0;
+}
+
+p.identidade {
+  margin-bottom: 12px;
+}
+
+ih-aviso {
+  margin-top: 12px;
+}
+
+.botao-perigo {
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--ih-erro),
+      filled-label-text-color: var(--ih-texto-primaria),
+      filled-state-layer-color: var(--ih-texto-primaria),
+      filled-ripple-color: color-mix(in srgb, var(--ih-texto-primaria) 12%, transparent),
+    )
+  );
+}

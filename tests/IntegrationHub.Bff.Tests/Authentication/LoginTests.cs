@@ -40,7 +40,7 @@ public sealed class LoginTests(Infraestrutura infraestrutura, BffTeste bff) : IC
         using var keycloak = new KeycloakFalso();
         await using var host = await IniciarAsync(keycloak);
 
-        var login = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.SoHubAdmin);
+        var login = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.PapeisAdmin);
 
         var sessao = CookiesDaSessao(host, login);
         sessao.ShouldNotBeEmpty();
@@ -52,7 +52,7 @@ public sealed class LoginTests(Infraestrutura infraestrutura, BffTeste bff) : IC
     {
         using var keycloak = new KeycloakFalso();
         await using var host = await IniciarAsync(keycloak);
-        var login = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.SoHubAdmin);
+        var login = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.PapeisAdmin);
 
         var pagina = await host.Scenario(cenario =>
         {
@@ -100,11 +100,11 @@ public sealed class LoginTests(Infraestrutura infraestrutura, BffTeste bff) : IC
 
         // Sem sessão, o caminho pedido vira o destino depois do login: "//site" o navegador lê como outro site. O link de
         // login com um endereço de fora também volta para a /rest.
-        var semEsquema = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.SoHubAdmin, "//site-externo/x");
-        var barraInvertida = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.SoHubAdmin, "/\\site-externo/x");
-        var comEsquema = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.SoHubAdmin,
+        var semEsquema = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.PapeisAdmin, "//site-externo/x");
+        var barraInvertida = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.PapeisAdmin, "/\\site-externo/x");
+        var comEsquema = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.PapeisAdmin,
             "/authentication/login?returnUrl=" + Uri.EscapeDataString("https://site-externo/x"));
-        var local = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.SoHubAdmin, "/rest?aba=dependencias");
+        var local = await EntrarAsync(host, keycloak, "admin.teste", SessaoTeste.PapeisAdmin, "/rest?aba=dependencias");
 
         semEsquema.Context.Response.Headers.Location.ToString().ShouldBe("/rest");
         // A barra invertida do caminho é guardada escapada (%5C): continua um caminho do próprio BFF.

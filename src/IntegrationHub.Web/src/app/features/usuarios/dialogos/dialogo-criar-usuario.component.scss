@@ -1,0 +1,80 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: block;
+}
+
+mat-dialog-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.linha {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 12px;
+  padding-top: 6px;
+}
+
+// O perfil em botões de opção, num quadro com a borda dos campos.
+.perfil {
+  margin: 0;
+  padding: 6px 12px 8px;
+  border: 1px solid var(--ih-borda-campos);
+  border-radius: var(--ih-raio);
+
+  legend {
+    padding: 0 4px;
+    font-size: 0.75rem;
+    color: var(--ih-texto-secundario);
+  }
+
+  &.perfil-erro {
+    border-color: var(--ih-erro);
+
+    legend {
+      color: var(--ih-erro);
+    }
+  }
+}
+
+mat-radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.opcao {
+  display: block;
+  font-weight: 600;
+}
+
+.opcao-descricao {
+  display: block;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--ih-texto-secundario);
+}
+
+.erro-perfil {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  color: var(--ih-erro);
+}
+
+// O indicador fica da cor do texto do botão desabilitado.
+mat-progress-spinner {
+  @include mat.progress-spinner-overrides(
+    (
+      active-indicator-color: currentColor,
+    )
+  );
+}
+
+@media (max-width: 600px) {
+  .linha {
+    grid-template-columns: 1fr;
+  }
+}

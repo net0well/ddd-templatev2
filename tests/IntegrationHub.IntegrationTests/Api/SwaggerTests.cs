@@ -40,16 +40,16 @@ public sealed class SwaggerTests(AppTeste app, Infraestrutura infraestrutura) : 
     {
         await using var producao = await AppTeste.IniciarAsync(infraestrutura, builder => builder.UseEnvironment("Production"));
         var token = TokenTeste.Gerar("usuario-1", ["hub.admin"]);
-        var tokenSemPapel = TokenTeste.Gerar("usuario-2", ["crm.leitura"]);
+        var tokenDoAnalista = TokenTeste.Gerar("usuario-2", ["hub.analista"]);
 
         var documentoSemLogin = await ChamarAsync(producao, Documento, token: null);
-        var documentoSemPapel = await ChamarAsync(producao, Documento, tokenSemPapel);
+        var documentoDoAnalista = await ChamarAsync(producao, Documento, tokenDoAnalista);
         var documentoComPapel = await ChamarAsync(producao, Documento, token);
         var raiz = await ChamarAsync(producao, "/swagger", token);
         var tela = await ChamarAsync(producao, Tela, token);
 
         documentoSemLogin.Status.ShouldBe(401);
-        documentoSemPapel.Status.ShouldBe(403);
+        documentoDoAnalista.Status.ShouldBe(403);
         documentoComPapel.Status.ShouldBe(200);
         documentoComPapel.Corpo.ShouldContain("/api/v1/status");
         raiz.Status.ShouldBe(404);

@@ -23,7 +23,7 @@ describe('itensMenu', () => {
       'Monitoramento: Status',
       'Integrações: Sincronizações, Lotes, Exportações',
       'Operação: Hangfire',
-      'Administração: Usuários',
+      'Administração: Usuários, Auditoria',
       'Ferramentas: Swagger, Painel do Aspire, Grafana',
     ]);
     expect(item(secoes, 'Status')).toEqual({
@@ -41,14 +41,13 @@ describe('itensMenu', () => {
   it('deve marcar em breve e sem link os itens futuros', () => {
     const secoes = itensMenu(true, linksDoAdmin);
 
-    const futuros = ['Sincronizações', 'Lotes', 'Exportações', 'Hangfire', 'Usuários'].map((nome) => item(secoes, nome));
+    const futuros = ['Sincronizações', 'Lotes', 'Exportações', 'Hangfire'].map((nome) => item(secoes, nome));
 
     expect(futuros.map((futuro) => [futuro.nome, futuro.icone])).toEqual([
       ['Sincronizações', 'sync'],
       ['Lotes', 'inventory_2'],
       ['Exportações', 'file_download'],
       ['Hangfire', 'schedule'],
-      ['Usuários', 'manage_accounts'],
     ]);
     for (const futuro of futuros) {
       expect(futuro.emBreve).toBe(true);
@@ -57,6 +56,43 @@ describe('itensMenu', () => {
       expect(futuro.dica).toBeNull();
     }
     expect(item(secoes, 'Status').emBreve).toBe(false);
+  });
+
+  it('deve levar usuarios a pagina de usuarios para o hub admin', () => {
+    expect(item(itensMenu(true, linksDoAdmin), 'Usuários')).toEqual({
+      nome: 'Usuários',
+      icone: 'manage_accounts',
+      rota: '/usuarios',
+      endereco: null,
+      novaAba: false,
+      emBreve: false,
+      dica: null,
+    });
+  });
+
+  it('deve levar auditoria a pagina de auditoria para o hub admin', () => {
+    expect(item(itensMenu(true, linksDoAdmin), 'Auditoria')).toEqual({
+      nome: 'Auditoria',
+      icone: 'fact_check',
+      rota: '/auditoria',
+      endereco: null,
+      novaAba: false,
+      emBreve: false,
+      dica: null,
+    });
+  });
+
+  it('deve desabilitar usuarios e auditoria sem rota para quem nao tem hub admin', () => {
+    const doAnalista = itensMenu(false, []);
+
+    for (const nome of ['Usuários', 'Auditoria']) {
+      expect(item(doAnalista, nome).rota).toBeNull();
+      expect(item(doAnalista, nome).endereco).toBeNull();
+      expect(item(doAnalista, nome).emBreve).toBe(false);
+      expect(item(doAnalista, nome).dica).toBe('Disponível para hub.admin');
+    }
+    expect(resumo(doAnalista)).toContain('Administração: Usuários, Auditoria');
+    expect(item(doAnalista, 'Status').rota).toBe('/rest');
   });
 
   it('deve habilitar as ferramentas so para hub admin', () => {

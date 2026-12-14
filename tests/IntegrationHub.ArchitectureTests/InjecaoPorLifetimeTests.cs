@@ -28,6 +28,25 @@ public sealed class InjecaoPorLifetimeTests
         duplicadas.ShouldHaveSingleItem().ShouldBe(typeof(IServicoDuplicadoExemplo));
     }
 
+    // O Scrutor registra pela marca, e o Wolverine só aplica a transação ao DbContext que vem do contêiner.
+    [Fact]
+    public void DeveMarcarComIInjectScoped_QuandoForRepositorioQueriesOuAdapter()
+    {
+        var verificadas = Solucao.AssembliesDeSrc()
+            .SelectMany(assembly => assembly.GetTypes())
+            .Where(tipo => tipo is { IsClass: true, IsAbstract: false }
+                && (tipo.Name.EndsWith("Repository", StringComparison.Ordinal)
+                    || tipo.Name.EndsWith("Queries", StringComparison.Ordinal)
+                    || tipo.Name.EndsWith("Adapter", StringComparison.Ordinal)))
+            .ToList();
+
+        var semAMarca = verificadas.Where(tipo => !typeof(IInjectScoped).IsAssignableFrom(tipo)).Select(tipo => tipo.FullName).ToList();
+
+        verificadas.Select(tipo => tipo.FullName).ShouldContain("IntegrationHub.Persistence.Repositories.RegistroAuditoriaRepository");
+        verificadas.Select(tipo => tipo.FullName).ShouldContain("IntegrationHub.Persistence.Queries.RegistroAuditoriaQueries");
+        semAMarca.ShouldBeEmpty();
+    }
+
     private static List<Type> InterfacesComMaisDeUmaImplementacao(IEnumerable<Assembly> assemblies) =>
         assemblies
             .SelectMany(assembly => assembly.GetTypes())

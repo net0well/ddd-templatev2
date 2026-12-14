@@ -13,6 +13,7 @@ public sealed class ReferenciasEntreProjetosTests
     private const string Jobs = "IntegrationHub.Jobs";
     private const string AppHost = "IntegrationHub.AppHost";
     private const string Bff = "IntegrationHub.Bff";
+    private const string Identidade = "IntegrationHub.Identity";
     private const string PrefixoDaSolucao = "IntegrationHub.";
     private const string PrefixoConector = "IntegrationHub.Connectors.";
 
@@ -76,6 +77,27 @@ public sealed class ReferenciasEntreProjetosTests
             .ShouldBeEmpty();
     }
 
+    // O Identity guarda a credencial que gerencia os usuários do Keycloak: só a Api pode usá-lo.
+    [Fact]
+    public void DeveReferenciarSoAAplicacaoESerUsadoSoPelaApi_QuandoForOIdentity()
+    {
+        var identidade = Projeto(Identidade);
+        var referenciasCompiladas = Assembly.Load(Identidade).GetReferencedAssemblies()
+            .Select(referencia => referencia.Name ?? string.Empty)
+            .ToList();
+        var quemReferencia = Solucao.ProjetosDeSrc()
+            .Where(projeto => projeto.Projetos.Contains(Identidade))
+            .Select(projeto => projeto.Nome)
+            .ToList();
+
+        identidade.Sdk.ShouldBe("Microsoft.NET.Sdk");
+        identidade.Projetos.ShouldBe([Aplicacao]);
+        identidade.Frameworks.ShouldBeEmpty();
+        identidade.Pacotes.Where(EhPacoteDeBancoOuWeb).ShouldBeEmpty();
+        referenciasCompiladas.Where(EhPacoteDeBancoOuWeb).ShouldBeEmpty();
+        quemReferencia.ShouldBeSubsetOf([Api]);
+    }
+
     [Fact]
     public void DeveNaoSeReferenciar_QuandoForemApiEJobs()
     {
@@ -116,7 +138,9 @@ public sealed class ReferenciasEntreProjetosTests
         Aplicacao => referencia == Dominio,
         Persistencia => referencia == Aplicacao,
         Infraestrutura => referencia is Aplicacao or Persistencia,
-        Api or Jobs => referencia is Aplicacao or Persistencia or Infraestrutura || EhConector(referencia),
+        Api => referencia is Aplicacao or Persistencia or Infraestrutura or Identidade || EhConector(referencia),
+        Jobs => referencia is Aplicacao or Persistencia or Infraestrutura || EhConector(referencia),
+        Identidade => referencia == Aplicacao,
         AppHost => referencia is Api or Jobs,
         _ when EhConector(projeto) => referencia == Aplicacao,
         _ => false

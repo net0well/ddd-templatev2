@@ -1,0 +1,55 @@
+<header class="cabecalho">
+  <div>
+    <nav class="trilha" aria-label="Trilha">
+      <span>Administração</span><span class="trilha-sep">/</span><span>Usuários</span>
+    </nav>
+    <h1 class="titulo">Usuários</h1>
+  </div>
+  <button matButton="filled" type="button" (click)="novoUsuario()">
+    <mat-icon fontSet="material-icons-outlined">person_add</mat-icon>
+    <span>Novo usuário</span>
+  </button>
+</header>
+@if (carregando()) {
+  <mat-progress-bar class="progresso" mode="indeterminate" aria-label="Carregando os usuários" />
+}
+@if (falha(); as falha) {
+  <ih-cartao-aviso tipo="erro">
+    <p>
+      <mat-icon class="icone-linha" fontSet="material-icons-outlined">error_outline</mat-icon>
+      <span>{{ falha }}</span>
+    </p>
+    <button matButton="outlined" type="button" (click)="tentarDeNovo()">
+      <mat-icon fontSet="material-icons-outlined">refresh</mat-icon>
+      <span>Tentar de novo</span>
+    </button>
+  </ih-cartao-aviso>
+}
+<section class="painel">
+  <div class="barra-filtros">
+    <mat-form-field class="busca">
+      <mat-icon matPrefix fontSet="material-icons-outlined">search</mat-icon>
+      <mat-label>Buscar por nome ou e-mail</mat-label>
+      <input
+        #campoBusca
+        matInput
+        type="search"
+        autocomplete="off"
+        maxlength="100"
+        (input)="buscar(campoBusca.value)"
+      />
+    </mat-form-field>
+  </div>
+  @if (lista(); as lista) {
+    @if (lista.itens.length) {
+      <ih-tabela-usuarios [usuarios]="lista.itens" />
+      <ih-paginador
+        [pagina]="lista.pagina"
+        [temProximaPagina]="lista.temProximaPagina"
+        (paginaMudou)="pagina.set($event)"
+      />
+    } @else {
+      <p class="vazio">Nenhum usuário encontrado.</p>
+    }
+  }
+</section>

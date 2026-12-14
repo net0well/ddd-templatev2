@@ -1,0 +1,60 @@
+<h2 mat-dialog-title>Novo usuário</h2>
+<form novalidate (submit)="criar($event)">
+  <mat-dialog-content>
+    @if (falha(); as falha) {
+      <ih-aviso tipo="erro">{{ falha }}</ih-aviso>
+    }
+    <div class="linha">
+      <mat-form-field>
+        <mat-label>Nome</mat-label>
+        <input matInput autocomplete="off" [formField]="formulario.nome" />
+        @if (mensagem('nome'); as mensagem) {
+          <mat-error>{{ mensagem }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Sobrenome</mat-label>
+        <input matInput autocomplete="off" [formField]="formulario.sobrenome" />
+        @if (mensagem('sobrenome'); as mensagem) {
+          <mat-error>{{ mensagem }}</mat-error>
+        }
+      </mat-form-field>
+    </div>
+    <mat-form-field>
+      <mat-label>E-mail</mat-label>
+      <input matInput type="email" autocomplete="off" [formField]="formulario.email" />
+      @if (mensagem('email'); as mensagem) {
+        <mat-error>{{ mensagem }}</mat-error>
+      } @else {
+        <mat-hint>O e-mail é o login do usuário.</mat-hint>
+      }
+    </mat-form-field>
+    <fieldset class="perfil" [class.perfil-erro]="mensagem('perfil')">
+      <legend>Perfil</legend>
+      <mat-radio-group aria-label="Perfil" [formField]="formulario.perfil">
+        <mat-radio-button value="Analista">
+          <span class="opcao">Analista</span>
+          <span class="opcao-descricao">Consulta os dados, acompanha execuções e lotes e gera exportações.</span>
+        </mat-radio-button>
+        <mat-radio-button value="Administrador">
+          <span class="opcao">Administrador</span>
+          <span class="opcao-descricao">
+            Tudo do analista, mais atualizações, lotes, sincronismo, ferramentas, usuários e auditoria.
+          </span>
+        </mat-radio-button>
+      </mat-radio-group>
+      @if (mensagem('perfil'); as mensagem) {
+        <p class="erro-perfil" role="alert">{{ mensagem }}</p>
+      }
+    </fieldset>
+  </mat-dialog-content>
+  <mat-dialog-actions>
+    <button matButton type="button" [disabled]="formulario().submitting()" [mat-dialog-close]="false">Cancelar</button>
+    <button matButton="filled" type="submit" [disabled]="formulario().submitting()">
+      @if (formulario().submitting()) {
+        <mat-progress-spinner mode="indeterminate" diameter="16" aria-label="Criando o usuário" />
+      }
+      <span>Criar usuário</span>
+    </button>
+  </mat-dialog-actions>
+</form>

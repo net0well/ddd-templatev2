@@ -8,11 +8,11 @@ public sealed class KeycloakRolesClaimsTests
     [Fact]
     public void DeveCriarUmaClaimRolePorPapel_QuandoOIdTokenTrouxerPapeis()
     {
-        var identidade = Identidade(new Claim("realm_access", """{"roles":["crm.leitura","hub.admin"]}""", "JSON"));
+        var identidade = Identidade(new Claim("realm_access", """{"roles":["hub.admin","hub.analista"]}""", "JSON"));
 
         KeycloakRolesClaims.Adicionar(identidade);
 
-        Papeis(identidade).ShouldBe(["crm.leitura", "hub.admin"]);
+        Papeis(identidade).ShouldBe(["hub.admin", "hub.analista"]);
         new ClaimsPrincipal(identidade).IsInRole("hub.admin").ShouldBeTrue();
     }
 
@@ -37,13 +37,13 @@ public sealed class KeycloakRolesClaimsTests
     public void DeveNaoRepetirOPapel_QuandoAClaimJaExistir()
     {
         var identidade = Identidade(
-            new Claim("realm_access", """{"roles":["hub.admin","crm.leitura","hub.admin"]}""", "JSON"),
-            new Claim("role", "crm.leitura"));
+            new Claim("realm_access", """{"roles":["hub.admin","hub.analista","hub.admin"]}""", "JSON"),
+            new Claim("role", "hub.analista"));
 
         KeycloakRolesClaims.Adicionar(identidade);
         KeycloakRolesClaims.Adicionar(identidade);
 
-        Papeis(identidade).ShouldBe(["crm.leitura", "hub.admin"], ignoreOrder: true);
+        Papeis(identidade).ShouldBe(["hub.analista", "hub.admin"], ignoreOrder: true);
     }
 
     private static ClaimsIdentity Identidade(params Claim[] claims) =>

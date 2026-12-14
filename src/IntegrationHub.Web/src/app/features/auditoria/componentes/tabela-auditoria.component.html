@@ -1,0 +1,42 @@
+<table mat-table class="tabela" [dataSource]="linhas()" aria-label="Registros da auditoria">
+  <ng-container matColumnDef="quando">
+    <th mat-header-cell *matHeaderCellDef scope="col">Quando</th>
+    <td mat-cell *matCellDef="let linha">{{ linha.quando }}</td>
+  </ng-container>
+  <ng-container matColumnDef="quem">
+    <th mat-header-cell *matHeaderCellDef scope="col">Quem</th>
+    <td mat-cell *matCellDef="let linha" data-rotulo="Quem">{{ linha.quem }}</td>
+  </ng-container>
+  <ng-container matColumnDef="acao">
+    <th mat-header-cell *matHeaderCellDef scope="col">Ação</th>
+    <td mat-cell *matCellDef="let linha">
+      {{ linha.acao }}
+      @if (linha.campos; as campos) {
+        <span class="detalhe">{{ campos }}</span>
+      }
+    </td>
+  </ng-container>
+  <ng-container matColumnDef="alvo">
+    <th mat-header-cell *matHeaderCellDef scope="col">Alvo</th>
+    <td mat-cell *matCellDef="let linha" data-rotulo="Alvo">
+      {{ linha.alvoNome }}
+      @if (linha.alvoEmail; as email) {
+        <span class="detalhe">{{ email }}</span>
+      }
+    </td>
+  </ng-container>
+  <ng-container matColumnDef="resultado">
+    <th mat-header-cell *matHeaderCellDef scope="col">Resultado</th>
+    <td mat-cell *matCellDef="let linha">
+      <span class="situacao" [class.situacao-ok]="linha.sucesso" [class.situacao-erro]="!linha.sucesso">
+        {{ linha.resultado }}
+      </span>
+    </td>
+  </ng-container>
+  <ng-container matColumnDef="traceId">
+    <th mat-header-cell *matHeaderCellDef scope="col">traceId</th>
+    <td mat-cell *matCellDef="let linha" data-rotulo="traceId"><code>{{ linha.traceId }}</code></td>
+  </ng-container>
+  <tr mat-header-row *matHeaderRowDef="colunas"></tr>
+  <tr mat-row *matRowDef="let linha; columns: colunas"></tr>
+</table>

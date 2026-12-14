@@ -22,7 +22,7 @@ public sealed class ErroEndpointsTests(Infraestrutura infraestrutura)
     public async Task DeveMostrarAPaginaDeErroComOCodigoDeRastreio_QuandoOLoginFalharForaDoDevelopment()
     {
         await using var host = await IniciarComOKeycloakForaAsync();
-        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin);
 
         var alive = await host.Scenario(cenario =>
         {

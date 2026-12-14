@@ -1,16 +1,19 @@
 # Domínio
 
-O IntegrationHub não é dono das contas, contatos e oportunidades: eles vivem no Salesforce. O que é dele:
+O IntegrationHub não é dono das contas, contatos e oportunidades: eles vivem no Salesforce. Os usuários também não são
+dele: vivem no Keycloak. O que é dele:
 
 | Entidade | Tabela | O que é | Quem grava |
 |---|---|---|---|
+| `RegistroAuditoria` | `registros_auditoria` | Uma ação feita no hub (hoje, na gestão de usuários), com quem fez, quando, o alvo e o resultado | Só o `RegistrarAuditoriaRequest` ([seção 9](#9-usuários-e-auditoria)) |
 | `Conta`, `Contato`, `Oportunidade` | `contas`, `contatos`, `oportunidades` | **Cópia local** dos registros do Salesforce, lida pela API | Só o sincronismo |
 | `ExecucaoSincronizacao` | `execucoes_sincronizacao` | Uma execução do sincronismo de um objeto, com os totais | Início, gravação de cada página e conclusão |
 | `AtualizacaoEmLote` | `atualizacoes_em_lote` (+ `atualizacoes_em_lote_falhas`) | Um lote de atualizações enviado ao Salesforce (sObject Collections ou Bulk API 2.0) | Pedido na API, envio e acompanhamento |
 | `Exportacao` | `exportacoes` | Um arquivo CSV gerado a partir da cópia local, para download | Pedido na API, geração e expiração |
 
-Não há eventos de domínio. Leads, casos e produtos/preços **não** têm cópia local: são consultados na hora
-([seção 6](#6-consultas-na-hora)).
+Hoje existe só o `RegistroAuditoria`; as cópias locais, as execuções, os lotes e as exportações chegam nas Fases 3 e 4,
+com o desenho das seções 1 a 5. Não há eventos de domínio. Leads, casos e produtos/preços **não** têm cópia local: são
+consultados na hora ([seção 6](#6-consultas-na-hora)).
 
 ## 1. Cópias locais: Conta, Contato e Oportunidade
 
@@ -434,6 +437,8 @@ alterado.
 
 ### Atualização imediata
 
+Desenho da Fase 2; a exceção da recusa do Salesforce (`RejeitadoPeloCrmException`) é criada com ela.
+
 ```csharp
 namespace IntegrationHub.Application.Commands.Contas.AtualizarConta;
 
@@ -458,7 +463,7 @@ public sealed class AtualizarContaHandler(ICrmContaPort crm)
 | Atualizado | 204 |
 | Registro não existe (ou está excluído) no Salesforce | 404 `<assunto>.<objeto>_nao_encontrado(a)` |
 | Salesforce recusou (validation rule, campo obrigatório, permissão) | 422 `comum.rejeitado_pelo_crm`, com a mensagem do Salesforce no `detail` |
-| Salesforce indisponível | 503 `comum.sistema_externo_indisponivel` |
+| Salesforce indisponível | 503 com o código e o texto do Salesforce (`ServiceUnavailableException`, traduzida no conector; [PADROES-API.md](PADROES-API.md#5-erros-problemdetails-rfc-9457)) |
 
 ### Atualização em lote
 
@@ -702,7 +707,7 @@ Leads, casos e produtos/preços são consultados **direto no Salesforce** a cada
 | `GET /api/v1/produtos/{idCrm}/precos` | `PricebookEntry` (com o nome do catálogo de preços) |
 
 - **Não encontrado:** 404 `leads.lead_nao_encontrado`, `casos.caso_nao_encontrado` ou `produtos.produto_nao_encontrado`.
-- **Salesforce indisponível:** 503 `comum.sistema_externo_indisponivel`.
+- **Salesforce indisponível:** 503 com o código e o texto do Salesforce (`ServiceUnavailableException`).
 - **Paginação limitada:** o Salesforce não pula mais de 2.000 registros (`OFFSET`), então páginas além disso devolvem 400
   (`comum.validacao`), pedindo filtros mais específicos ([PADROES-API.md](PADROES-API.md#3-paginação)).
 - **Cota:** cada consulta é uma chamada à API do Salesforce. Se um desses objetos passar a ser muito consultado, ele
@@ -712,7 +717,11 @@ Leads, casos e produtos/preços são consultados **direto no Salesforce** a cada
 
 | Enum | Valores |
 |---|---|
-| `ObjetoCrm` | `Conta`, `Contato`, `Oportunidade` |
+| `PerfilUsuario` | `SemPerfil`, `Analista`, `Administrador` |
+| `AcaoAuditoria` | `Criar`, `Editar`, `TrocarPerfil`, `Desativar`, `Reativar`, `RedefinirSenha`, `Excluir` |
+| `ObjetoAuditoria` | `Usuario` |
+| `ResultadoAuditoria` | `Sucesso`, `Falha` |
+| `ObjetoCrm` (Fase 3) | `Conta`, `Contato`, `Oportunidade` |
 | `GatilhoSincronizacao` | `Manual`, `Agendado` |
 | `StatusSincronizacao` | `EmAndamento`, `Concluida`, `Falhou` |
 | `ResultadoRegistroSincronizado` | `Inserido`, `Atualizado`, `Ignorado`, `Excluido` |
@@ -739,9 +748,88 @@ Leads, casos e produtos/preços são consultados **direto no Salesforce** a cada
 }
 ```
 
-Lidos como `SincronismoOptions`, `AtualizacoesEmLoteOptions` e `ExportacoesOptions` (em `Application/Common/Options`),
-validados na subida. O `AtualizacoesEmLoteOptions.MaximoDeRegistros(via)` devolve o limite da via, usado pelos
-validators dos lotes. Os intervalos dos jobs ficam em [JOBS.md](JOBS.md#2-jobs).
+Seções das Fases 3 e 4, lidas como `SincronismoOptions`, `AtualizacoesEmLoteOptions` e `ExportacoesOptions` (em
+`Application/Common/Options`), validadas na subida; cada uma entra com o assunto dela. O
+`AtualizacoesEmLoteOptions.MaximoDeRegistros(via)` devolve o limite da via, usado pelos validators dos lotes. Os
+intervalos dos jobs ficam em [JOBS.md](JOBS.md#2-jobs). Hoje a `Application` lê só a seção `Bootstrap` (o primeiro
+administrador, [seção 9](#9-usuários-e-auditoria)).
+
+## 9. Usuários e auditoria
+
+Os usuários vivem no Keycloak; o hub os lê e altera pela Admin API e não guarda cópia ({A}). O que fica no domínio são o
+perfil, as travas de acesso e o registro de auditoria.
+
+### Perfil
+
+O `PerfilUsuario` (`Domain/Usuarios`) é a língua do hub para os papéis do Keycloak:
+
+| Perfil | Papéis do usuário no Keycloak |
+|---|---|
+| `Administrador` | `hub.admin` direto (que inclui o `hub.analista`), mesmo com o `hub.analista` junto |
+| `Analista` | Só o `hub.analista` |
+| `SemPerfil` | Nenhum dos dois (por exemplo, quando a atribuição falhou na criação) |
+
+Criar e trocar o perfil aceitam só `Analista` e `Administrador`. O adapter do Keycloak converte papéis em perfil e de
+volta; o núcleo não conhece o nome dos papéis.
+
+### Travas de acesso
+
+Ficam em `Domain/Usuarios/Rules` e são conferidas pelo `TravaAcessoHelper` (`ConferirRetirada`, com o autor, o alvo e
+os administradores ativos) antes de trocar o perfil para um sem `hub.admin`, desativar ou excluir. Os administradores
+ativos são os ids que o Keycloak devolve na hora.
+
+| Regra | Quebra quando | Código (422) |
+|---|---|---|
+| `ProprioAcessoNaoPodeMudarRule` | O alvo é quem faz a ação; sem autor (a subida da Api), não quebra | `usuarios.proprio_acesso` |
+| `HubMantemAdministradorAtivoRule` | O alvo é o único `hub.admin` ativo | `usuarios.sem_administrador_ativo` |
+
+O helper confere as duas, nessa ordem, e lança a `BusinessRuleViolationException` da primeira que quebrar. Quem é
+administrador por grupo do Keycloak não entra na conta, o que deixa a trava do lado seguro. **Limite aceito:** duas ações
+ao mesmo tempo podem deixar o realm sem administrador ativo; o primeiro administrador da subida seguinte recria o acesso.
+
+### RegistroAuditoria
+
+`Domain/Auditoria`, tabela `integrationhub.registros_auditoria`. Só de inserção: nenhum método muda um registro depois de
+criado, e a tabela não tem coluna de versão.
+
+| Propriedade | Tipo | Coluna | Origem |
+|---|---|---|---|
+| `Id` | `Guid` | `id` (PK) | `Guid.CreateVersion7(agora)` |
+| `Quando` | `DateTimeOffset` | `quando timestamptz` | O `TimeProvider`, em UTC |
+| `Acao` | `AcaoAuditoria` | `acao varchar(40)`, texto | A ação (a seção 7 lista os valores) |
+| `Objeto` | `ObjetoAuditoria` | `objeto varchar(40)`, texto | `Usuario`; as Fases 2 a 4 acrescentam os delas |
+| `AutorId` | `string?` | `autor_id varchar(64)` | O `sub` do token; nulo na subida da Api |
+| `AutorNome` | `string` | `autor_nome varchar(255)` | A claim `name` (ou o `preferred_username`); "Sistema (subida)" no primeiro administrador |
+| `AlvoId` | `string?` | `alvo_id varchar(64)` | O id do Keycloak; nulo quando a criação falhou |
+| `AlvoNome`, `AlvoEmail` | `string?` | `alvo_nome varchar(255)`, `alvo_email varchar(254)` | Como estavam antes da ação, para o registro continuar legível depois de uma edição ou exclusão |
+| `Resultado` | `ResultadoAuditoria` | `resultado varchar(20)`, texto | `Sucesso` ou `Falha` |
+| `CamposAlterados` | `string[]` | `campos_alterados text[]` | Na edição, só os nomes (`nome`, `sobrenome`, `email`), nunca os valores |
+| `Perfil` | `PerfilUsuario?` | `perfil varchar(20)`, texto | O perfil dado em `Criar` e `TrocarPerfil` |
+| `TraceId` | `string?` | `trace_id varchar(32)` | O trace id W3C da atividade atual, o que o Grafana procura |
+
+```csharp
+public static RegistroAuditoria Registrar(
+    AcaoAuditoria acao, ObjetoAuditoria objeto, string? autorId, string autorNome, string? alvoId, string? alvoNome,
+    string? alvoEmail, ResultadoAuditoria resultado, IReadOnlyCollection<string> camposAlterados, PerfilUsuario? perfil,
+    string? traceId, DateTimeOffset agora)
+```
+
+- **Enums como texto** no banco: o registro continua legível e não depende da ordem do enum.
+- **Índices:** `quando` (lista do mais recente e período) e `(acao, quando)` (filtro por ação). O filtro "quem fez" é
+  pelo começo do nome (`ILIKE` com `LikeHelper.ComecaCom`), sem índice próprio: o período já restringe.
+- **Sem chave estrangeira:** o alvo é o id do Keycloak, e o nome e o e-mail ficam guardados para depois da exclusão.
+
+**Regras da gravação** (o código está em [CONVENCOES-CODIGO.md](CONVENCOES-CODIGO.md#7-application)):
+- quem grava é só o `RegistrarAuditoriaRequest`, com transação própria, chamado pelo handler `[NonTransactional]` da ação
+  depois dela (`Sucesso`) ou no `catch` que relança a exceção (`Falha`);
+- viram registro as ações que passaram da validação e da autorização: o sucesso e as recusas 404, 409, 422, 503 e 500;
+  o 400 da validação, o 401 e o 403 não. A ação sem mudança não grava;
+- na criação em que o perfil não pôde ser dado, ficam dois registros: `Criar` com `Sucesso` e `TrocarPerfil` com
+  `Falha`;
+- a leitura (`GET /api/v1/auditoria`, só `hub.admin`) vem do `IRegistroAuditoriaQueries`, do mais recente ao mais
+  antigo, com o id como desempate; sem período, os últimos 7 dias;
+- nas Fases 2 a 4, a atualização imediata, os lotes, o sincronismo manual e as exportações gravam as próprias ações no
+  mesmo padrão. A retenção fica para a Fase 5.
 
 ## Referências
 

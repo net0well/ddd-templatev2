@@ -19,7 +19,8 @@ describe('AppComponent', () => {
     const sessao = TestBed.inject(HttpTestingController).expectOne('/bff/sessao');
     sessao.flush({
       login: 'admin.teste',
-      papeis: ['hub.admin'],
+      // O hub.admin é composto: quem o tem recebe também o hub.analista.
+      papeis: ['hub.admin', 'hub.analista'],
       ambiente: 'Development',
       intervaloDeAtualizacaoSegundos: 30,
       links: [],

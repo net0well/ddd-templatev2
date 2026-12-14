@@ -1,3 +1,4 @@
+using IntegrationHub.Application.TransferObjects.Auditoria;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -22,4 +23,7 @@ public abstract class ApiControllerBase : ControllerBase
 
     protected string UsuarioId =>
         User.FindFirst("sub")?.Value ?? throw new InvalidOperationException("O token não tem o claim sub.");
+
+    // Quem faz a ação: o sub e o nome completo do token (claim name); sem ele, o login (preferred_username).
+    protected AutorDto Autor => new(UsuarioId, User.FindFirst("name")?.Value ?? User.Identity?.Name ?? UsuarioId);
 }

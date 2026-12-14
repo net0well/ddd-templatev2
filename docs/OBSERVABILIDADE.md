@@ -165,6 +165,9 @@ builder.Logging.AddOpenTelemetry(logs =>
   aponta para um coletor simulado.
 - **Na Fase 1:** a Api registra exatamente o código acima, sem o `AddMeter(IntegrationHubMetrics.Nome)`, que entra com a
   primeira métrica própria, na Fase 2.
+- **Subida e banco:** com a persistência do Wolverine, a Api não sobe sem o PostgreSQL (o Wolverine cria o schema
+  `wolverine` e registra o nó na subida). Se o banco cair depois, a Api segue no ar: o `/health` responde `Unhealthy`, e
+  a `/rest` mostra o PostgreSQL com erro.
 
 ## 8. Ambientes
 

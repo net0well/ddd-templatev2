@@ -1,0 +1,45 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: block;
+}
+
+p {
+  margin: 0 0 12px;
+}
+
+p.secundario {
+  margin: 0;
+}
+
+ih-aviso {
+  margin-bottom: 16px;
+}
+
+mat-radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+
+.opcao {
+  display: block;
+  font-weight: 600;
+}
+
+.opcao-descricao {
+  display: block;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--ih-texto-secundario);
+}
+
+// O indicador fica da cor do texto do botão desabilitado.
+mat-progress-spinner {
+  @include mat.progress-spinner-overrides(
+    (
+      active-indicator-color: currentColor,
+    )
+  );
+}

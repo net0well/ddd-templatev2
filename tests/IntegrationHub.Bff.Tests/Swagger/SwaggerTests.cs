@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using Alba;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Net.Http.Headers;
 using Yarp.ReverseProxy.Forwarder;
@@ -27,7 +28,7 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
             builder.UseSetting("Swagger:Versoes:1", "v2");
         });
         using var cliente = host.Server.CreateClient();
-        var admin = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var admin = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin);
 
         using var link = await EnviarAsync(cliente, "/swagger", admin);
         using var tela = await EnviarAsync(cliente, "/swagger/index.html", admin);
@@ -36,7 +37,7 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
         var script = await configuracao.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         // O navegador busca cada documento com o X-CSRF que o interceptor põe.
         using var documento = await EnviarAsync(cliente, "/swagger/v2/swagger.json", admin, csrf: "1");
-        using var semPapel = await EnviarAsync(cliente, "/swagger/index.html", SessaoTeste.Cookie(host, "consulta.teste", SessaoTeste.SemHubAdmin));
+        using var semPapel = await EnviarAsync(cliente, "/swagger/index.html", SessaoTeste.Cookie(host, "consulta.teste", SessaoTeste.PapeisAnalista));
 
         // O link do menu (/swagger) leva à tela.
         link.StatusCode.ShouldBe(HttpStatusCode.MovedPermanently);
@@ -69,6 +70,25 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
     }
 
     [Fact]
+    public async Task DeveLevarAoAcessoNegadoComOPapel_QuandoUmAnalistaAbrirOSwagger()
+    {
+        using var api = new ApiFalsa(200, "{}");
+        await using var host = await IniciarAsync("Development", api.Url);
+        using var cliente = host.Server.CreateClient();
+        var analista = SessaoTeste.Cookie(host, "consulta.teste", SessaoTeste.PapeisAnalista);
+
+        using var tela = await EnviarAsync(cliente, "/swagger/index.html", analista);
+
+        tela.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        var destino = tela.Headers.Location.ShouldNotBeNull();
+        destino.AbsolutePath.ShouldBe("/acesso-negado");
+        var query = QueryHelpers.ParseQuery(destino.Query);
+        query["papel"].ToString().ShouldBe("hub.admin");
+        query["ReturnUrl"].ToString().ShouldBe("/swagger/index.html");
+        api.Chamadas.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task DeveServirATelaEORepasseCompleto_QuandoOAmbienteForProduction()
     {
         const string Enviado = """{"contas":[{"id":"001000000000001AAA","nome":"Conta Teste"}]}""";
@@ -76,7 +96,7 @@ public sealed class SwaggerTests(Infraestrutura infraestrutura)
         await using var host = await IniciarAsync("Production", api.Url, builder =>
             builder.ConfigureTestServices(servicos => servicos.AddSingleton<IForwarderHttpClientFactory, ForwarderHttpClientFactoryTeste>()));
         using var cliente = host.Server.CreateClient();
-        var admin = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var admin = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin);
 
         using var tela = await EnviarAsync(cliente, "/swagger/index.html", admin);
         using var documento = await EnviarAsync(cliente, "/swagger/v1/swagger.json", admin, csrf: "1");

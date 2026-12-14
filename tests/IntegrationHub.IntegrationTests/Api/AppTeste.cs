@@ -1,4 +1,5 @@
 using Alba;
+using IntegrationHub.Api.Bootstrap;
 using IntegrationHub.IntegrationTests;
 using IntegrationHub.IntegrationTests.Api;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -27,20 +28,36 @@ public sealed class AppTeste(Infraestrutura infraestrutura) : IAsyncLifetime
             await _host.DisposeAsync();
     }
 
-    public static async Task<IAlbaHost> IniciarAsync(Infraestrutura infraestrutura, Action<IWebHostBuilder>? configurar = null) =>
-        await AlbaHost.For<Program>(builder =>
+    // Cada host ganha um banco próprio: o Wolverine cria o schema dele na subida, e hosts em paralelo no mesmo banco
+    // colidiriam. As migrations são aplicadas aqui, antes da subida, porque a Api nunca as aplica. O administrador inicial
+    // só roda quando o teste pede: na subida, ele chamaria o Keycloak falso do teste, que conta as chamadas.
+    public static async Task<IAlbaHost> IniciarAsync(Infraestrutura infraestrutura, Action<IWebHostBuilder>? configurar = null,
+        bool aplicarMigrations = true, bool administradorInicial = false)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var banco = aplicarMigrations
+            ? await infraestrutura.CriarBancoComMigrationsAsync(cancellationToken)
+            : await infraestrutura.CriarBancoAsync(cancellationToken);
+
+        return await AlbaHost.For<Program>(builder =>
         {
-            builder.UseSetting("ConnectionStrings:integrationhub-db", infraestrutura.ConnectionStringDoPostgres);
+            builder.UseSetting("ConnectionStrings:integrationhub-db", banco);
             builder.UseSetting("ConnectionStrings:rabbitmq", infraestrutura.ConnectionStringDoRabbitMq);
             builder.UseSetting("Autenticacao:Authority", infraestrutura.AuthorityDoKeycloak);
             builder.UseSetting("Autenticacao:Audience", TokenTeste.Audience);
             builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", infraestrutura.EnderecoDoColetorDeTelemetria);
             builder.UseSetting("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf");
+            // Endereço https que nenhum teste chama, para o host de Production subir; os testes de usuários apontam
+            // para o próprio Keycloak falso (KeycloakFalso.Configurar).
+            builder.UseSetting("Identidade:Keycloak:UrlBase", "https://keycloak.teste");
+            builder.UseSetting("Identidade:Keycloak:ClientSecret", "segredo-de-teste");
             builder.ConfigureTestServices(services =>
             {
                 services.AddControllers().AddApplicationPart(typeof(AppTeste).Assembly);
+                if (!administradorInicial)
+                    services.Remove(services.Single(servico => servico.ImplementationType == typeof(AdministradorInicialHostedService)));
 
-                // O Keycloak falso responde em HTTP também nos hosts de Staging e Production.
+                // O Keycloak falso responde em HTTP também no host de Production.
                 services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opcoes => opcoes.RequireHttpsMetadata = false);
 
                 // Valida os tokens de teste pela chave local, sem buscar a configuração no Keycloak.
@@ -53,4 +70,5 @@ public sealed class AppTeste(Infraestrutura infraestrutura) : IAsyncLifetime
             });
             configurar?.Invoke(builder);
         });
+    }
 }

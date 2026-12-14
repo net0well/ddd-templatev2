@@ -1,0 +1,60 @@
+:host {
+  display: block;
+}
+
+p {
+  margin: 0 0 12px;
+}
+
+ih-aviso {
+  margin-bottom: 16px;
+}
+
+// A senha e o "Copiar" num quadro só, em fonte monoespaçada para não confundir O com 0 e l com 1.
+.senha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--ih-borda-campos);
+  border-radius: var(--ih-raio);
+  background: color-mix(in srgb, var(--ih-texto) 3%, var(--ih-superficie));
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ih-texto);
+    font-family: var(--ih-fonte-mono);
+    font-size: 1.15rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+  }
+}
+
+@media (max-width: 600px) {
+  .senha input {
+    font-size: 1rem;
+    letter-spacing: 0.5px;
+  }
+}
+
+.aviso-unico {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--ih-atencao);
+  font-weight: 600;
+
+  mat-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}

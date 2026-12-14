@@ -1,0 +1,34 @@
+@use '@angular/material' as mat;
+
+// "Limpar filtros" no tamanho dos botões de texto das telas aprovadas.
+:host {
+  @include mat.button-overrides(
+    (
+      text-container-height: 30px,
+      text-horizontal-padding: 10px,
+      text-label-text-size: 0.875rem,
+      text-label-text-weight: 600,
+    )
+  );
+}
+
+.periodo {
+  width: 250px;
+}
+
+.acao {
+  width: 190px;
+}
+
+.quem {
+  width: 220px;
+}
+
+// No celular, um campo por linha e "Limpar filtros" embaixo.
+@media (max-width: 600px) {
+  .periodo,
+  .acao,
+  .quem {
+    width: 100%;
+  }
+}

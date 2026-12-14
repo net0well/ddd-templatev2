@@ -12,7 +12,7 @@ public sealed class OidcTokenRefresherTests(Infraestrutura infraestrutura)
     public async Task DeveDevolverOsTokensNovos_QuandoOKeycloakAceitarORefreshToken()
     {
         using var keycloak = new KeycloakFalso();
-        var idTokenNovo = keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin);
+        var idTokenNovo = keycloak.CriarIdToken("admin.teste", SessaoTeste.PapeisAdmin);
         keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", idTokenNovo, 300);
         await using var host = await BffTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
 
@@ -25,7 +25,7 @@ public sealed class OidcTokenRefresherTests(Infraestrutura infraestrutura)
         var identidade = renovacao.Identidade.ShouldNotBeNull();
         identidade.IsAuthenticated.ShouldBeTrue();
         identidade.Name.ShouldBe("admin.teste");
-        identidade.FindAll(KeycloakRolesClaims.ClaimDoPapel).Select(papel => papel.Value).ShouldBe(SessaoTeste.SoHubAdmin);
+        identidade.FindAll(KeycloakRolesClaims.ClaimDoPapel).Select(papel => papel.Value).ShouldBe(SessaoTeste.PapeisAdmin);
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public sealed class OidcTokenRefresherTests(Infraestrutura infraestrutura)
     public async Task DeveEnviarOClientSecretEORefreshTokenNoCorpo_QuandoRenovar()
     {
         using var keycloak = new KeycloakFalso();
-        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.PapeisAdmin), 300);
         await using var host = await BffTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
 
         await host.Services.GetRequiredService<OidcTokenRefresher>().RenovarAsync("refresh-token-atual", TestContext.Current.CancellationToken);

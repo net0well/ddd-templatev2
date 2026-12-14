@@ -9,7 +9,8 @@ O IntegrationHub é o ponto de integração com o **Salesforce**:
   completa);
 - **atualiza** registros no Salesforce: um registro na hora pela API REST, ou em lote, com um endpoint por via
   (sObject Collections até 2.000 registros, Bulk API 2.0 até 10.000), com o resultado de cada registro;
-- **exporta** a cópia local em CSV, em segundo plano.
+- **exporta** a cópia local em CSV, em segundo plano;
+- **gerencia os usuários** do hub no Keycloak (perfil, acesso e senha), com a auditoria de quem fez o quê ([ADR-0041](adr/0041-gestao-de-usuarios-papeis-e-auditoria.md)).
 
 O Salesforce fica atrás de **ports** (arquitetura hexagonal): o núcleo não sabe que é o Salesforce. **Sem eventos**:
 todo trabalho assíncrono é um comando numa fila com nome próprio ([ADR-0005](adr/0005-sem-eventos-somente-comandos.md)).
@@ -37,20 +38,25 @@ todo trabalho assíncrono é um comando numa fila com nome próprio ([ADR-0005](
 │           ExpirarExportacoesJob (1 h)                                          │
 └──────────────────────────────────┬─────────────────────────────────────────────┘
                                    ▼
-        PostgreSQL "integrationhub": schema integrationhub (cópias locais, execuções, lotes, exportações)
+        PostgreSQL "integrationhub": schema integrationhub (auditoria; cópias locais, execuções, lotes, exportações)
                                      schema wolverine (outbox, inbox)
                                      schema hangfire (jobs)
 ```
 
+A Api também fala com o Keycloak: valida o token de quem chama (JWT) e, na gestão de usuários, chama a Admin API com a
+conta de serviço, pelo projeto `IntegrationHub.Identity`. Hoje rodam a Api (status, usuários e auditoria), o Bff e o
+app; as filas, os jobs e o Salesforce chegam nas Fases 2 a 4, como no desenho.
+
 | Processo | Faz | Não faz |
 |---|---|---|
-| `IntegrationHub.Api` | HTTP, Swagger (tela anônima no `Development`; em `Production`, só o JSON, com `hub.admin`), health checks, status, consultas (locais e na hora), atualização imediata, pedidos de sincronismo, lote e exportação | Consumir filas, executar jobs |
+| `IntegrationHub.Api` | HTTP, Swagger (tela anônima no `Development`; em `Production`, só o JSON, com `hub.admin`), health checks, status, gestão de usuários pela Admin API do Keycloak (só ela tem a conta de serviço), auditoria, primeiro administrador na subida, consultas (locais e na hora), atualização imediata, pedidos de sincronismo, lote e exportação | Consumir filas, executar jobs |
 | `IntegrationHub.Jobs` | Consome as filas, executa os jobs, sincroniza, envia lotes ao Salesforce e gera exportações | Atender HTTP |
 | `IntegrationHub.Bff` ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md), [ADR-0040](adr/0040-front-end-angular-com-bff.md)) | Host do front-end, sem telas: login pelo Keycloak, sessão em cookie, entrega do app Angular, repasse de `/api/...` para a Api com o token do usuário (o token nunca vai para o navegador), tela do Swagger em `Development` e `Production`, só para `hub.admin`, e, na Fase 4, o painel do Hangfire | Regras de negócio, filas, jobs e telas |
-| `IntegrationHub.Web` ([ADR-0040](adr/0040-front-end-angular-com-bff.md)) | App Angular, entregue pelo Bff e fora da `.slnx`: página `/rest` (status que se atualiza sozinho), menu, tema e páginas de aviso; fala só com o Bff | Chamar a Api direto ou guardar token |
+| `IntegrationHub.Web` ([ADR-0040](adr/0040-front-end-angular-com-bff.md)) | App Angular, entregue pelo Bff e fora da `.slnx`: página `/rest` (status que se atualiza sozinho), usuários, auditoria, menu, tema e páginas de aviso; fala só com o Bff | Chamar a Api direto ou guardar token |
 
 - **Sem gateway:** segurança, rate limit e CORS ficam na Api ([ADR-0016](adr/0016-sem-gateway.md)).
-- **Token do Salesforce** em cache em cada processo ([ADR-0029](adr/0029-cache-do-token-do-salesforce.md)).
+- **Token do Salesforce** em cache em cada processo ([ADR-0029](adr/0029-cache-do-token-do-salesforce.md)); o da conta de
+  serviço do Keycloak, só na memória da Api.
 
 ## 3. Quem dispara o quê
 
@@ -62,20 +68,25 @@ todo trabalho assíncrono é um comando numa fila com nome próprio ([ADR-0005](
 | Pedido de sincronismo | Controller → mediator → cria a execução → `SendAsync` → fila | `POST /api/v1/contas/sincronizacoes?completa=false` |
 | Pedido de atualização em lote | Controller → mediator → grava o lote com a via do endpoint → `SendAsync` → fila | `POST /api/v1/contatos/atualizacoes-em-lote` (Collections) ou `/atualizacoes-em-massa` (Bulk) |
 | Pedido de exportação | Controller → mediator → grava a exportação → `SendAsync` → fila | `POST /api/v1/contas/exportacoes?setor=Energy` |
+| Ação na gestão de usuários | Controller → mediator → handler `[NonTransactional]` → Admin API do Keycloak; o registro de auditoria por `RegistrarAuditoriaRequest`, com transação própria | `POST /api/v1/usuarios/{id}/desativacoes` |
+| Subida da Api | `AdministradorInicialHostedService` → mediator → Admin API do Keycloak | Cria o primeiro administrador quando o realm não tem `hub.admin` ativo |
 | Horário | Job do Hangfire → mediator | Sincronismo a cada 15 min; acompanhamento dos lotes a cada 1 min; expiração das exportações a cada hora |
 
 ## 4. O hexágono
 
 | Parte | Onde fica | Exemplos |
 |---|---|---|
-| Adapters de entrada | `Api` (controllers) e `Jobs` (jobs do Hangfire, consumidores das filas) | `ContasController`, `SincronizarCrmJob` |
-| Ports de entrada | `Request` e `Command` do `Application` | `ListarContasRequest`, `SincronizarContasCommand` |
-| Núcleo | `SharedKernel` (base do domínio), `Domain` e handlers do `Application` | `Conta`, `ExecucaoSincronizacao`, `AtualizacaoEmLote`, `Exportacao` |
-| Ports de saída | `Application/Ports`, `Application/Abstractions` e repositórios no `Domain` | `ICrmContaPort`, `ICrmAtualizacaoEmLotePort`, `IGeradorCsv`, `IContaQueries`, `IContaRepository` |
-| Adapters de saída | `Persistence`, `Infrastructure` e `Connectors.Salesforce` | `IntegrationHubDbContext`, filas do Wolverine, `GeradorCsv`, `SalesforceContaAdapter` |
+| Adapters de entrada | `Api` (controllers e o serviço da subida) e `Jobs` (jobs do Hangfire, consumidores das filas) | `UsuariosController`, `AdministradorInicialHostedService`; `ContasController`, `SincronizarCrmJob` |
+| Ports de entrada | `Request` e `Command` do `Application` | `DesativarUsuarioRequest`, `ListarRegistrosAuditoriaRequest`; `ListarContasRequest`, `SincronizarContasCommand` |
+| Núcleo | `SharedKernel` (base do domínio), `Domain` e handlers do `Application` | `RegistroAuditoria`, `TravaAcessoHelper`; `Conta`, `ExecucaoSincronizacao`, `AtualizacaoEmLote`, `Exportacao` |
+| Ports de saída | `Application/Ports`, `Application/Abstractions` e repositórios no `Domain` | `IUsuarioPort`, `IRegistroAuditoriaQueries`, `IRegistroAuditoriaRepository`; `ICrmContaPort`, `ICrmAtualizacaoEmLotePort`, `IGeradorCsv`, `IContaQueries`, `IContaRepository` |
+| Adapters de saída | `Persistence`, `Infrastructure`, `Identity` e `Connectors.Salesforce` | `IntegrationHubDbContext`, `RegistroAuditoriaRepository`, a configuração do Wolverine, `KeycloakUsuarioAdapter`; `GeradorCsv`, `SalesforceContaAdapter` |
 
-**Regra de ouro:** o núcleo nunca conhece o Salesforce. Os ports falam a língua do hub (`DadosConta`,
-`CamposContatoDto`); o conector traduz para SOQL, JSON e CSV do Salesforce.
+Os exemplos depois do ponto e vírgula chegam nas Fases 2 a 4.
+
+**Regra de ouro:** o núcleo nunca conhece o Salesforce nem o Keycloak. Os ports falam a língua do hub (`DadosConta`,
+`CamposContatoDto`, `PerfilUsuario`); o conector traduz para SOQL, JSON e CSV do Salesforce, e o `Identity`, para os
+papéis e as chamadas da Admin API do Keycloak.
 
 ## 5. Projetos e dependências
 
@@ -83,8 +94,9 @@ todo trabalho assíncrono é um comando numa fila com nome próprio ([ADR-0005](
 Api ─────┬──► Application ──► Domain ──► SharedKernel
 Jobs ────┤        ▲
          ├──► Persistence ──┘
-         ├──► Infrastructure   (Wolverine + RabbitMQ, armazenamento do Hangfire, gerador de CSV)
+         ├──► Infrastructure   (Wolverine; depois, RabbitMQ, armazenamento do Hangfire e gerador de CSV)
          └──► Connectors.Salesforce ──► Application
+Api ─────────► Identity ──► Application   (Admin API do Keycloak; só a Api)
 ```
 
 O `Bff` e o app Angular (`Web`) ficam fora do diagrama: o Bff não referencia nenhum projeto e fala com a Api só por
@@ -95,6 +107,19 @@ compartilhado e precisa de pacote fica no `Application/Common`
 ([ADR-0036](adr/0036-sharedkernel-e-organizacao-de-pastas.md)). Detalhes em [ESTRUTURA-SOLUCAO.md](ESTRUTURA-SOLUCAO.md).
 
 ## 6. Fluxos
+
+### Gestão de usuários (hoje)
+
+`POST /api/v1/usuarios/{id}/desativacoes` (policy `hub.admin`; o app chega pelo repasse do Bff):
+1. o controller monta o `DesativarUsuarioRequest` com o autor (o `sub` e o nome do token) e chama o mediator;
+2. o `DesativarUsuarioHandler`, `[NonTransactional]`, lê o alvo e os administradores ativos pelo `IUsuarioPort`, confere
+   as travas (`TravaAcessoHelper`) e desativa o usuário no Keycloak, encerrando as sessões dele;
+3. depois da ação, `bus.InvokeAsync(RegistrarAuditoriaRequest)` grava o registro `Sucesso` na sua própria transação; se
+   algo falha (404, 422, 503), o `catch` grava o registro `Falha` e relança a mesma exceção, que vira ProblemDetails;
+4. resposta 204. Já desativado: 204 sem mudar nada e sem registro.
+
+O token da conta de serviço fica em cache na memória da Api; o 401 da Admin API descarta o token e repete uma vez. O
+Keycloak fora vira 503 `usuarios.keycloak_indisponivel` ([PADROES-API.md](PADROES-API.md#endpoints-da-v1)).
 
 ### Consulta local (objeto sincronizado)
 
@@ -165,7 +190,8 @@ Regras em [DOMINIO.md](DOMINIO.md); Salesforce em [CONECTORES.md](CONECTORES.md)
 ## 7. Padrão para chamadas ao Salesforce e trabalho longo
 
 **Nenhuma chamada ao Salesforce acontece dentro de uma transação de banco**
-([ADR-0030](adr/0030-salesforce-fora-da-transacao.md)).
+([ADR-0030](adr/0030-salesforce-fora-da-transacao.md)). A gestão de usuários segue o mesmo padrão com o Keycloak: os
+handlers são `[NonTransactional]`, e a auditoria é gravada por um `Request` com transação própria.
 - O handler que chama o Salesforce (ou faz trabalho longo, como gerar uma exportação) é `[NonTransactional]`.
 - Ele grava cada resultado chamando um `Request` de gravação pelo mediator (`bus.InvokeAsync`), que roda na sua própria
   transação curta.
@@ -180,13 +206,14 @@ Com isso:
 
 | Tema | Padrão |
 |---|---|
-| Transação | Automática do Wolverine nos handlers que gravam ([ADR-0007](adr/0007-transacao-e-outbox-do-wolverine.md)) |
+| Transação | Automática do Wolverine nos handlers que gravam ([ADR-0007](adr/0007-transacao-e-outbox-do-wolverine.md)), em uso desde a gestão de usuários, sem o RabbitMQ ([ADR-0041](adr/0041-gestao-de-usuarios-papeis-e-auditoria.md)) |
+| Auditoria | Tabela única `registros_auditoria`, gravada por `RegistrarAuditoriaRequest` depois de cada ação (sucesso ou falha); tela só para `hub.admin` |
 | Observabilidade | OpenTelemetry → Grafana, Loki, Tempo e Prometheus, incluindo o uso da API do Salesforce ([OBSERVABILIDADE.md](OBSERVABILIDADE.md)) |
 | Correlação | `traceparent` pelo HTTP, pelas mensagens e pelos jobs; `traceId` no ProblemDetails |
 | Relógio e IDs | `TimeProvider` único; Guid v7 |
 | Configuração | `appsettings` + Aspire; options validadas na subida |
 | Segredos | User Secrets no dev, cofre de segredos em produção |
-| Resiliência | Polly no conector, retry e DLQ do Wolverine, circuit breaker nas filas que chamam o Salesforce |
+| Resiliência | Resiliência padrão do `HttpClient` no `Identity` e no conector, retry e DLQ do Wolverine, circuit breaker nas filas que chamam o Salesforce |
 | Concorrência | Uma sincronização por objeto de cada vez; otimista com `xmin` nas entidades |
 
 ## 9. Fora do escopo da v1

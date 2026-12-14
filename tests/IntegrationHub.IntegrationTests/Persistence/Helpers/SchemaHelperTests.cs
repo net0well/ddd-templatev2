@@ -9,18 +9,15 @@ public sealed class SchemaHelperTests
     {
         string[] nomes =
         [
-            SchemaHelper.SchemaAplicacao, SchemaHelper.SchemaWolverine, SchemaHelper.SchemaHangfire,
-            SchemaHelper.TabelaHistoricoMigrations, SchemaHelper.Contas, SchemaHelper.Contatos, SchemaHelper.Oportunidades,
-            SchemaHelper.ExecucoesSincronizacao, SchemaHelper.AtualizacoesEmLote, SchemaHelper.AtualizacoesEmLoteFalhas,
-            SchemaHelper.Exportacoes
+            SchemaHelper.SchemaAplicacao, SchemaHelper.SchemaWolverine,
+            SchemaHelper.TabelaHistoricoMigrations, SchemaHelper.RegistrosAuditoria
         ];
 
         var constantes = typeof(SchemaHelper).GetFields().Length;
 
         nomes.ShouldBe(
         [
-            "integrationhub", "wolverine", "hangfire", "__ef_migrations_history", "contas", "contatos", "oportunidades",
-            "execucoes_sincronizacao", "atualizacoes_em_lote", "atualizacoes_em_lote_falhas", "exportacoes"
+            "integrationhub", "wolverine", "__ef_migrations_history", "registros_auditoria"
         ]);
         constantes.ShouldBe(nomes.Length);
     }

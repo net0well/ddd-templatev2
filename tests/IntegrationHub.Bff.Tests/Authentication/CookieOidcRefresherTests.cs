@@ -22,11 +22,11 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
     public async Task DeveRenovarOToken_QuandoFaltaremMenosDe60Segundos()
     {
         using var keycloak = new KeycloakFalso();
-        var idTokenNovo = keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin);
+        var idTokenNovo = keycloak.CriarIdToken("admin.teste", SessaoTeste.PapeisAdmin);
         keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", idTokenNovo, 300);
         await using var host = await BffTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
-        var quaseVencida = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin, TimeSpan.FromSeconds(59), "refresh-token-atual");
-        var vencida = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin, TimeSpan.FromSeconds(-10), "refresh-token-vencido");
+        var quaseVencida = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin, TimeSpan.FromSeconds(59), "refresh-token-atual");
+        var vencida = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin, TimeSpan.FromSeconds(-10), "refresh-token-vencido");
 
         var comQuaseVencida = await AbrirARestAsync(host, quaseVencida, 200);
         var comVencida = await AbrirARestAsync(host, vencida, 200);
@@ -50,7 +50,7 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
         using var keycloak = new KeycloakFalso();
         keycloak.RecusarOToken();
         await using var host = await BffTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
-        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin, TimeSpan.FromSeconds(30), "refresh-token-recusado");
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin, TimeSpan.FromSeconds(30), "refresh-token-recusado");
 
         var resultado = await AbrirARestAsync(host, sessao, 302);
 
@@ -67,7 +67,7 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
         using var keycloak = new KeycloakFalso();
         keycloak.ResponderAoTokenComStatus(503);
         await using var host = await BffTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
-        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin, TimeSpan.FromSeconds(30), "refresh-token-atual");
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin, TimeSpan.FromSeconds(30), "refresh-token-atual");
 
         var comErroDeServidor = await AbrirARestAsync(host, sessao, 200);
         keycloak.ResponderAoTokenComStatus(401);
@@ -94,10 +94,10 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
     public async Task DeveManterOTokenSemChamarOKeycloak_QuandoFaltarem60SegundosOuMais()
     {
         using var keycloak = new KeycloakFalso();
-        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.PapeisAdmin), 300);
         await using var host = await BffTeste.IniciarAsync(infraestrutura, keycloak, new FakeTimeProvider(Agora));
-        var noLimite = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin, TimeSpan.FromSeconds(60), "refresh-token-atual");
-        var longe = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin, TimeSpan.FromMinutes(5), "refresh-token-atual");
+        var noLimite = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin, TimeSpan.FromSeconds(60), "refresh-token-atual");
+        var longe = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin, TimeSpan.FromMinutes(5), "refresh-token-atual");
 
         var comNoLimite = await AbrirARestAsync(host, noLimite, 200);
         var comLonge = await AbrirARestAsync(host, longe, 200);
@@ -114,14 +114,14 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
         using var api = new ApiFalsa(200, "{}");
         var relogio = new FakeTimeProvider(Agora);
         await using var host = await IniciarAsync(keycloak, api, relogio);
-        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin);
         // O access token do login vence em 5 min: a 30 s do fim, cada requisição com o mesmo cookie renova.
         relogio.Advance(TimeSpan.FromSeconds(270));
 
-        keycloak.ResponderAoToken("access-token-com-o-papel", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
+        keycloak.ResponderAoToken("access-token-com-o-papel", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.PapeisAdmin), 300);
         var repasseComOPapel = await RepassarAsync(host, sessao, 200);
         var sessaoComOPapel = await PedirASessaoAsync(host, sessao);
-        keycloak.ResponderAoToken("access-token-sem-o-papel", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SemHubAdmin), 300);
+        keycloak.ResponderAoToken("access-token-sem-o-papel", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SemPapelHub), 300);
         var repasseSemOPapel = await RepassarAsync(host, sessao, 403);
         var sessaoSemOPapel = await PedirASessaoAsync(host, sessao);
 
@@ -131,11 +131,12 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
         var semOPapel = SessaoGravada(host, repasseSemOPapel).ShouldNotBeNull();
         semOPapel.Principal.Identity?.Name.ShouldBe("admin.teste");
         semOPapel.Principal.IsInRole("hub.admin").ShouldBeFalse();
-        semOPapel.Principal.IsInRole("crm.leitura").ShouldBeTrue();
+        semOPapel.Principal.IsInRole("hub.analista").ShouldBeFalse();
+        semOPapel.Principal.IsInRole("default-roles-integrationhub").ShouldBeTrue();
         repasseSemOPapel.Context.Response.Headers.Location.ToString().ShouldBeEmpty();
         // O app recebe os papéis renovados: sem o hub.admin, ele mostra o acesso negado.
-        (await PapeisAsync(sessaoComOPapel)).ShouldBe(["hub.admin"]);
-        (await PapeisAsync(sessaoSemOPapel)).ShouldBe(["crm.leitura"]);
+        (await PapeisAsync(sessaoComOPapel)).ShouldBe(["hub.admin", "hub.analista"]);
+        (await PapeisAsync(sessaoSemOPapel)).ShouldBe(["default-roles-integrationhub"]);
         // Só o repasse com o papel chegou à Api; sem o papel, nenhuma chamada passou.
         api.Chamadas.Select(chamada => chamada.Headers!["Authorization"].ShouldHaveSingleItem())
             .ShouldBe(["Bearer access-token-com-o-papel"]);
@@ -149,12 +150,12 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
         var relogio = new FakeTimeProvider(Agora);
         // O BFF espera o Keycloak por 10 s; no teste, por 1 s.
         await using var host = await IniciarAsync(keycloak, api, relogio, esperaDoKeycloak: TimeSpan.FromSeconds(1));
-        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin);
         relogio.Advance(TimeSpan.FromSeconds(270));
 
         keycloak.NaoResponderAoToken(TimeSpan.FromSeconds(3));
         var semResposta = await RepassarAsync(host, sessao, 500);
-        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin), 300);
+        keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", keycloak.CriarIdToken("admin.teste", SessaoTeste.PapeisAdmin), 300);
         var deVolta = await RepassarAsync(host, sessao, 200);
 
         // Sem resposta do Keycloak, o repasse falha antes da Api (o app mostra a Api indisponível) e o cookie fica.
@@ -179,7 +180,7 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
         var relogio = new FakeTimeProvider(Agora);
         await using var host = await IniciarAsync(keycloak, api, relogio);
         keycloak.ResponderAoToken("access-token-novo", "refresh-token-novo", IdTokenInvalido(keycloak, idToken), 300);
-        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin);
         relogio.Advance(TimeSpan.FromSeconds(270));
 
         var repasse = await RepassarAsync(host, sessao, 401);
@@ -205,8 +206,8 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
         var relogio = new FakeTimeProvider(Agora);
         await using var host = await IniciarAsync(keycloak, api, relogio);
         // Id token válido (assinado, emissor e audiência certos), mas de outro usuário.
-        keycloak.ResponderAoToken("access-token-de-outro", "refresh-token-de-outro", keycloak.CriarIdToken("outro.usuario", SessaoTeste.SoHubAdmin), 300);
-        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.SoHubAdmin);
+        keycloak.ResponderAoToken("access-token-de-outro", "refresh-token-de-outro", keycloak.CriarIdToken("outro.usuario", SessaoTeste.PapeisAdmin), 300);
+        var sessao = SessaoTeste.Cookie(host, "admin.teste", SessaoTeste.PapeisAdmin);
         relogio.Advance(TimeSpan.FromSeconds(270));
 
         var repasse = await RepassarAsync(host, sessao, 401);
@@ -233,8 +234,8 @@ public sealed class CookieOidcRefresherTests(Infraestrutura infraestrutura)
 
     private static string? IdTokenInvalido(KeycloakFalso keycloak, string caso) => caso switch
     {
-        "assinado por outra chave" => keycloak.CriarIdTokenDeOutraChave("admin.teste", SessaoTeste.SoHubAdmin),
-        "para outro client" => keycloak.CriarIdToken("admin.teste", SessaoTeste.SoHubAdmin, audiencia: "outro-client"),
+        "assinado por outra chave" => keycloak.CriarIdTokenDeOutraChave("admin.teste", SessaoTeste.PapeisAdmin),
+        "para outro client" => keycloak.CriarIdToken("admin.teste", SessaoTeste.PapeisAdmin, audiencia: "outro-client"),
         "ausente" => null,
         _ => throw new ArgumentOutOfRangeException(nameof(caso), caso, "Caso de teste desconhecido."),
     };

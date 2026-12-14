@@ -18,7 +18,8 @@ public static class TokenTeste
         string audience = Audience,
         SecurityKey? chave = null,
         TimeSpan? validade = null,
-        string? nome = null)
+        string? nome = null,
+        string? nomeCompleto = null)
     {
         var expiraEm = TimeProvider.System.GetUtcNow().UtcDateTime + (validade ?? TimeSpan.FromMinutes(5));
         var descritor = new SecurityTokenDescriptor
@@ -36,6 +37,10 @@ public static class TokenTeste
                 ["realm_access"] = new Dictionary<string, object> { ["roles"] = papeis.ToArray() }
             }
         };
+
+        // O claim name é o nome completo, que o mapper "full name" do Keycloak põe no token.
+        if (nomeCompleto is not null)
+            descritor.Claims["name"] = nomeCompleto;
 
         return new JsonWebTokenHandler().CreateToken(descritor);
     }

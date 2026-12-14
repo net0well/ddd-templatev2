@@ -1,6 +1,6 @@
 # ADR-0018: Um projeto de conector por sistema externo; na v1, só o Salesforce
 
-- **Status:** Aceita
+- **Status:** Aceita; complementada pelo [ADR-0041](0041-gestao-de-usuarios-papeis-e-auditoria.md) (o adapter do Keycloak, provedor de identidade, fica no projeto `IntegrationHub.Identity`, fora dos conectores)
 - **Data:** 2026-12-03
 
 ## Contexto

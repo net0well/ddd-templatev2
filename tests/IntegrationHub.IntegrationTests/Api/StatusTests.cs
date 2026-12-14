@@ -22,16 +22,16 @@ public sealed class StatusTests(AppTeste app, Infraestrutura infraestrutura) : I
     [Fact]
     public async Task DeveAtenderNaVersao1_QuandoChamarApiV1Status()
     {
-        var naVersao1 = await ChamarAsync(app.Host, Url, ["hub.admin"], 200);
-        await ChamarAsync(app.Host, "/api/status", ["hub.admin"], 404);
+        var naVersao1 = await ChamarAsync(app.Host, Url, ["hub.analista"], 200);
+        await ChamarAsync(app.Host, "/api/status", ["hub.analista"], 404);
 
         naVersao1.Context.Response.Headers["api-supported-versions"].ToString().ShouldBe("1.0");
     }
 
     [Fact]
-    public async Task DeveResponderODiagnostico_QuandoUmHubAdminChamar()
+    public async Task DeveResponderOStatus_QuandoUmHubAnalistaChamar()
     {
-        var resultado = await ChamarAsync(app.Host, Url, ["hub.admin"], 200);
+        var resultado = await ChamarAsync(app.Host, Url, ["hub.analista"], 200);
 
         var status = await resultado.ReadAsJsonAsync<JsonElement>();
         status.EnumerateObject().Select(propriedade => propriedade.Name)
@@ -52,7 +52,7 @@ public sealed class StatusTests(AppTeste app, Infraestrutura infraestrutura) : I
         await using var host = await AppTeste.IniciarAsync(infraestrutura, builder =>
             builder.UseSetting("ConnectionStrings:rabbitmq", connectionString));
 
-        var resultado = await ChamarAsync(host, Url, ["hub.admin"], 200);
+        var resultado = await ChamarAsync(host, Url, ["hub.analista"], 200);
 
         var corpo = await resultado.ReadAsTextAsync();
         var status = JsonDocument.Parse(corpo).RootElement;
@@ -66,9 +66,9 @@ public sealed class StatusTests(AppTeste app, Infraestrutura infraestrutura) : I
     }
 
     [Fact]
-    public async Task DeveResponder403_QuandoFaltarHubAdmin()
+    public async Task DeveResponder403_QuandoOTokenNaoTiverPapel()
     {
-        var resultado = await ChamarAsync(app.Host, Url, ["crm.leitura", "crm.atualizacao", "crm.sincronizacao", "crm.exportacao"], 403);
+        var resultado = await ChamarAsync(app.Host, Url, [], 403);
 
         var problema = await resultado.ReadAsJsonAsync<JsonElement>();
         problema.GetProperty("codigo").GetString().ShouldBe("comum.acesso_negado");
@@ -77,7 +77,7 @@ public sealed class StatusTests(AppTeste app, Infraestrutura infraestrutura) : I
     [Fact]
     public async Task DeveTrazerVersaoComCommitEDataDoBuild_QuandoLerOStatus()
     {
-        var resultado = await ChamarAsync(app.Host, Url, ["hub.admin"], 200);
+        var resultado = await ChamarAsync(app.Host, Url, ["hub.analista"], 200);
 
         var status = await resultado.ReadAsJsonAsync<JsonElement>();
         var versaoDoAssembly = AssemblyDaApi.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
@@ -94,7 +94,7 @@ public sealed class StatusTests(AppTeste app, Infraestrutura infraestrutura) : I
     [Fact]
     public async Task DeveListarOsConectoresInstalados_QuandoChamarOStatus()
     {
-        var resultado = await ChamarAsync(app.Host, Url, ["hub.admin"], 200);
+        var resultado = await ChamarAsync(app.Host, Url, ["hub.analista"], 200);
 
         var status = await resultado.ReadAsJsonAsync<JsonElement>();
         Conectores(status).ShouldBe(["Salesforce"]);
@@ -111,7 +111,7 @@ public sealed class StatusTests(AppTeste app, Infraestrutura infraestrutura) : I
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        var resultado = await ChamarAsync(app.Host, Url, ["hub.admin"], 200);
+        var resultado = await ChamarAsync(app.Host, Url, ["hub.analista"], 200);
 
         var status = await resultado.ReadAsJsonAsync<JsonElement>();
         referenciados.ShouldNotBeEmpty();
@@ -130,7 +130,7 @@ public sealed class StatusTests(AppTeste app, Infraestrutura infraestrutura) : I
             builder.UseSetting("Conectores:Salesforce:ClientSecret", "segredo-de-teste");
         });
 
-        var resultado = await ChamarAsync(host, Url, ["hub.admin"], 200);
+        var resultado = await ChamarAsync(host, Url, ["hub.analista"], 200);
 
         var status = await resultado.ReadAsJsonAsync<JsonElement>();
         Conectores(status).ShouldBe(["Salesforce"]);

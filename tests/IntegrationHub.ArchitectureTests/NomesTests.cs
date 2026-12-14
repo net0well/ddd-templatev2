@@ -43,7 +43,7 @@ public sealed partial class NomesTests
             public sealed class DominioDocs;
             public interface IDadosService;
             public sealed record ObterPorIdRequest;
-            public sealed class RejeitadoPeloCrmException;
+            public sealed class RejeitadoPeloServicoException;
             public sealed class AtualizacaoEmLote;
             public sealed record ContaComContatos;
             public sealed record ContatoSemConta;

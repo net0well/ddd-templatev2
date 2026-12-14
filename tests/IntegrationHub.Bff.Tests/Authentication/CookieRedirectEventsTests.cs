@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace IntegrationHub.Bff.Tests.Authentication;
 
@@ -12,13 +13,20 @@ public sealed class CookieRedirectEventsTests
     private const string Login = "http://localhost/authentication/login?ReturnUrl=%2Fapi";
     private const string AcessoNegado = "http://localhost/acesso-negado?ReturnUrl=%2Fapi";
 
+    // A policy de página com o papel que ela exige, como no BFF.
+    private static readonly IServiceProvider Servicos = new ServiceCollection()
+        .AddAuthorizationBuilder()
+        .AddPolicy(Politicas.HubAdmin, politica => politica.RequireRole(Politicas.PapelHubAdmin))
+        .Services
+        .BuildServiceProvider();
+
     [Theory]
-    [InlineData("/api/v1/status")]
-    [InlineData("/API/v1/contas")]
-    [InlineData("/swagger/v1/swagger.json")]
-    public async Task DeveResponder401SemRedirecionar_QuandoAChamadaDaApiNaoTiverSessao(string caminho)
+    [InlineData("/api/v1/status", Politicas.HubAnalistaApi)]
+    [InlineData("/API/v1/contas", Politicas.HubAnalistaApi)]
+    [InlineData("/swagger/v1/swagger.json", Politicas.HubAdminApi)]
+    public async Task DeveResponder401SemRedirecionar_QuandoAChamadaDaApiNaoTiverSessao(string caminho, string politica)
     {
-        var contexto = Contexto(caminho, Login, Politicas.HubAdminApi);
+        var contexto = Contexto(caminho, Login, politica);
 
         await CookieRedirectEvents.SemSessao(contexto);
 
@@ -27,11 +35,11 @@ public sealed class CookieRedirectEventsTests
     }
 
     [Theory]
-    [InlineData("/api/v1/status")]
-    [InlineData("/swagger/v2/swagger.json")]
-    public async Task DeveResponder403SemRedirecionar_QuandoAChamadaDaApiNaoTiverHubAdmin(string caminho)
+    [InlineData("/api/v1/status", Politicas.HubAnalistaApi)]
+    [InlineData("/swagger/v2/swagger.json", Politicas.HubAdminApi)]
+    public async Task DeveResponder403SemRedirecionar_QuandoAChamadaDaApiNaoTiverOPapel(string caminho, string politica)
     {
-        var contexto = Contexto(caminho, AcessoNegado, Politicas.HubAdminApi);
+        var contexto = Contexto(caminho, AcessoNegado, politica);
 
         await CookieRedirectEvents.SemPermissao(contexto);
 
@@ -55,12 +63,12 @@ public sealed class CookieRedirectEventsTests
         semSessao.Response.StatusCode.ShouldBe(302);
         semSessao.Response.Headers.Location.ToString().ShouldBe(Login);
         semPermissao.Response.StatusCode.ShouldBe(302);
-        semPermissao.Response.Headers.Location.ToString().ShouldBe(AcessoNegado);
+        semPermissao.Response.Headers.Location.ToString().ShouldBe(AcessoNegado + "&papel=hub.admin");
     }
 
     private static RedirectContext<CookieAuthenticationOptions> Contexto(string caminho, string destino, string politica)
     {
-        var http = new DefaultHttpContext();
+        var http = new DefaultHttpContext { RequestServices = Servicos };
         http.Request.Path = caminho;
         http.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new AuthorizeAttribute(politica)), caminho));
         var esquema = new AuthenticationScheme(CookieAuthenticationDefaults.AuthenticationScheme, null, typeof(CookieAuthenticationHandler));

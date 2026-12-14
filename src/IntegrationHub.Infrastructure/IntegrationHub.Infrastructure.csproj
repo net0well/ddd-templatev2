@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="WolverineFx" />
     <PackageReference Include="WolverineFx.FluentValidation" />
+    <PackageReference Include="WolverineFx.Postgresql" />
   </ItemGroup>
 
 </Project>

@@ -30,6 +30,13 @@ function emBreve(nome: string, icone: string): ItemMenu {
   return { nome, icone, rota: null, endereco: null, novaAba: false, emBreve: true, dica: null };
 }
 
+// Página do app só para o hub.admin: sem o papel, aparece desabilitada e sem rota nem endereço.
+function administracao(nome: string, icone: string, caminho: string, hubAdmin: boolean): ItemMenu {
+  return hubAdmin
+    ? rota(nome, icone, caminho)
+    : { nome, icone, rota: null, endereco: null, novaAba: false, emBreve: false, dica: semPapel };
+}
+
 // Sem o hub.admin, o Swagger e os links aparecem desabilitados e sem endereço: o link do painel do Aspire leva o token
 // de login dele.
 function ferramenta(nome: string, icone: string, endereco: string | null, novaAba: boolean): ItemMenu {
@@ -52,7 +59,13 @@ export function itensMenu(hubAdmin: boolean, links: LinkSessao[]): SecaoMenu[] {
       itens: [emBreve('Sincronizações', 'sync'), emBreve('Lotes', 'inventory_2'), emBreve('Exportações', 'file_download')],
     },
     { titulo: 'Operação', itens: [emBreve('Hangfire', 'schedule')] },
-    { titulo: 'Administração', itens: [emBreve('Usuários', 'manage_accounts')] },
+    {
+      titulo: 'Administração',
+      itens: [
+        administracao('Usuários', 'manage_accounts', '/usuarios', hubAdmin),
+        administracao('Auditoria', 'fact_check', '/auditoria', hubAdmin),
+      ],
+    },
     {
       titulo: 'Ferramentas',
       itens: [

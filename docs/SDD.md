@@ -97,7 +97,7 @@ foram feitas com o GitHub Spec Kit e ficam só como histórico.
 
 ```markdown
 ## Quem usa
-Papéis do Keycloak (crm.leitura, crm.atualizacao, crm.sincronizacao, crm.exportacao, hub.admin) ou job agendado.
+Papéis do Keycloak (hub.analista, que só lê e exporta, ou hub.admin, que altera e administra) ou job agendado.
 
 ## Comportamento
 Passo a passo do ponto de vista de quem usa, incluindo o caminho feliz e os desvios (critérios EARS).
@@ -136,8 +136,8 @@ O que fica de fora de propósito.
 ## 5. Exemplo resumido
 
 **Spec:** "Exportar oportunidades ganhas do mês" (resumo):
-- **Quem usa:** papel `crm.exportacao`.
-- **Critério:** `EXP-01: WHEN crm.exportacao pede POST /api/v1/oportunidades/exportacoes?ganha=true&fechadaDe=2026-11-01&fechadaAte=2026-11-30 THEN a API SHALL responder 202`; `EXP-02: IF fechadaDe > fechadaAte THEN a API SHALL responder 400`.
+- **Quem usa:** papel `hub.analista`.
+- **Critério:** `EXP-01: WHEN um usuário com hub.analista pede POST /api/v1/oportunidades/exportacoes?ganha=true&fechadaDe=2026-11-01&fechadaAte=2026-11-30 THEN a API SHALL responder 202`; `EXP-02: IF fechadaDe > fechadaAte THEN a API SHALL responder 400`.
 - **Salesforce:** nenhuma chamada (lê a cópia local).
 - **Dados locais:** filtros novos no `FiltroOportunidadesDto`; índice em `data_fechamento`.
 - **Repetição:** pedir duas vezes gera duas exportações independentes.
