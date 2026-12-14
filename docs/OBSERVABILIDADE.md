@@ -11,7 +11,8 @@ IntegrationHub.Jobs ─┼─ OTLP ─► OpenTelemetry ├─► Tempo       (t
 IntegrationHub.Bff ──┘          Collector     └─► Prometheus  (métricas) ─┘
 ```
 
-Cada processo se identifica pelo nome do serviço: `integrationhub-api`, `integrationhub-jobs` e `integrationhub-bff`. O
+Cada processo se identifica pelo nome do serviço: `integrationhub-api`, `integrationhub-jobs` e `integrationhub-bff`.
+Hoje exportam a Api e o Bff; o Jobs passa a exportar na Fase 3, com as filas e o Hangfire ([seção 7](#7-configuração)). O
 app Angular roda no navegador e não manda telemetria; as chamadas dele aparecem nos traces do Bff.
 
 | Peça | Papel |
@@ -31,13 +32,13 @@ mesmo papel e já vem integrado ao Grafana.
 | Fonte | Sinal |
 |---|---|
 | ASP.NET Core | Traces e métricas das requisições HTTP |
-| HttpClient | Traces e duração das chamadas ao Salesforce (token, consultas, Bulk API) |
+| HttpClient | Traces e duração das chamadas ao Salesforce (token, consultas e `PATCH`; o Bulk API na Fase 4) e à Admin API do Keycloak |
 | EF Core / Npgsql | Traces das consultas ao banco |
 | Wolverine | Traces e métricas de envio e processamento de cada comando |
-| RabbitMQ.Client | Traces de publicação e consumo |
-| Hangfire | Traces das execuções de jobs (instrumentação do OpenTelemetry contrib; confirmar a versão no scaffold) |
+| RabbitMQ.Client | Traces de publicação e consumo (Fase 3) |
+| Hangfire | Traces das execuções de jobs (instrumentação do OpenTelemetry contrib; Fase 3) |
 | Runtime .NET | Métricas de GC, threads e memória |
-| Aplicação | Métricas próprias em `IntegrationHubMetrics` (classe `IInjectSingleton` que cria o `Meter` pelo `IMeterFactory`): uso da API e tokens pedidos ao Salesforce a partir da Fase 2, com o conector; as demais na Fase 5. Na Fase 1, só as métricas das bibliotecas |
+| Aplicação | Métricas próprias pelo `IIntegrationHubMetrics`, implementado pelo `IntegrationHubMetrics` (`IInjectSingleton`, que cria o `Meter` `IntegrationHub` pelo `IMeterFactory`). Desde a Fase 2: os tokens pedidos e o uso da API do Salesforce (`integrationhub.salesforce.*`) e a `integrationhub.atualizacoes_imediatas`; as demais (sincronismo, lotes e exportações) na Fase 5 ([seção 4](#4-métricas-da-aplicação)) |
 
 **Correlação:** o `traceparent` passa pelo HTTP, pelas mensagens do RabbitMQ e pelos jobs. Um sincronismo aparece como
 um único trace: endpoint ou job → fila → páginas lidas no Salesforce → gravações no banco.
@@ -49,7 +50,7 @@ um único trace: endpoint ou job → fila → páginas lidas no Salesforce → g
 | `/alive` | Só se o processo responde (nenhum check) | 200 `Healthy` |
 | `/health` | PostgreSQL (`AddDbContextCheck`), RabbitMQ (abre e fecha uma conexão) e Keycloak (configuração OpenID do realm), com 3 s de limite no RabbitMQ e no Keycloak | 200 `Healthy` ou 503 `Unhealthy`, sem nome de dependência nem erro |
 
-O `GET /api/v1/status` (papel `hub.admin`) usa os mesmos checks e mostra a situação e o tempo de cada dependência
+O `GET /api/v1/status` (papel `hub.analista`) usa os mesmos checks e mostra a situação e o tempo de cada dependência
 ([PADROES-API.md](PADROES-API.md#endpoints-da-v1)). A plataforma de deploy usa o `/alive` e o `/health`; em produção, o
 `/health` só responde para a rede interna ([SEGURANCA.md](SEGURANCA.md#2-validação-do-token-e-autorização)). Os
 conectores não têm health check (o Salesforce não entra no `/health` nem nas dependências do status), para não gastar
@@ -60,7 +61,10 @@ página `/rest` do app, que consulta o `GET /api/v1/status` pelo repasse do Bff 
 logado.
 
 **Query string mascarada:** as instrumentações de ASP.NET Core e HttpClient mascaram os valores da query string por
-padrão. O SOQL vai na URL e pode ter nomes e e-mails, então **essa máscara não é desligada**.
+padrão. O SOQL vai na URL e pode ter nomes e e-mails, então **o hub nunca desliga essa máscara**. Só no dev local o
+Aspire define, nos projetos que sobe, as variáveis `OTEL_DOTNET_EXPERIMENTAL_ASPNETCORE_DISABLE_URL_QUERY_REDACTION` e
+`OTEL_DOTNET_EXPERIMENTAL_HTTPCLIENT_DISABLE_URL_QUERY_REDACTION`, e o painel dele mostra a URL inteira; o deploy não leva
+essas variáveis.
 
 ## 3. Logs
 
@@ -91,16 +95,22 @@ logger.LogInformation(
 
 ## 4. Métricas da aplicação
 
-| Métrica | Tipo | Dimensões |
-|---|---|---|
-| `integrationhub.sincronismo.execucoes` | Contador | `objeto`, `status` (`concluida`, `falhou`) |
-| `integrationhub.sincronismo.registros` | Contador | `objeto`, `resultado` (`inserido`, `atualizado`, `ignorado`, `excluido`) |
-| `integrationhub.atualizacoes_em_lote` | Contador | `objeto`, `via` (`collections`, `bulk`), `status` final |
-| `integrationhub.atualizacoes_imediatas` | Contador | `objeto`, `resultado` (`atualizado`, `nao_encontrado`, `rejeitado`) |
-| `integrationhub.exportacoes` | Contador | `objeto`, `status` final |
-| `integrationhub.salesforce.tokens` | Contador | — (cada token novo pedido; mostra se o cache está funcionando) |
-| `integrationhub.salesforce.api_usada` | Gauge | — (chamadas usadas nas últimas 24 h, do header `Sforce-Limit-Info`) |
-| `integrationhub.salesforce.api_limite` | Gauge | — (limite de chamadas em 24 h, do mesmo header) |
+| Métrica | Tipo | Dimensões | Desde |
+|---|---|---|---|
+| `integrationhub.sincronismo.execucoes` | Contador | `objeto`, `status` (`concluida`, `falhou`) | Fase 5 |
+| `integrationhub.sincronismo.registros` | Contador | `objeto`, `resultado` (`inserido`, `atualizado`, `ignorado`, `excluido`) | Fase 5 |
+| `integrationhub.atualizacoes_em_lote` | Contador | `objeto`, `via` (`collections`, `bulk`), `status` final | Fase 5 |
+| `integrationhub.atualizacoes_imediatas` | Contador | `objeto` (`conta`, `contato`, `oportunidade`), `resultado` (`atualizado`, `nao_encontrado`, `rejeitado`); o 503 e o 500 não contam | Fase 2 |
+| `integrationhub.exportacoes` | Contador | `objeto`, `status` final | Fase 5 |
+| `integrationhub.salesforce.tokens` | Contador | — (cada token novo pedido; mostra se o cache está funcionando) | Fase 2 |
+| `integrationhub.salesforce.api_usada` | Gauge | — (chamadas usadas nas últimas 24 h, do header `Sforce-Limit-Info`) | Fase 2 |
+| `integrationhub.salesforce.api_limite` | Gauge | — (limite de chamadas em 24 h, do mesmo header) | Fase 2 |
+
+- **Quem publica:** o `SalesforceTokenProvider` soma um token a cada pedido; o `SalesforceUsoApiHandler` grava o
+  `api-usage=N/M` de cada resposta do Salesforce; os três handlers da atualização imediata contam o resultado da
+  resposta do Salesforce.
+- **Uso da API não monotônico:** o `Sforce-Limit-Info` de chamadas seguidas pode vir de servidores diferentes, com um
+  número menor que o anterior. O gauge guarda o último valor recebido; o alerta olha a média do período.
 
 Somam-se as métricas que já vêm prontas:
 - requisições HTTP e duração das chamadas ao Salesforce (`http.client.request.duration`);
@@ -118,19 +128,21 @@ Somam-se as métricas que já vêm prontas:
 
 ## 6. Alertas (Grafana)
 
-| Alerta | Condição sugerida |
-|---|---|
-| Sincronização falhando | Qualquer `sincronismo.execucoes{status="falhou"}` na última hora |
-| Sincronização atrasada | Nenhuma execução `concluida` de um objeto há mais de 1 hora (quatro ciclos do job) |
-| Lote com falha | Qualquer `atualizacoes_em_lote{status="falhou"}`; `concluidacomfalhas` acima do normal |
-| DLQ | Qualquer mensagem nova numa fila `<fila>-erros` (métrica por fila do RabbitMQ) |
-| Atualização imediata recusada | `atualizacoes_imediatas{resultado="rejeitado"}` acima do normal (regra nova no Salesforce?) |
-| Exportação falhando | Qualquer `exportacoes{status="falhou"}` |
-| Cota da API do Salesforce | `api_usada / api_limite > 0,8` |
-| Token renovado demais | `salesforce.tokens` > 10 por hora (o cache ou a sessão da org estão com problema) |
-| Salesforce lento | p95 de `http.client.request.duration` para o domínio do Salesforce > 5 s em 10 min |
-| Job falhando | Job do Hangfire com falha |
-| API com erro | Taxa de respostas 5xx > 2% em 5 min |
+Os alertas são criados no Grafana na Fase 5; a última coluna diz desde quando existe a métrica que cada um usa.
+
+| Alerta | Condição sugerida | Métrica disponível |
+|---|---|---|
+| Sincronização falhando | Qualquer `sincronismo.execucoes{status="falhou"}` na última hora | Fase 5 |
+| Sincronização atrasada | Nenhuma execução `concluida` de um objeto há mais de 1 hora (quatro ciclos do job) | Fase 5 |
+| Lote com falha | Qualquer `atualizacoes_em_lote{status="falhou"}`; `concluidacomfalhas` acima do normal | Fase 5 |
+| DLQ | Qualquer mensagem nova numa fila `<fila>-erros` (métrica por fila do RabbitMQ) | Fase 3 |
+| Atualização imediata recusada | `atualizacoes_imediatas{resultado="rejeitado"}` acima do normal (regra nova no Salesforce?) | Fase 2 |
+| Exportação falhando | Qualquer `exportacoes{status="falhou"}` | Fase 5 |
+| Cota da API do Salesforce | Média de `api_usada / api_limite` no período > 0,8 (o valor não é monotônico entre chamadas) | Fase 2 |
+| Token renovado demais | `salesforce.tokens` > 10 por hora (o cache ou a sessão da org estão com problema) | Fase 2 |
+| Salesforce lento | p95 de `http.client.request.duration` para o domínio do Salesforce > 5 s em 10 min | Fase 2 |
+| Job falhando | Job do Hangfire com falha | Fase 3 |
+| API com erro | Taxa de respostas 5xx > 2% em 5 min | Fase 1 |
 
 ## 7. Configuração
 
@@ -157,14 +169,16 @@ builder.Logging.AddOpenTelemetry(logs =>
 });
 ```
 
-- **Onde fica:** no `DependencyInjection.cs` da Api; o Jobs tem o mesmo, com o serviço `integrationhub-jobs` e as fontes
-  do Hangfire. O Bff registra o serviço `integrationhub-bff`, só com as instrumentações de ASP.NET Core, HttpClient e
-  runtime (sem banco nem Wolverine), os logs pelo OpenTelemetry e o filtro `Yarp` em `Warning`.
+- **Onde fica:** no `DependencyInjection.cs` da Api. O Jobs ainda não registra o OpenTelemetry: hoje ele só sobe com as
+  camadas de baixo, sem job, fila nem o conector do Salesforce; a telemetria entra nele na Fase 3, com o serviço
+  `integrationhub-jobs` e as fontes do Wolverine e do Hangfire. O Bff registra o serviço `integrationhub-bff`, só com as
+  instrumentações de ASP.NET Core, HttpClient e runtime (sem banco nem Wolverine), os logs pelo OpenTelemetry e o filtro
+  `Yarp` em `Warning`.
 - **Destino:** o endpoint OTLP vem da variável padrão `OTEL_EXPORTER_OTLP_ENDPOINT`, que o Aspire preenche. Sem ela,
   o exportador tenta `localhost:4317` e o processo demora a parar por causa das novas tentativas; nos testes, a variável
   aponta para um coletor simulado.
-- **Na Fase 1:** a Api registra exatamente o código acima, sem o `AddMeter(IntegrationHubMetrics.Nome)`, que entra com a
-  primeira métrica própria, na Fase 2.
+- **Métricas próprias:** o `AddMeter(IntegrationHubMetrics.Nome)` lê o `Meter` `IntegrationHub`, onde o
+  `IntegrationHubMetrics` cria as métricas da [seção 4](#4-métricas-da-aplicação).
 - **Subida e banco:** com a persistência do Wolverine, a Api não sobe sem o PostgreSQL (o Wolverine cria o schema
   `wolverine` e registra o nó na subida). Se o banco cair depois, a Api segue no ar: o `/health` responde `Unhealthy`, e
   a `/rest` mostra o PostgreSQL com erro.
