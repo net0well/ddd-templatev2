@@ -1,0 +1,56 @@
+using Microsoft.AspNetCore.Hosting;
+using WireMock;
+using WireMock.RequestBuilders;
+using WireMock.ResponseBuilders;
+using WireMock.Server;
+
+namespace IntegrationHub.IntegrationTests.Api.Salesforce;
+
+// Salesforce falso do conector: o pedido de token por client credentials e a REST API, com cada chamada guardada. Um por
+// teste, para contar só as chamadas daquele teste. As respostas seguem o formato gravado na org de dev.
+public sealed class SalesforceFalso : IDisposable
+{
+    public const string CaminhoDoToken = "/services/oauth2/token";
+    public const string CaminhoDaApi = "/services/data/v68.0/";
+
+    private readonly WireMockServer _servidor = WireMockServer.Start();
+
+    // O token sai como na org: sem expires_in.
+    public SalesforceFalso() =>
+        _servidor.Given(Request.Create().WithPath(CaminhoDoToken).UsingPost())
+            .RespondWith(Json(200, new
+            {
+                access_token = "token-do-conector",
+                id = $"{Url}/id/00D000000000000AAA/005000000000000AAA",
+                instance_url = Url,
+                issued_at = "1765558893000",
+                scope = "api",
+                signature = "YXNzaW5hdHVyYS1kZS10ZXN0ZQ==",
+                token_type = "Bearer"
+            }));
+
+    public string Url => _servidor.Url ?? throw new InvalidOperationException("O Salesforce falso não subiu.");
+
+    // Aponta o conector do host de teste para este Salesforce falso (o ClientId e o ClientSecret vêm do AppTeste).
+    public void Configurar(IWebHostBuilder builder) => builder.UseSetting("Conectores:Salesforce:UrlDoDominio", Url);
+
+    // Responde na REST API ao método e ao caminho (relativo a /services/data/v68.0/), com o uso da API no cabeçalho.
+    public void Responder(string metodo, string caminho, int status, object? corpo = null)
+    {
+        var resposta = corpo is null ? Response.Create().WithStatusCode(status) : Json(status, corpo);
+
+        _servidor.Given(Request.Create().WithPath(CaminhoDaApi + caminho).UsingMethod(metodo))
+            .RespondWith(resposta.WithHeader("Sforce-Limit-Info", "api-usage=18/15000"));
+    }
+
+    public List<IRequestMessage> Chamadas() =>
+        _servidor.LogEntries.Select(entrada => entrada.RequestMessage).OfType<IRequestMessage>().ToList();
+
+    public List<IRequestMessage> ChamadasApi() =>
+        Chamadas().Where(chamada => chamada.Path.StartsWith(CaminhoDaApi, StringComparison.Ordinal)).ToList();
+
+    public void Dispose() => _servidor.Dispose();
+
+    private static IResponseBuilder Json(int status, object corpo) =>
+        Response.Create().WithStatusCode(status).WithHeader("Content-Type", "application/json").WithBodyAsJson(corpo);
+}

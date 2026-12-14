@@ -11,6 +11,7 @@ using IntegrationHub.Api.HealthChecks;
 using IntegrationHub.Api.Swagger;
 using IntegrationHub.Application;
 using IntegrationHub.Application.Common.Lifetimes;
+using IntegrationHub.Application.Common.Metrics;
 using IntegrationHub.Application.Ports;
 using IntegrationHub.Connectors.Salesforce;
 using IntegrationHub.Identity;
@@ -55,8 +56,15 @@ public static class DependencyInjection
         builder.Host.UseWolverine(opts =>
         {
             opts.ConfigurarWolverineComum(builder.Configuration, builder.Environment);
-            // O adapter do Keycloak depende de um HttpClient tipado, que o código gerado pelo Wolverine não sabe montar.
+            // Os adapters do Keycloak e do Salesforce dependem de um HttpClient tipado, que o código gerado pelo Wolverine
+            // não sabe montar.
             opts.CodeGeneration.AlwaysUseServiceLocationFor<IUsuarioPort>();
+            opts.CodeGeneration.AlwaysUseServiceLocationFor<ICrmLeadPort>();
+            opts.CodeGeneration.AlwaysUseServiceLocationFor<ICrmCasoPort>();
+            opts.CodeGeneration.AlwaysUseServiceLocationFor<ICrmProdutoPort>();
+            opts.CodeGeneration.AlwaysUseServiceLocationFor<ICrmContaPort>();
+            opts.CodeGeneration.AlwaysUseServiceLocationFor<ICrmContatoPort>();
+            opts.CodeGeneration.AlwaysUseServiceLocationFor<ICrmOportunidadePort>();
         });
 
         builder.Services.AddControllers().AddJsonOptions(opcoes => ConfigurarJson(opcoes.JsonSerializerOptions));
@@ -138,7 +146,8 @@ public static class DependencyInjection
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
                 .AddRuntimeInstrumentation()
-                .AddMeter("Wolverine"))
+                .AddMeter("Wolverine")
+                .AddMeter(IntegrationHubMetrics.Nome))
             .UseOtlpExporter();
 
         builder.Logging.AddOpenTelemetry(logs =>

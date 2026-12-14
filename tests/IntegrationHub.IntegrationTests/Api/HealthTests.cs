@@ -1,5 +1,6 @@
 using Alba;
 using IntegrationHub.Api.HealthChecks;
+using IntegrationHub.IntegrationTests.Api.Salesforce;
 using IntegrationHub.Persistence.Context;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -51,6 +52,25 @@ public sealed class HealthTests(AppTeste app, Infraestrutura infraestrutura) : I
             (Dependencias.RabbitMq, 503, "Unhealthy"),
             (Dependencias.Keycloak, 503, "Unhealthy")
         ]);
+    }
+
+    // O Salesforce não é dependência de saúde: nem o /health nem o status gastam cota da API (nem pedem o token).
+    [Fact]
+    public async Task DeveNaoChamarOSalesforce_QuandoChamarHealthEStatus()
+    {
+        using var salesforce = new SalesforceFalso();
+        await using var host = await AppTeste.IniciarAsync(infraestrutura, salesforce.Configurar);
+
+        var health = await ChamarAsync(host, "/health");
+        var status = await host.Scenario(cenario =>
+        {
+            cenario.Get.Url("/api/v1/status");
+            cenario.WithBearerToken(TokenTeste.Gerar("admin.teste", ["hub.analista"]));
+        });
+
+        health.ShouldBe((200, "Healthy"));
+        status.Context.Response.StatusCode.ShouldBe(200);
+        salesforce.Chamadas().ShouldBeEmpty();
     }
 
     // PostgreSQL e RabbitMQ recusam a senha; o Keycloak falso não conhece o realm. A Api só sobe com o banco no ar (o

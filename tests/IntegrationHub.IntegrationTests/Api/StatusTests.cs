@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Xml.Linq;
 using Alba;
 using IntegrationHub.Api.Status;
+using IntegrationHub.IntegrationTests.Api.Salesforce;
 using Microsoft.AspNetCore.Hosting;
 using WireMock.RequestBuilders;
 using WireMock.ResponseBuilders;
@@ -135,6 +136,21 @@ public sealed class StatusTests(AppTeste app, Infraestrutura infraestrutura) : I
         var status = await resultado.ReadAsJsonAsync<JsonElement>();
         Conectores(status).ShouldBe(["Salesforce"]);
         salesforce.LogEntries.ShouldBeEmpty();
+    }
+
+    // Com o conector apontado para um Salesforce que responde, ele continua só em conectores, e o status não o chama.
+    [Fact]
+    public async Task DeveListarOSalesforceEmConectoresForaDasDependencias_QuandoOConectorEstiverLigado()
+    {
+        using var salesforce = new SalesforceFalso();
+        await using var host = await AppTeste.IniciarAsync(infraestrutura, salesforce.Configurar);
+
+        var resultado = await ChamarAsync(host, Url, ["hub.analista"], 200);
+
+        var status = await resultado.ReadAsJsonAsync<JsonElement>();
+        Conectores(status).ShouldBe(["Salesforce"]);
+        Dependencias(status).Select(dependencia => dependencia.Nome).ShouldBe(["PostgreSQL", "RabbitMQ", "Keycloak"]);
+        salesforce.Chamadas().ShouldBeEmpty();
     }
 
     private static List<string> Conectores(JsonElement status) =>
