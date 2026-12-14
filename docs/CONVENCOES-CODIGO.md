@@ -207,7 +207,8 @@ IntegrationHub.SharedKernel/
 └─ Exceptions/   DomainException.cs · BusinessRuleViolationException.cs
 ```
 
-**Hoje** ({A}):
+**Hoje** (os valores de `AcaoAuditoria` e `ObjetoAuditoria` incluem os da atualização imediata e das consultas ao
+Salesforce):
 
 ```
 IntegrationHub.Domain/
@@ -234,7 +235,7 @@ public sealed class HubMantemAdministradorAtivoRule(bool alvoEhAdministradorAtiv
 - **Entidade só de inserção:** o `RegistroAuditoria` nasce pelo `Registrar(..., agora)`, com o id
   `Guid.CreateVersion7(agora)` e a hora em UTC, e não tem método que o altere.
 
-**Com as Fases 2 a 4** entram as pastas das cópias locais, das execuções, dos lotes e das exportações:
+**Com as Fases 3 e 4** entram as pastas das cópias locais, das execuções, dos lotes e das exportações:
 
 ```
 IntegrationHub.Domain/
@@ -291,12 +292,17 @@ IntegrationHub.Application/
 ├─ DependencyInjection.cs
 ├─ Common/
 │  ├─ Exceptions/  NotFoundException.cs · ConflictException.cs · ServiceUnavailableException.cs
+│  │               RejeitadoPeloCrmException.cs     (recusa do Salesforce no PATCH, 422)
 │  ├─ Pagination/  PagedResponse.cs
-│  ├─ Validation/  RuleBuilderExtensions.cs        (NomeUsuario, EmailUsuario, IdUsuario)
+│  ├─ Validation/  RuleBuilderExtensions.cs        (NomeUsuario, EmailUsuario, IdUsuario, IdCrm, TextoAlteravel,
+│  │                                                EmailAlteravel e PaginaDentroDoLimiteDoCrm)
 │  ├─ Options/     BootstrapOptions.cs             (seção Bootstrap, sem validação na subida)
 │  ├─ Lifetimes/   IInjectScoped.cs · IInjectTransient.cs · IInjectSingleton.cs · InjectableServicesExtensions.cs
-│  └─ Status/      SituacaoDependencia.cs
+│  ├─ Status/      SituacaoDependencia.cs
+│  └─ Metrics/     IIntegrationHubMetrics.cs · IntegrationHubMetrics.cs   (IInjectSingleton, criado pelo IMeterFactory)
 ├─ Ports/          IUsuarioPort.cs
+│                  ICrmLeadPort.cs · ICrmCasoPort.cs · ICrmProdutoPort.cs         (consulta na hora)
+│                  ICrmContaPort.cs · ICrmContatoPort.cs · ICrmOportunidadePort.cs (atualização imediata)
 ├─ Abstractions/   IRegistroAuditoriaQueries.cs · IInformacoesAplicacao.cs · IDependenciasService.cs
 ├─ Commands/
 │  ├─ Usuarios/
@@ -304,35 +310,38 @@ IntegrationHub.Application/
 │  │  ├─ CriarUsuario/ · EditarUsuario/ · TrocarPerfilUsuario/ · DesativarUsuario/   Request · Handler · Validator
 │  │  ├─ ReativarUsuario/ · RedefinirSenhaUsuario/ · ExcluirUsuario/                Request · Handler · Validator
 │  │  └─ GarantirAdministradorInicial/                                             Request · Handler
+│  ├─ Contas/AtualizarConta/ · Contatos/AtualizarContato/                          Request · Handler · Validator
+│  ├─ Oportunidades/AtualizarOportunidade/                                         Request · Handler · Validator
 │  └─ Auditoria/RegistrarAuditoria/                                                 Request · Handler
 ├─ Queries/
-│  ├─ Usuarios/    ListarUsuarios/ · ObterUsuario/   (Request · Handler · Validator)
-│  ├─ Auditoria/   ListarRegistrosAuditoria/         (Request · Handler · Validator)
-│  └─ Status/      ObterStatus/                      (Request · Handler)
+│  ├─ Usuarios/    ListarUsuarios/ · ObterUsuario/                    (Request · Handler · Validator)
+│  ├─ Auditoria/   ListarRegistrosAuditoria/                          (Request · Handler · Validator)
+│  ├─ Leads/       ListarLeads/ · ObterLead/                          (Request · Handler · Validator)
+│  ├─ Casos/       ListarCasos/ · ObterCaso/                          (Request · Handler · Validator)
+│  ├─ Produtos/    ListarProdutos/ · ObterProduto/ · ListarPrecosProduto/ (Request · Handler · Validator)
+│  └─ Status/      ObterStatus/                                       (Request · Handler)
 └─ TransferObjects/
+   ├─ Common/      ResultadoAtualizacaoRegistroDto
    ├─ Usuarios/    UsuarioResumoDto · UsuarioDto · NovoUsuarioDto · DadosUsuarioDto · NovoPerfilDto
    │               UsuarioCriadoDto · SenhaTemporariaDto · ResultadoCriacaoUsuarioDto
    ├─ Auditoria/   AutorDto · AlvoAuditoriaDto · FiltroAuditoriaDto · RegistroAuditoriaDto
+   ├─ Leads/       LeadDto
+   ├─ Casos/       CasoDto
+   ├─ Produtos/    ProdutoDto · PrecoProdutoDto · PrecosProdutoDto
+   ├─ Contas/ · Contatos/ · Oportunidades/   CamposContaDto · CamposContatoDto · CamposOportunidadeDto
    └─ Status/      StatusDto · DependenciaDto
 ```
 
-**Com as Fases 2 a 4** (as pastas de hoje continuam; cada fase cria as suas):
+**Com as Fases 3 e 4** (as pastas de hoje continuam; cada fase cria as suas):
 
 ```
 IntegrationHub.Application/
 ├─ DependencyInjection.cs
 ├─ Common/
-│  ├─ Exceptions/  NotFoundException.cs · ConflictException.cs · ServiceUnavailableException.cs
-│  │               RejeitadoPeloCrmException.cs   (recusa do Salesforce, Fase 2)
-│  ├─ Pagination/  PagedResponse.cs
-│  ├─ Validation/  RuleBuilderExtensions.cs       (+ IdCrm, TextoAlteravel e PaginaDentroDoLimiteDoCrm, Fase 2)
 │  ├─ Options/     BootstrapOptions.cs · SincronismoOptions.cs · AtualizacoesEmLoteOptions.cs · ExportacoesOptions.cs
-│  ├─ Lifetimes/   IInjectScoped.cs · IInjectTransient.cs · IInjectSingleton.cs · InjectableServicesExtensions.cs
-│  ├─ Status/      SituacaoDependencia.cs
-│  └─ Metrics/     IntegrationHubMetrics.cs   (métricas próprias, IInjectSingleton, criado por IMeterFactory)
+│  └─ (as demais pastas de hoje)
 ├─ Ports/
-│  ├─ ICrmContaPort.cs · ICrmContatoPort.cs · ICrmOportunidadePort.cs     (leitura incremental e atualização imediata)
-│  ├─ ICrmLeadPort.cs · ICrmCasoPort.cs · ICrmProdutoPort.cs              (consulta na hora)
+│  ├─ ICrmContaPort.cs · ICrmContatoPort.cs · ICrmOportunidadePort.cs     (+ leitura incremental, Fase 3)
 │  ├─ ICrmAtualizacaoEmLotePort.cs                                        (Collections e Bulk API)
 │  ├─ IFormatadorAtualizacaoEmLote.cs                                     (gera JSON ou CSV, sem chamada externa)
 │  └─ IGeradorCsv.cs                                                      (CSV das exportações)
@@ -349,11 +358,11 @@ IntegrationHub.Application/
 │  │  ├─ SincronizarContas/                           SincronizarContasCommand · Handler
 │  │  ├─ GravarContasSincronizadas/                   Request · Handler
 │  │  ├─ ConcluirSincronizacaoDeContas/               Request · Handler
-│  │  ├─ AtualizarConta/                              Request · Handler · Validator      (imediata)
+│  │  ├─ AtualizarConta/                              (o de hoje)
 │  │  ├─ AtualizarContasEmLote/                       Request · Handler · Validator
 │  │  └─ ExportarContas/                              Request · Handler · Validator
-│  ├─ Contatos/                                       (as mesmas seis pastas)
-│  ├─ Oportunidades/                                  (as mesmas seis pastas)
+│  ├─ Contatos/                                       (as mesmas pastas)
+│  ├─ Oportunidades/                                  (as mesmas pastas)
 │  ├─ AtualizacoesEmLote/
 │  │  ├─ EnviarAtualizacaoEmLote/                     EnviarAtualizacaoEmLoteCommand · Handler
 │  │  ├─ RegistrarJobAtualizacaoEmLote/               Request · Handler
@@ -369,9 +378,7 @@ IntegrationHub.Application/
 │  ├─ Contas/          ListarContas/ · ObterConta/              (Request · Handler · Validator)
 │  ├─ Contatos/        ListarContatos/ · ObterContato/
 │  ├─ Oportunidades/   ListarOportunidades/ · ObterOportunidade/
-│  ├─ Leads/           ListarLeads/ · ObterLead/
-│  ├─ Casos/           ListarCasos/ · ObterCaso/
-│  ├─ Produtos/        ListarProdutos/ · ObterProduto/ · ListarPrecosDoProduto/
+│  ├─ Leads/ · Casos/ · Produtos/   (as de hoje)
 │  ├─ Sincronizacoes/  ListarSincronizacoes/ · ObterSincronizacao/
 │  ├─ AtualizacoesEmLote/ ListarAtualizacoesEmLote/ · ObterAtualizacaoEmLote/ · ListarFalhasDaAtualizacaoEmLote/
 │  ├─ Exportacoes/     ListarExportacoes/ · ObterExportacao/ · BaixarArquivoExportacao/
@@ -381,9 +388,7 @@ IntegrationHub.Application/
    ├─ Contas/          ContaDto · CamposContaDto · AtualizacaoContaDto · FiltroContasDto
    ├─ Contatos/        ContatoDto · CamposContatoDto · AtualizacaoContatoDto · FiltroContatosDto
    ├─ Oportunidades/   OportunidadeDto · CamposOportunidadeDto · AtualizacaoOportunidadeDto · FiltroOportunidadesDto
-   ├─ Leads/           LeadDto
-   ├─ Casos/           CasoDto
-   ├─ Produtos/        ProdutoDto · PrecoProdutoDto
+   ├─ Leads/ · Casos/ · Produtos/   (os de hoje)
    ├─ Sincronizacoes/  ExecucaoSincronizacaoDto
    ├─ AtualizacoesEmLote/ AtualizacaoEmLoteDto · FalhaAtualizacaoDto · AtualizacaoParaEnvioDto
    │                      AtualizacaoParaAcompanhamentoDto · ResultadoCriacaoJobDto · SituacaoJobDto
@@ -421,19 +426,28 @@ IntegrationHub.Application/
   a quem chamou, em vez de tratá-lo como mensagem em cascata.
 - **Desfechos e falhas:** desfecho esperado (registro ignorado, lote com falhas) é resultado registrado; exceção é para
   falha técnica e regra violada: `BusinessRuleViolationException` (422, pela regra), `NotFoundException` (404),
-  `ConflictException` (409) e `ServiceUnavailableException` (503, sistema externo fora do ar, com erro de servidor ou
-  lento, com o código e o texto do sistema). A recusa do Salesforce numa chamada síncrona ganha a sua exceção na Fase 2.
-  Sem `try/catch` para decidir fluxo; o único `catch` é o da ação auditada, que grava a falha e relança a mesma exceção.
+  `ConflictException` (409), `ServiceUnavailableException` (503, sistema externo fora do ar, com erro de servidor ou
+  lento, com o código e o texto do sistema) e `RejeitadoPeloCrmException` (422 "Recusado pelo CRM", a recusa do
+  Salesforce na atualização imediata). A `RejeitadoPeloCrmException` tem mensagem fixa e guarda os erros do Salesforce
+  na propriedade `Erros`, que vai só para o `detail`: o Wolverine escreve a exceção no log de erro, e o texto do
+  Salesforce pode repetir o valor enviado. Sem `try/catch` para decidir fluxo; o único `catch` é o da ação auditada, que
+  grava a falha e relança a mesma exceção.
 - **Nenhum `Handle` devolve tipo primitivo** (`int`, `string`, `bool`): devolve um DTO (`record`) ou nada
   ([armadilha do Wolverine 6.67](GUIA-DE-IMPLEMENTACAO.md#11-armadilhas-conhecidas)).
 - **`ToString()` sem dado pessoal:** quando um handler falha, o Wolverine escreve a mensagem no log de erro com o
   `ToString()` do record. Todo `Request` e DTO que leva nome, e-mail ou senha sobrescreve o `ToString()` com só o id e o
   que não é pessoal (`CriarUsuarioRequest`, `EditarUsuarioRequest`, `ListarUsuariosRequest`,
-  `ListarRegistrosAuditoriaRequest`, `AutorDto`, `AlvoAuditoriaDto`, `UsuarioCriadoDto`, `SenhaTemporariaDto`).
+  `ListarRegistrosAuditoriaRequest`, `AutorDto`, `AlvoAuditoriaDto`, `UsuarioCriadoDto`, `SenhaTemporariaDto`). No
+  Salesforce: o `ListarLeadsRequest` sem o filtro `nome`, os três `Atualizar<Objeto>Request` e os `Campos<Objeto>Dto`
+  sem os valores, o `LeadDto` e o `CasoDto` só com o `IdCrm` e o `ResultadoAtualizacaoRegistroDto` sem o erro do
+  Salesforce.
 - **Handler com port que usa `HttpClient` tipado:** o código que o Wolverine gera não monta um serviço que vem de uma
-  fábrica (como o `KeycloakAdminClient`). A Api registra o port no `AlwaysUseServiceLocationFor`
-  (`opts.CodeGeneration.AlwaysUseServiceLocationFor<IUsuarioPort>()`), e o handler recebe o adapter pelo contêiner; port
-  novo nas mesmas condições entra do mesmo jeito.
+  fábrica (como o `KeycloakAdminClient` e o `SalesforceClient`). A Api registra cada port no `AlwaysUseServiceLocationFor`
+  (`opts.CodeGeneration.AlwaysUseServiceLocationFor<IUsuarioPort>()`,
+  `opts.CodeGeneration.AlwaysUseServiceLocationFor<ICrmLeadPort>()` e os demais `ICrm*Port`), e o handler recebe o
+  adapter pelo contêiner; port novo nas mesmas condições entra do mesmo jeito.
+- **Métricas próprias:** o handler recebe o `IIntegrationHubMetrics` (`Common/Metrics`), que o `IntegrationHubMetrics`
+  implementa com um `Meter` criado pelo `IMeterFactory`; o teste do handler confere a métrica no fake.
 
 **Ação auditada (sem transação, com o registro de auditoria):** todo handler que muda um usuário segue este formato. O
 alvo é lido dentro do bloco, para a falha do Keycloak também virar registro; a ação sem mudança sai antes, sem registro.
@@ -475,8 +489,61 @@ public sealed class DesativarUsuarioHandler(IUsuarioPort usuarios, IMessageBus b
 - **O autor** vem do controller (`ApiControllerBase.Autor`: o `sub` e o nome do token); na subida da Api, é
   `new AutorDto(null, "Sistema (subida)")`.
 - **O alvo** é guardado como estava antes da ação; da edição, só os nomes dos campos alterados.
-- **Nas Fases 2 a 4,** a atualização imediata, os lotes, o sincronismo manual e as exportações gravam as próprias ações
-  com o mesmo formato, com um `ObjetoAuditoria` e as `AcaoAuditoria` delas.
+- **No Salesforce,** a atualização imediata (`Atualizar`) e as consultas na hora (`Consultar`) usam a sobrecarga
+  `Iniciar(acao, objeto, autor, alvo)`, com o alvo só pelo idCrm (`AlvoAuditoriaDto.SoId`); as consultas de lista ficam
+  sem alvo. Nas Fases 3 e 4, os lotes, o sincronismo manual e as exportações gravam as próprias ações com o mesmo
+  formato, com um `ObjetoAuditoria` e as `AcaoAuditoria` delas.
+
+**Atualização imediata (ação auditada que chama o Salesforce):** os três handlers de `PATCH` seguem o formato acima, sem
+ler o registro antes. O `PATCH` e as duas gravações usam `CancellationToken.None`: depois de enviado, ele espera a
+resposta do Salesforce mesmo se quem chamou desistir, e o resultado vai para a auditoria. A falha ao gravar o `Sucesso`
+fica fora do `try` e sobe como 500, sem registro de `Falha`.
+
+```csharp
+namespace IntegrationHub.Application.Commands.Contas.AtualizarConta;
+
+public sealed class AtualizarContaHandler(ICrmContaPort crm, IIntegrationHubMetrics metricas, IMessageBus bus)
+{
+    [NonTransactional]
+    public async Task Handle(AtualizarContaRequest request)
+    {
+        var campos = new CamposContaDto(request.Nome, request.Telefone, request.Site, request.Setor);
+        var registro = RegistrarAuditoriaRequest.Iniciar(
+                AcaoAuditoria.Atualizar, ObjetoAuditoria.Conta, request.Autor, AlvoAuditoriaDto.SoId(request.IdCrm))
+            with { CamposAlterados = CamposAlterados(campos) };
+        try
+        {
+            // Depois de enviado, o PATCH espera a resposta do Salesforce mesmo se quem chamou desistir.
+            var resultado = await crm.AtualizarAsync(request.IdCrm, campos, CancellationToken.None);
+            metricas.RegistrarAtualizacaoImediata(ObjetoAuditoria.Conta, resultado);
+            if (!resultado.Encontrado)
+                throw new NotFoundException("contas.conta_nao_encontrada", "Conta não encontrada no Salesforce.");
+            if (resultado.Erro is not null)
+                throw new RejeitadoPeloCrmException(resultado.Erro);
+        }
+        catch (Exception)
+        {
+            // A atualização falhou: o registro fica como Falha, mesmo se quem chamou desistir da requisição.
+            await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Falha }, CancellationToken.None);
+            throw;
+        }
+
+        // O Salesforce já mudou: o registro sai mesmo se quem chamou desistir da requisição.
+        await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Sucesso }, CancellationToken.None);
+    }
+
+    // Os nomes dos campos enviados, nunca os valores ("nome", "telefone", "site", "setor").
+    private static List<string> CamposAlterados(CamposContaDto campos) => ...;
+}
+```
+
+- **Request plano:** `AtualizarContaRequest(IdCrm, Nome, Telefone, Site, Setor, Autor)`, montado pelo controller a partir
+  do `CamposContaDto` do corpo, com os textos aparados. Assim as chaves do 400 saem iguais às do corpo e da rota (`nome`,
+  `idCrm`). O `ToString()` leva só o `IdCrm` e o autor.
+- **Consultas na hora:** os handlers de `Listar<Objetos>`, `Obter<Objeto>` e `ListarPrecosProduto` seguem a mesma ação
+  auditada, com a ação `Consultar`, `Sucesso` depois da leitura (inclusive lista vazia) e `Falha` no `catch`, sempre com
+  `CancellationToken.None` na gravação. Calculam `pular = (pagina - 1) * tamanhoPagina` e `quantidade = tamanhoPagina + 1`
+  e devolvem `PagedResponse.Criar`; a lista de preços volta dentro do `PrecosProdutoDto`, e a rota responde a lista.
 
 **Request que grava e envia para a fila (com transação):**
 
@@ -576,8 +643,8 @@ public sealed class SincronizarContasHandler(
 
 Os handlers de gravação e de conclusão estão em [DOMINIO.md](DOMINIO.md#2-sincronismo).
 
-**Request síncrono que chama o Salesforce (sem transação):** `AtualizarContaHandler`, em
-[DOMINIO.md](DOMINIO.md#atualização-imediata).
+**Request síncrono que chama o Salesforce (sem transação):** o `AtualizarContaHandler`, na atualização imediata acima,
+também em [DOMINIO.md](DOMINIO.md#atualização-imediata).
 
 **Request que cria um lote (com transação):**
 
@@ -609,24 +676,32 @@ O mesmo `Request` atende os dois endpoints de lote: o controller informa a `Via`
 `atualizacoes-em-lote`, `Bulk` em `atualizacoes-em-massa`). O handler da fila, que envia por Collections ou pelo Bulk,
 está em [CONECTORES.md](CONECTORES.md#9-lote-grande-bulk-api-20).
 
-**Validators dos campos alteráveis** (um por objeto, reaproveitado pela atualização imediata e pelo lote):
+**Validator da atualização imediata** (um por objeto, sobre o `Request` plano; o lote da Fase 4 reaproveita as mesmas
+regras do `RuleBuilderExtensions` para os campos de cada registro):
 
 ```csharp
 namespace IntegrationHub.Application.Commands.Contas.AtualizarConta;
 
-public sealed class CamposContaValidator : AbstractValidator<CamposContaDto>
+public sealed class AtualizarContaValidator : AbstractValidator<AtualizarContaRequest>
 {
-    public CamposContaValidator()
+    public AtualizarContaValidator()
     {
-        RuleFor(c => c).Must(c => c.Nome is not null || c.Telefone is not null || c.Site is not null || c.Setor is not null)
+        RuleFor(request => request.IdCrm).IdCrm();
+        RuleFor(request => request)
+            .Must(request => request.Nome is not null || request.Telefone is not null || request.Site is not null || request.Setor is not null)
             .WithMessage("Informe pelo menos um campo para atualizar.");
-        RuleFor(c => c.Nome).TextoAlteravel(255);
-        RuleFor(c => c.Telefone).TextoAlteravel(40);
-        RuleFor(c => c.Site).TextoAlteravel(255);
-        RuleFor(c => c.Setor).TextoAlteravel(255);
+        RuleFor(request => request.Nome).TextoAlteravel(255);
+        RuleFor(request => request.Telefone).TextoAlteravel(40);
+        RuleFor(request => request.Site).TextoAlteravel(255);
+        RuleFor(request => request.Setor).TextoAlteravel(255);
     }
 }
 ```
+
+- A regra "pelo menos um campo" é do objeto (`RuleFor(request => request)`), então o 400 sai na chave `""` de `errors`.
+- O contato usa `EmailAlteravel()` no `Email`, `TextoAlteravel(40)` no `Telefone` e `TextoAlteravel(128)` no `Cargo`; a
+  oportunidade, `TextoAlteravel(255)` na `Etapa` e, no `Valor`, `≥ 0` com até 2 casas decimais. A data e o número em
+  formato errado não chegam ao validator: o model binding responde 400 antes.
 
 ```csharp
 namespace IntegrationHub.Application.Commands.Contas.AtualizarContasEmLote;
@@ -643,37 +718,59 @@ public sealed class AtualizarContasEmLoteValidator : AbstractValidator<Atualizar
         RuleForEach(x => x.Registros).ChildRules(registro =>
         {
             registro.RuleFor(r => r.IdCrm).IdCrm();
-            registro.RuleFor(r => r.Campos).SetValidator(new CamposContaValidator());
+            registro.RuleFor(r => r.Campos.Nome).TextoAlteravel(255);
+            // ... os demais campos, com as mesmas regras do AtualizarContaValidator
         });
     }
 }
 ```
 
-`Common/Validation/RuleBuilderExtensions.cs` guarda as regras repetidas. Hoje:
+`Common/Validation/RuleBuilderExtensions.cs` guarda as regras repetidas:
 - `IdUsuario()`: o id do Keycloak, um GUID com hífens (36 caracteres);
 - `NomeUsuario()`: obrigatório, até 100 caracteres, sem os sinais e os caracteres de controle que o perfil de usuário do
   Keycloak recusa;
-- `EmailUsuario()`: obrigatório, e-mail válido, até 254 caracteres.
+- `EmailUsuario()`: obrigatório, e-mail válido, até 254 caracteres;
+- `IdCrm()`: exatamente 18 letras ou dígitos ASCII, com "Informe um ID do Salesforce com 18 caracteres."; o id curto, de
+  15 caracteres, é recusado;
+- `TextoAlteravel(tamanho)`: nulo passa (campo não informado); vazio ou só espaços ("'{PropertyName}' não pode ficar
+  vazio."), `#N/A` sem diferenciar maiúsculas e com as pontas aparadas ("'{PropertyName}' não aceita o valor #N/A.") e
+  acima do tamanho são recusados, parando na primeira regra quebrada (`CascadeMode.Stop`);
+- `EmailAlteravel()`: `TextoAlteravel(80)` e o mesmo formato de e-mail do usuário, com "Informe um e-mail válido.";
+- `PaginaDentroDoLimiteDoCrm(tamanhoPagina)`: no máximo 2.000 registros pulados (`(pagina - 1) * tamanhoPagina`, contado
+  em `long`), com "Use filtros para ir além dos 2.000 primeiros registros.".
 
-Na Fase 2, com o Salesforce:
-- `IdCrm()`: 18 caracteres alfanuméricos;
-- `TextoAlteravel(tamanho)`: se informado, não vazio, sem `#N/A` e dentro do tamanho;
-- `PaginaDentroDoLimiteDoCrm(...)`: no máximo 2.000 registros pulados.
-
-**Consulta na hora (sem transação):**
+**Consulta na hora (sem transação, auditada):**
 
 ```csharp
 namespace IntegrationHub.Application.Queries.Leads.ListarLeads;
 
-public sealed class ListarLeadsHandler(ICrmLeadPort crm)
+public sealed class ListarLeadsHandler(ICrmLeadPort crm, IMessageBus bus)
 {
     [NonTransactional]
     public async Task<PagedResponse<LeadDto>> Handle(ListarLeadsRequest request, CancellationToken cancellationToken)
     {
-        var leads = await crm.ListarAsync(
-            request.Nome, request.Status, (request.Pagina - 1) * request.TamanhoPagina, request.TamanhoPagina + 1, cancellationToken);
+        // A lista não tem alvo, e o registro não guarda filtros nem a página.
+        var registro = RegistrarAuditoriaRequest.Iniciar(
+            AcaoAuditoria.Consultar, ObjetoAuditoria.Lead, request.Autor, new AlvoAuditoriaDto(null, null, null));
+        PagedResponse<LeadDto> pagina;
+        try
+        {
+            // Um lead a mais só indica que existe próxima página.
+            var leads = await crm.ListarAsync(
+                request.Nome, request.Status, (request.Pagina - 1) * request.TamanhoPagina, request.TamanhoPagina + 1, cancellationToken);
+            pagina = PagedResponse<LeadDto>.Criar(leads, request.Pagina, request.TamanhoPagina);
+        }
+        catch (Exception)
+        {
+            // A consulta falhou: o registro fica como Falha, mesmo se quem chamou desistir da requisição.
+            await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Falha }, CancellationToken.None);
+            throw;
+        }
 
-        return PagedResponse<LeadDto>.Criar(leads, request.Pagina, request.TamanhoPagina);
+        // A leitura terminou: o registro sai mesmo se quem chamou desistir da requisição.
+        await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Sucesso }, CancellationToken.None);
+
+        return pagina;
     }
 }
 ```
@@ -685,13 +782,19 @@ public sealed class ListarLeadsValidator : AbstractValidator<ListarLeadsRequest>
 {
     public ListarLeadsValidator()
     {
-        RuleFor(x => x.Pagina).GreaterThanOrEqualTo(1);
-        RuleFor(x => x.TamanhoPagina).InclusiveBetween(1, 100);
-        RuleFor(x => x.Pagina).PaginaDentroDoLimiteDoCrm(x => x.TamanhoPagina);
-        RuleFor(x => x.Nome).MaximumLength(80);
+        RuleFor(request => request.Nome).MaximumLength(80);
+        RuleFor(request => request.Status).MaximumLength(80);
+        RuleFor(request => request.Pagina)
+            .Cascade(CascadeMode.Stop)
+            .GreaterThanOrEqualTo(1)
+            .PaginaDentroDoLimiteDoCrm(request => request.TamanhoPagina);
+        RuleFor(request => request.TamanhoPagina).InclusiveBetween(1, 100);
     }
 }
 ```
+
+- `ListarLeadsRequest(Nome, Status, Autor, Pagina = 1, TamanhoPagina = 20)`: o autor vem antes dos parâmetros com valor
+  padrão. O `ToString()` não leva o `Nome`, que é dado pessoal.
 
 **Consulta na cópia local:**
 
@@ -791,7 +894,7 @@ public static class SchemaHelper
 }
 ```
 
-**Com as Fases 2 a 4**, entram as configurações, os repositórios, as queries e as tabelas das cópias locais, das
+**Com as Fases 3 e 4**, entram as configurações, os repositórios, as queries e as tabelas das cópias locais, das
 execuções, dos lotes e das exportações, e o schema do Hangfire:
 
 ```
@@ -1009,21 +1112,33 @@ IntegrationHub.Identity/
 - **Logs:** só o id do usuário e o status HTTP; nunca nome, e-mail, termo de busca, corpo ou senha. A query string
   (`search`, `email`) já sai mascarada nos logs e traces do `HttpClient`.
 
-**Salesforce** (Fase 2):
+**Salesforce** ([ADR-0042](adr/0042-conector-salesforce-sincrono.md)): o conector das consultas na hora e da atualização
+imediata, que só a Api registra até a Fase 3.
 
 ```
 IntegrationHub.Connectors.Salesforce/
-├─ Adapters/        SalesforceContaAdapter · SalesforceContatoAdapter · SalesforceOportunidadeAdapter
-│                   SalesforceLeadAdapter · SalesforceCasoAdapter · SalesforceProdutoAdapter
-│                   SalesforceAtualizacaoEmLoteAdapter · SalesforceFormatadorAtualizacaoEmLote
-├─ Authentication/  ISalesforceTokenProvider · SalesforceTokenProvider · SalesforceAutenticacaoHandler
-├─ Http/            SalesforceClient · SalesforceUsoDaApiHandler
-├─ Options/         SalesforceOptions
-├─ Helpers/         SoqlHelper
-├─ ExternalModels/  (formato JSON do Salesforce, um tipo por arquivo)
-├─ Mappers/         ContaMapper · ContatoMapper · ... · CsvMapper · ColecaoMapper
-└─ DependencyInjection.cs
+├─ Adapters/        SalesforceLeadAdapter · SalesforceCasoAdapter · SalesforceProdutoAdapter
+│                   SalesforceContaAdapter · SalesforceContatoAdapter · SalesforceOportunidadeAdapter   (IInjectScoped)
+├─ Authentication/  ISalesforceTokenProvider · SalesforceTokenProvider (IInjectSingleton) · SalesforceAutenticacaoHandler
+├─ Http/            SalesforceClient (HttpClient tipado) · SalesforceIndisponivelHandler · SalesforceUsoApiHandler
+├─ Options/         SalesforceOptions                    (seção Conectores:Salesforce)
+├─ Helpers/         SoqlHelper · DataHoraHelper
+├─ ExternalModels/  RespostaConsulta · LeadRegistro · CaseRegistro · Product2Registro · PricebookEntryRegistro
+│                   Pricebook2Registro · AccountCampos · ContactCampos · OpportunityCampos · ErroSalesforce · TokenResposta
+├─ Mappers/         LeadMapper · CasoMapper · ProdutoMapper · ContaMapper · ContatoMapper · OportunidadeMapper
+└─ DependencyInjection.cs                                 (AddSalesforceConnector(configuracao))
 ```
+
+- **Registro** (`AddSalesforceConnector(builder.Configuration)`, chamado só pela Api): `SalesforceOptions` validadas na
+  subida (`UrlDoDominio`, `ClientId` e `ClientSecret` obrigatórios, `https` fora do `Development`); `HybridCache` para o
+  token; o cliente nomeado do token (`salesforce-token`) e o `SalesforceClient`, os dois com `AddStandardResilienceHandler`
+  (10 s por tentativa, 30 s no total, duas novas tentativas só no `GET`); os handlers, de fora para dentro,
+  `SalesforceIndisponivelHandler` → `SalesforceAutenticacaoHandler` → `SalesforceUsoApiHandler`.
+- **Tradução** no `SalesforceClient`: a recusa do `PATCH` (400) e o 404 viram resultado
+  (`ResultadoAtualizacaoRegistroDto`); a falha técnica vira exceção sem corpo, SOQL nem valor; a indisponibilidade vira a
+  `ServiceUnavailableException("comum.salesforce_indisponivel", ...)` do `SalesforceIndisponivelHandler` (503).
+- **Adapters:** montam o SOQL com campos, filtros e ordem fixos e os valores pelo `SoqlHelper`, e mapeiam o modelo externo
+  para o DTO; leitura de registro que não existe devolve `null`.
 
 Detalhes em [CONECTORES.md](CONECTORES.md).
 
@@ -1034,9 +1149,9 @@ IntegrationHub.Api/
 ├─ Controllers/
 │  ├─ ApiControllerBase.cs
 │  └─ v1/  StatusController · UsuariosController · AuditoriaController
-│          (Fases 2 a 4: ContasController · ContatosController · OportunidadesController
-│          LeadsController · CasosController · ProdutosController
-│          SincronizacoesController · AtualizacoesEmLoteController · ExportacoesController)
+│          LeadsController · CasosController · ProdutosController             (consultas na hora)
+│          ContasController · ContatosController · OportunidadesController    (atualização imediata)
+│          (Fases 3 e 4: SincronizacoesController · AtualizacoesEmLoteController · ExportacoesController)
 ├─ Authorization/  Politicas (HubAnalista, HubAdmin) · RateLimitPolicies · KeycloakRolesClaimsTransformation
 ├─ Bootstrap/      AdministradorInicialHostedService (primeiro administrador na subida)
 ├─ ErrorHandling/  ProblemDetailsExceptionHandler · AutorizacaoProblemDetails · CodigosErro · TitulosErro
@@ -1084,8 +1199,42 @@ public sealed class UsuariosController(IMessageBus bus) : ApiControllerBase
 }
 ```
 
-Um controller das Fases 2 a 4, com a policy de cada action pelo papel (leitura e exportação com `hub.analista`, o resto
-com `hub.admin`):
+Os controllers do Salesforce declaram a policy e a política `salesforce` no controller inteiro. O da atualização
+imediata monta o `Request` plano com o autor, a partir do corpo, aparando os textos:
+
+```csharp
+namespace IntegrationHub.Api.Controllers.v1;
+
+// Cada atualização gasta a cota do Salesforce. O idCrm inválido chega ao validator, que responde 400 sem chamar o
+// Salesforce; o texto aparado que ficar vazio também.
+[ApiVersion(1.0)]
+[Route("api/v{version:apiVersion}/contas")]
+[Authorize(Policy = Politicas.HubAdmin)]
+[EnableRateLimiting(RateLimitPolicies.Salesforce)]
+public sealed class ContasController(IMessageBus bus) : ApiControllerBase
+{
+    [HttpPatch("{idCrm}")]
+    [EndpointSummary("Atualiza os campos informados da conta, com a resposta direto do Salesforce")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<NoContentResult> Atualizar(string idCrm, CamposContaDto campos, CancellationToken cancellationToken)
+    {
+        await bus.InvokeAsync(
+            new AtualizarContaRequest(idCrm, campos.Nome?.Trim(), campos.Telefone?.Trim(), campos.Site?.Trim(), campos.Setor?.Trim(), Autor),
+            cancellationToken);
+
+        return NoContent();
+    }
+}
+```
+
+- **Consultas na hora** (`LeadsController`, `CasosController` e `ProdutosController`): `Politicas.HubAnalista` e a
+  política `salesforce` no controller; os filtros de texto passam pelo `Filtro(...)` do `ApiControllerBase`, que apara e
+  troca o vazio por `null`; leads e casos levam o `ResponseCache` com `NoStore`. O `{idCrm}` não tem restrição de rota: o
+  validator responde 400 sem chamar o Salesforce.
+
+Nas Fases 3 e 4, o `ContasController` ganha as rotas da cópia local, dos lotes e das exportações, com a policy de cada
+action pelo papel (leitura e exportação com `hub.analista`, o resto com `hub.admin`); a política `salesforce` passa então
+às actions que chamam o Salesforce:
 
 ```csharp
 namespace IntegrationHub.Api.Controllers.v1;
@@ -1108,15 +1257,7 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
     public Task<ContaDto> Obter(string idCrm, CancellationToken cancellationToken) =>
         bus.InvokeAsync<ContaDto>(new ObterContaRequest(idCrm), cancellationToken);
 
-    [HttpPatch("{idCrm}")]
-    [Authorize(Policy = Politicas.HubAdmin)]
-    [EndpointSummary("Atualiza uma conta direto no Salesforce")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Atualizar(string idCrm, [FromBody] CamposContaDto campos, CancellationToken cancellationToken)
-    {
-        await bus.InvokeAsync(new AtualizarContaRequest(idCrm, campos), cancellationToken);
-        return NoContent();
-    }
+    // Atualizar (PATCH), como acima, com [Authorize(Policy = Politicas.HubAdmin)] e a política salesforce na action.
 
     [HttpPost("sincronizacoes")]
     [Authorize(Policy = Politicas.HubAdmin)]
@@ -1176,8 +1317,9 @@ public sealed class ContasController(IMessageBus bus) : ApiControllerBase
   no controller inteiro), `[EndpointSummary]` e `ProducesResponseType`.
 - **Dados pessoais ou segredo na resposta:** `[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]` no
   controller (`Cache-Control: no-store,no-cache`).
-- **Rotas que gastam cota do Salesforce** (consulta na hora, atualização, sincronismo) ganham na Fase 2 uma política de
-  limite própria, por atributo; hoje só existe o limite global `por-usuario`.
+- **Rotas que gastam cota do Salesforce** (consulta na hora e atualização imediata; o sincronismo manual na Fase 3) levam
+  `[EnableRateLimiting(RateLimitPolicies.Salesforce)]`: 30 requisições por minuto por usuário, somadas, além do limite
+  global `por-usuario` ([SEGURANCA.md](SEGURANCA.md#3-rate-limit-e-cors)).
 - **Corpo da action:** só monta o Request (aparando os textos do corpo com `Trim`) e chama o mediator. Sem `try/catch` e
   sem `ModelState`.
 
@@ -1215,22 +1357,22 @@ O job é fino como um controller: só chama o mediator, e a regra fica no `Appli
 ## 13. DependencyInjection.cs
 
 ```
-Api/Program.cs  ─► Api/DependencyInjection.cs  ─┬─► Application · Persistence · Infrastructure · Connectors.Salesforce
+Api/Program.cs  ─► Api/DependencyInjection.cs  ─┬─► Application · Persistence · Infrastructure
 Jobs/Program.cs ─► Jobs/DependencyInjection.cs ─┘
-Api/DependencyInjection.cs ─► Identity            (só a Api)
+Api/DependencyInjection.cs ─► Identity · Connectors.Salesforce   (só a Api; o Jobs volta a registrar o conector na Fase 3)
 Bff/Program.cs  ─► Bff/DependencyInjection.cs       (sem referência a outro projeto)
 ```
 
 | Projeto | O que registra |
 |---|---|
-| `Api` | Telemetria, health checks, autenticação, policies (`hub.analista` e `hub.admin`), rate limit, CORS, proxy confiável, controllers, ProblemDetails, versionamento, Swagger, Wolverine (sem consumir filas, com o `AlwaysUseServiceLocationFor<IUsuarioPort>()`), o serviço do primeiro administrador (`AddHostedService`) e as camadas de baixo, inclusive o `Identity`. O painel do Hangfire fica no Bff ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) |
-| `Jobs` | Hoje, só o relógio e as camadas de baixo (sem o `Identity`); com o Hangfire, telemetria, servidor do Hangfire e jobs recorrentes, Wolverine (consumindo as filas) |
+| `Api` | Telemetria, health checks, autenticação, policies (`hub.analista` e `hub.admin`), rate limit, CORS, proxy confiável, controllers, ProblemDetails, versionamento, Swagger, Wolverine (sem consumir filas, com o `AlwaysUseServiceLocationFor` do `IUsuarioPort` e dos seis `ICrm*Port`), o serviço do primeiro administrador (`AddHostedService`) e as camadas de baixo, inclusive o `Identity` e o conector do Salesforce (`AddSalesforceConnector(builder.Configuration)`). O painel do Hangfire fica no Bff ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)) |
+| `Jobs` | Hoje, só o relógio e as camadas de baixo (sem o `Identity` e sem o conector do Salesforce: a referência ao projeto continua, mas o `AddSalesforceConnector` volta na Fase 3, quando o primeiro job usar o Salesforce, para a validação na subida não exigir as credenciais num processo que não as usa); com o Hangfire, telemetria, servidor do Hangfire e jobs recorrentes, Wolverine (consumindo as filas) |
 | `Bff` | Telemetria, options validadas na subida, login (OIDC e cookie) com a renovação do token, policies, `/alive`, a sessão do app (`/bff/sessao`), o logout com antiforgery, a entrega do app Angular, a página de erro, a tela do Swagger e o repasse do YARP. Registra os serviços um a um, sem as interfaces `IInject*`, porque não referencia o `Application` ([ADR-0040](adr/0040-front-end-angular-com-bff.md)) |
 | `Application` | Options (hoje o `BootstrapOptions`, sem validação na subida; nas Fases 3 e 4, `SincronismoOptions`, `AtualizacoesEmLoteOptions` e `ExportacoesOptions`), idioma pt-BR do FluentValidation e `AddInjectableServices` do próprio assembly |
 | `Persistence` | `IntegrationHubDbContext` (`AddDbContext` com `optionsLifetime: ServiceLifetime.Singleton`, para a transação do Wolverine) e `AddInjectableServices` |
 | `Infrastructure` | `ConfigurarWolverineComum` (persistência no PostgreSQL, transação do EF Core, validação, descoberta dos handlers e `Solo` no dev; a partir da Fase 3, RabbitMQ, filas e políticas de erro), armazenamento do Hangfire e `AddInjectableServices` (gerador de CSV) |
 | `Identity` | `AddKeycloakIdentity`: `KeycloakOptions` validadas na subida, HybridCache, o cliente do token e o `KeycloakAdminClient` com os handlers e a resiliência, e `AddInjectableServices` |
-| `Connectors.Salesforce` | Na Fase 2: options, HybridCache, `HttpClient` com autenticação e resiliência, e `AddInjectableServices` |
+| `Connectors.Salesforce` | `AddSalesforceConnector(configuracao)`: `SalesforceOptions` validadas na subida, HybridCache, o cliente do token e o `SalesforceClient` com os handlers e a resiliência, e `AddInjectableServices` |
 
 ```csharp
 // IntegrationHub.Api/Program.cs
