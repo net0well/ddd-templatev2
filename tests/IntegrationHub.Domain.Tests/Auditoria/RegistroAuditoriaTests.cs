@@ -90,10 +90,11 @@ public sealed class RegistroAuditoriaTests
     }
 
     [Fact]
-    public void DeveTerAsAcoesObjetosEResultadosDaGestaoUsuarios_QuandoListarOsValores()
+    public void DeveTerAsAcoesObjetosEResultadosDaGestaoUsuariosEDoSalesforce_QuandoListarOsValores()
     {
-        Enum.GetNames<AcaoAuditoria>().ShouldBe(["Criar", "Editar", "TrocarPerfil", "Desativar", "Reativar", "RedefinirSenha", "Excluir"]);
-        Enum.GetNames<ObjetoAuditoria>().ShouldBe(["Usuario"]);
+        Enum.GetNames<AcaoAuditoria>().ShouldBe(
+            ["Criar", "Editar", "TrocarPerfil", "Desativar", "Reativar", "RedefinirSenha", "Excluir", "Atualizar", "Consultar"]);
+        Enum.GetNames<ObjetoAuditoria>().ShouldBe(["Usuario", "Conta", "Contato", "Oportunidade", "Lead", "Caso", "Produto", "PrecoProduto"]);
         Enum.GetNames<ResultadoAuditoria>().ShouldBe(["Sucesso", "Falha"]);
     }
 

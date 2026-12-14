@@ -16,4 +16,8 @@ public sealed record RegistrarAuditoriaRequest(
     // Começa como Falha: o handler da ação marca Sucesso só depois que ela termina.
     public static RegistrarAuditoriaRequest Iniciar(AcaoAuditoria acao, AutorDto autor, AlvoAuditoriaDto alvo, PerfilUsuario? perfil = null) =>
         new(acao, ObjetoAuditoria.Usuario, autor, alvo, ResultadoAuditoria.Falha, [], perfil);
+
+    // Para os objetos do Salesforce: sem perfil, e os campos alterados, quando houver, entram depois.
+    public static RegistrarAuditoriaRequest Iniciar(AcaoAuditoria acao, ObjetoAuditoria objeto, AutorDto autor, AlvoAuditoriaDto alvo) =>
+        new(acao, objeto, autor, alvo, ResultadoAuditoria.Falha, [], null);
 }

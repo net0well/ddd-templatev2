@@ -2,5 +2,12 @@ namespace IntegrationHub.Domain.Auditoria;
 
 public enum ObjetoAuditoria
 {
-    Usuario
+    Usuario,
+    Conta,
+    Contato,
+    Oportunidade,
+    Lead,
+    Caso,
+    Produto,
+    PrecoProduto
 }
