@@ -20,12 +20,12 @@ Keycloak e chama a Api com o token do usuário ([seção 9](#9-projeto-bff),
 **Papéis e rotas.** São dois papéis ([ADR-0041](adr/0041-gestao-de-usuarios-papeis-e-auditoria.md)). O `hub.admin` é
 composto e inclui o `hub.analista`: o token de quem tem o `hub.admin` traz os dois em `realm_access.roles`, então cada
 rota exige um papel só. A tabela diz o que cada papel permite e em quais rotas, as de hoje e as planejadas para as Fases
-2 a 4 ([PADROES-API.md](PADROES-API.md#endpoints-da-v1)); as rotas que não pedem papel estão logo abaixo.
+3 e 4 ([PADROES-API.md](PADROES-API.md#endpoints-da-v1)); as rotas que não pedem papel estão logo abaixo.
 
 | Papel | Permite | Rotas |
 |---|---|---|
-| `hub.analista` | Ver o status da aplicação e das dependências; consultar os dados de integração (contas, contatos, oportunidades, leads, casos e produtos, inclusive dados pessoais de contatos e leads); acompanhar as execuções de sincronismo e os lotes; gerar e baixar exportações em CSV (cópia em massa de dados, inclusive pessoais; cada exportação vai para a auditoria). Não altera nada | Hoje: Api `GET /api/v1/status`; app `/rest`; no Bff, o repasse `/api/...` (policy `HubAnalistaApi`: a Api decide o papel de cada rota, e o 403 dela volta sem mudança). Fase 2: `GET /api/v1/leads`, `casos` e `produtos`. Fase 3: `GET /api/v1/contas`, `contatos` e `oportunidades` e `GET /api/v1/sincronizacoes`. Fase 4: `GET /api/v1/atualizacoes-em-lote`, `POST /api/v1/<objeto>/exportacoes` e `GET /api/v1/exportacoes` (com o download) |
-| `hub.admin` | Tudo o que o `hub.analista` permite (o papel inclui o `hub.analista`), mais: alterar dados no Salesforce (atualização imediata e lotes), disparar sincronismos, a tela do Swagger do Bff (em `Development` e `Production`), o painel do Hangfire, gerenciar os usuários e ler a auditoria | Hoje: Api `/api/v1/usuarios` (todas as rotas) e `/api/v1/auditoria` e, em `Production`, o JSON do Swagger; Bff `/swagger` (policy `HubAdmin`) e `/swagger/{versao}/swagger.json` (policy `HubAdminApi`); app `/usuarios`, `/usuarios/{id}` e `/auditoria`. Fase 2: `PATCH /api/v1/<objeto>/{idCrm}`. Fase 3: `POST /api/v1/<objeto>/sincronizacoes`. Fase 4: `POST /api/v1/<objeto>/atualizacoes-em-lote` e `/atualizacoes-em-massa`; Bff `/hangfire` |
+| `hub.analista` | Ver o status da aplicação e das dependências; consultar os dados de integração (contas, contatos, oportunidades, leads, casos e produtos, inclusive dados pessoais de contatos e leads); acompanhar as execuções de sincronismo e os lotes; gerar e baixar exportações em CSV (cópia em massa de dados, inclusive pessoais; cada exportação vai para a auditoria). Não altera nada | Hoje: Api `GET /api/v1/status` e as consultas direto do Salesforce, `GET /api/v1/leads`, `GET /api/v1/leads/{idCrm}`, `GET /api/v1/casos`, `GET /api/v1/casos/{idCrm}`, `GET /api/v1/produtos`, `GET /api/v1/produtos/{idCrm}` e `GET /api/v1/produtos/{idCrm}/precos`; app `/rest`; no Bff, o repasse `/api/...` (policy `HubAnalistaApi`: a Api decide o papel de cada rota, e o 403 dela volta sem mudança). Fase 3: `GET /api/v1/contas`, `contatos` e `oportunidades` e `GET /api/v1/sincronizacoes`. Fase 4: `GET /api/v1/atualizacoes-em-lote`, `POST /api/v1/<objeto>/exportacoes` e `GET /api/v1/exportacoes` (com o download) |
+| `hub.admin` | Tudo o que o `hub.analista` permite (o papel inclui o `hub.analista`), mais: alterar dados no Salesforce (atualização imediata e lotes), disparar sincronismos, a tela do Swagger do Bff (em `Development` e `Production`), o painel do Hangfire, gerenciar os usuários e ler a auditoria | Hoje: Api `PATCH /api/v1/contas/{idCrm}`, `PATCH /api/v1/contatos/{idCrm}` e `PATCH /api/v1/oportunidades/{idCrm}` (a atualização imediata), `/api/v1/usuarios` (todas as rotas) e `/api/v1/auditoria` e, em `Production`, o JSON do Swagger; Bff `/swagger` (policy `HubAdmin`) e `/swagger/{versao}/swagger.json` (policy `HubAdminApi`); app `/usuarios`, `/usuarios/{id}` e `/auditoria`. Fase 3: `POST /api/v1/<objeto>/sincronizacoes`. Fase 4: `POST /api/v1/<objeto>/atualizacoes-em-lote` e `/atualizacoes-em-massa`; Bff `/hangfire` |
 
 Nas telas do app, o guard mostra a quem não tem o papel a página "Acesso negado" com o papel exigido
 (`/acesso-negado?papel=hub.admin`), sem abrir a página nem chamar a Api. O menu mostra "Usuários", "Auditoria", o
@@ -130,13 +130,17 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 | Política | Onde | Partição | Padrão (`appsettings.json`) |
 |---|---|---|---|
 | `por-usuario` | Todas as rotas (limitador global) | Claim `sub`; sem usuário, IP | Token bucket: 100, repõe 50 a cada 10 s |
+| `salesforce` | Só as 10 rotas que chamam o Salesforce (as consultas de leads, casos, produtos e preços e o `PATCH` de contas, contatos e oportunidades), pelo atributo `[EnableRateLimiting(RateLimitPolicies.Salesforce)]` nos controllers | Claim `sub`; sem usuário, IP | Janela fixa: 30 por minuto, somadas as 10 rotas, sem fila |
 
-- **Cota do Salesforce (Fase 2):** as rotas que chamam o Salesforce ganham uma política de limite própria, por usuário,
-  porque gastam a cota diária de chamadas, que é da empresa inteira: um cliente com defeito em laço não pode esgotá-la.
-  As rotas de usuários e de auditoria não gastam essa cota e ficam só com a `por-usuario`.
+- **Cota do Salesforce:** as rotas que chamam o Salesforce têm a política `salesforce`, por usuário, porque gastam a cota
+  diária de chamadas, que é da empresa inteira: um cliente com defeito em laço gasta no máximo 30 chamadas por minuto.
+  As rotas de status, de usuários e de auditoria não gastam essa cota e ficam só com a `por-usuario`. O limitador global
+  roda antes da política, e o 400 da validação também conta na `salesforce`, porque o limitador roda antes do handler
+  ([ADR-0042](adr/0042-conector-salesforce-sincrono.md)).
 - **Rate limit:**
-  - limites em `Seguranca:RateLimit:PorUsuario` (`Limite`, `Reposicao`, `PeriodoReposicao`); nome da política em
-    `Api/Authorization/RateLimitPolicies.cs`;
+  - limites em `Seguranca:RateLimit:PorUsuario` (`Limite`, `Reposicao`, `PeriodoReposicao`) e em
+    `Seguranca:RateLimit:Salesforce:Limite` e `Seguranca:RateLimit:Salesforce:Janela` (30 e `00:01:00` no
+    `appsettings.json`); nomes das políticas em `Api/Authorization/RateLimitPolicies.cs`;
   - requisição recusada recebe 429 com ProblemDetails e `Retry-After`. O ASP.NET Core responde 503 por padrão, então
     `RejectionStatusCode = StatusCodes.Status429TooManyRequests` é obrigatório;
   - a partição é sempre pelo `sub` do token validado, nunca por um valor que o cliente escolhe;
@@ -158,7 +162,7 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 | App | **External Client App** só para o hub, com OAuth, escopo `api` e fluxo **client credentials**. Desde o Spring '26, criar Connected Apps novas é restrito |
 | Usuário de execução (o "integration user" do app) | **Usuário de integração** dedicado: licença *Salesforce Integration* e perfil *Minimum Access - API Only Integrations*, com as permissões dadas por *Permission Set*. Nunca um usuário pessoal. A Developer Edition traz uma licença Salesforce Integration |
 | Permissões do usuário de integração | `API Enabled`, que vem do perfil *Minimum Access - API Only Integrations* (a licença *Salesforce API Integration* do Permission Set não aceita essa permissão); leitura em `Account`, `Contact`, `Opportunity`, `Lead`, `Case`, `Product2` e `Pricebook2` (`PricebookEntry` segue as permissões de `Product2` e `Pricebook2`); edição em `Account`, `Contact` e `Opportunity`, **só nos campos** que o hub atualiza |
-| Permissão por campo | Leitura nos campos lidos e edição só em `Account.Phone`, `Website` e `Industry`, `Contact.Email`, `Phone` e `Title` e `Opportunity.Amount`. Campos obrigatórios (`Name`, `StageName`, `CloseDate`, `Company`, `Status`) não têm permissão por campo e seguem a do objeto; o endereço é liberado por `Account.BillingAddress` |
+| Permissão por campo | Leitura nos campos lidos, inclusive `Case.Subject`, `Priority`, `Origin`, `AccountId` e `ClosedDate` (sem `Description`, que o hub não lê) e `Product2.ProductCode` e `Family`, e edição só em `Account.Phone`, `Website` e `Industry`, `Contact.Email`, `Phone` e `Title` e `Opportunity.Amount`. Campos obrigatórios (`Name`, `StageName`, `CloseDate`, `Company`, `Status`) não têm permissão por campo e seguem a do objeto; o endereço é liberado por `Account.BillingAddress`. Sem a leitura de um campo, a consulta dele responde 500 (`INVALID_FIELD` no log) |
 | Proibido | `Modify All Data`, `View All Data`, `Bulk API Hard Delete` e permissão de exclusão |
 | Credenciais | `ClientId` e `ClientSecret` em segredo ([seção 8](#8-segredos)); troca periódica do secret |
 | Token | Só em memória, em cada processo ([CONECTORES.md](CONECTORES.md#2-autenticação-e-cache-do-token)) |
@@ -166,8 +170,10 @@ services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 - **O hub enxerga o que o usuário de integração enxerga.** O controle de quem vê cada dado no hub é pelos papéis do
   Keycloak, não pelo Salesforce.
-- **SOQL montado como texto:** campos fixos e valores sempre escapados, para que filtro da API nunca vire SOQL arbitrário
+- **SOQL montado como texto:** campos, filtros e ordem fixos no código, valores sempre escapados pelo `SoqlHelper` e
+  `LIMIT`/`OFFSET` de inteiros calculados pelo hub, para que filtro da API nunca vire SOQL arbitrário
   ([CONECTORES.md](CONECTORES.md#5-consultas-na-hora-soql)).
+- **Credenciais só na Api:** o Jobs não registra o conector até a Fase 3 e não recebe o `ClientId` nem o `ClientSecret`.
 
 ## 5. Painel do Hangfire
 
@@ -189,7 +195,8 @@ a gestão de usuários só os lê e altera. Leads e casos passam pelo hub, mas n
 
 | Onde | Cuidado |
 |---|---|
-| Auditoria (`registros_auditoria`) | Guarda o `sub` e o nome do autor e o id, o nome e o e-mail do alvo como estavam na hora da ação, para a trilha continuar legível depois de uma edição ou exclusão. Da edição, só os nomes dos campos alterados, nunca os valores; nunca a senha. Leitura só com `hub.admin` (`GET /api/v1/auditoria`, sem cache). Só de inserção: nada altera um registro. Prazo de retenção definido na Fase 5 |
+| Auditoria (`registros_auditoria`) | Guarda o `sub` e o nome do autor e o id, o nome e o e-mail do alvo como estavam na hora da ação, para a trilha continuar legível depois de uma edição ou exclusão. Da edição, só os nomes dos campos alterados, nunca os valores; nunca a senha. Na atualização imediata e nas consultas ao Salesforce, o alvo é só o `idCrm`, sem nome nem e-mail: a atualização guarda os nomes dos campos enviados, e a consulta (ação `Consultar`) não guarda filtros, SOQL, paginação nem os valores lidos. Leitura só com `hub.admin` (`GET /api/v1/auditoria`, sem cache). Só de inserção: nada altera um registro. Prazo de retenção definido na Fase 5 |
+| Leads e casos (consulta na hora) | Lidos com `hub.analista` e nunca gravados, a não ser o registro da consulta na auditoria; as respostas saem com `Cache-Control: no-store,no-cache`. A descrição do caso não é lida. O filtro `nome` e os campos não vão para o log de nível `Information` ou acima, e o `ListarLeadsRequest`, o `LeadDto` e o `CasoDto` têm um `ToString()` sem eles |
 | Usuários do Keycloak | Lidos e mostrados só para `hub.admin`, com as respostas sem cache. A senha temporária só existe no corpo da resposta que a cria e no diálogo do app, que não a guarda |
 | Cópia local (`contatos`, e `contas` quando a conta é pessoa física; Fase 3) | Acesso só pela API com `hub.analista`; banco com acesso restrito e criptografia em repouso na produção |
 | Contato excluído no Salesforce | Fica marcado (`ExcluidoNoCrm`). **Em aberto:** apagar os dados pessoais na hora de marcar, ou remover a linha depois de um prazo ([ROADMAP.md](ROADMAP.md#decisões-em-aberto)) |
