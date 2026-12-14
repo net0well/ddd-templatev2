@@ -48,7 +48,7 @@ public static class DependencyInjection
             .AddApplication(builder.Configuration)
             .AddPersistence(builder.Configuration)
             .AddInfrastructure()
-            .AddSalesforceConnector()
+            .AddSalesforceConnector(builder.Configuration)
             .AddKeycloakIdentity(builder.Configuration)
             .AddInjectableServices(typeof(DependencyInjection).Assembly);
 

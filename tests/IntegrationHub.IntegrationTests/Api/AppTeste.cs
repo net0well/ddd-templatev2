@@ -51,6 +51,10 @@ public sealed class AppTeste(Infraestrutura infraestrutura) : IAsyncLifetime
             // para o próprio Keycloak falso (KeycloakFalso.Configurar).
             builder.UseSetting("Identidade:Keycloak:UrlBase", "https://keycloak.teste");
             builder.UseSetting("Identidade:Keycloak:ClientSecret", "segredo-de-teste");
+            // O mesmo para o Salesforce: um endereço https que nenhum teste chama.
+            builder.UseSetting("Conectores:Salesforce:UrlDoDominio", "https://salesforce.teste");
+            builder.UseSetting("Conectores:Salesforce:ClientId", "client-id-de-teste");
+            builder.UseSetting("Conectores:Salesforce:ClientSecret", "segredo-de-teste");
             builder.ConfigureTestServices(services =>
             {
                 services.AddControllers().AddApplicationPart(typeof(AppTeste).Assembly);
