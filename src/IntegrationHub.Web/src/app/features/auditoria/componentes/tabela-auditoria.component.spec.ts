@@ -19,6 +19,7 @@ const troca: RegistroAuditoria = {
   acao: 'TrocarPerfil',
   objeto: 'Usuario',
   autorNome: 'Admin Teste',
+  alvoId: '0b9c2f4e-5d1a-4c7e-9a3b-2e8f6d1c4a77',
   alvoNome: 'Tatiane Gomes',
   alvoEmail: 'tatiane.gomes@exemplo.com',
   resultado: 'Sucesso',

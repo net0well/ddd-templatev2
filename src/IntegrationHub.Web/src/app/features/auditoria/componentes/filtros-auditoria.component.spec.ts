@@ -101,10 +101,41 @@ describe('FiltrosAuditoriaComponent', () => {
 
     expect(await (await periodo()).getLabel()).toBe('Período (UTC)');
     expect(await dias()).toEqual(['04/12/2026', '10/12/2026']);
-    expect(opcoes).toEqual(['Todas', 'Criar', 'Editar', 'Trocar perfil', 'Desativar', 'Reativar', 'Redefinir senha', 'Excluir']);
+    expect(opcoes).toEqual([
+      'Todas',
+      'Criar',
+      'Editar',
+      'Trocar perfil',
+      'Desativar',
+      'Reativar',
+      'Redefinir senha',
+      'Excluir',
+      'Atualizar',
+      'Consultar',
+    ]);
     expect(await acaoEscolhida()).toEqual(['Todas']);
     expect(await (await quemFez()).getValue()).toBe('');
     expect(emitidos()).toEqual([filtroPadrao]);
+  });
+
+  it('deve oferecer atualizar alem das sete acoes de usuario', async () => {
+    await montar();
+    const opcoes = await Promise.all((await (await acao()).getOptions()).map((opcao) => opcao.getText()));
+
+    await escolherAcao('Atualizar');
+
+    expect(opcoes.slice(1, 9)).toEqual([
+      'Criar',
+      'Editar',
+      'Trocar perfil',
+      'Desativar',
+      'Reativar',
+      'Redefinir senha',
+      'Excluir',
+      'Atualizar',
+    ]);
+    expect(await acaoEscolhida()).toEqual(['Atualizar']);
+    expect(emitidos()).toEqual([filtroPadrao, { ...filtroPadrao, acao: 'Atualizar' }]);
   });
 
   it('deve emitir os tres filtros juntos a cada mudanca', async () => {

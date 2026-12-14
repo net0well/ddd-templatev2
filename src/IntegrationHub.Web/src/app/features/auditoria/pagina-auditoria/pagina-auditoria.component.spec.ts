@@ -32,6 +32,7 @@ function registros(quantidade: number, primeiro = 1): RegistroAuditoria[] {
       acao: 'Desativar',
       objeto: 'Usuario',
       autorNome: 'Mariana Costa',
+      alvoId: `00000000-0000-4000-8000-${String(numero).padStart(12, '0')}`,
       alvoNome: `Alvo ${numero}`,
       alvoEmail: `alvo${numero}@exemplo.com`,
       resultado: 'Sucesso',
@@ -40,6 +41,20 @@ function registros(quantidade: number, primeiro = 1): RegistroAuditoria[] {
       traceId: String(numero).padStart(32, '0'),
     };
   });
+}
+
+// Registros do Salesforce com a ação e o objeto dados, um por idCrm.
+function doSalesforce(acao: 'Atualizar' | 'Consultar', objeto: RegistroAuditoria['objeto'], ...ids: string[]): RegistroAuditoria[] {
+  return ids.map((idCrm, indice) => ({
+    ...registros(1, indice + 1)[0],
+    acao,
+    objeto,
+    autorNome: 'Admin Teste',
+    alvoId: idCrm,
+    alvoNome: null,
+    alvoEmail: null,
+    camposAlterados: acao === 'Atualizar' ? ['cargo', 'email'] : [],
+  }));
 }
 
 function pagina(numero: number, itens: RegistroAuditoria[], temProximaPagina: boolean): Pagina<RegistroAuditoria> {
@@ -97,6 +112,19 @@ describe('PaginaAuditoriaComponent', () => {
 
   async function clicar(texto: RegExp): Promise<void> {
     await (await carregador.getHarness(MatButtonHarness.with({ text: texto }))).click();
+  }
+
+  async function acoesDaTabela(): Promise<string[]> {
+    const tabelas = await carregador.getAllHarnesses(MatTableHarness);
+    if (!tabelas.length) return [];
+
+    return (await tabelas[0].getCellTextByColumnName())['acao'].text.map((acao) => acao.replace(/\s+/g, ' ').trim());
+  }
+
+  async function opcoesDeAcao(): Promise<string[]> {
+    const opcoes = await (await carregador.getHarness(MatNativeSelectHarness)).getOptions();
+
+    return Promise.all(opcoes.map((opcao) => opcao.getText()));
   }
 
   async function alvosDaTabela(): Promise<string[]> {
@@ -173,6 +201,38 @@ describe('PaginaAuditoriaComponent', () => {
 
     expect(await alvosDaTabela()).toEqual(['Alvo 1 alvo1@exemplo.com', 'Alvo 2 alvo2@exemplo.com']);
     expect(texto('ih-paginador .pagina')).toBe('Página 1');
+  });
+
+  it('deve pedir so as atualizacoes ao escolher atualizar', async () => {
+    await responder(
+      consulta(`${periodoPadrao}&pagina=1&tamanhoPagina=50`),
+      pagina(1, [...registros(1), ...doSalesforce('Consultar', 'Lead', '00QgL00000m8lSjUAI')], false),
+    );
+
+    await escolherAcao('Atualizar');
+    await responder(
+      consulta(`${periodoPadrao}&acao=Atualizar&pagina=1&tamanhoPagina=50`),
+      pagina(1, doSalesforce('Atualizar', 'Contato', '003gL00001MkfZGQAZ', '003gL00001MkfZHQAZ'), false),
+    );
+
+    expect(await acoesDaTabela()).toEqual(['Atualizar Campos: cargo, e-mail', 'Atualizar Campos: cargo, e-mail']);
+  });
+
+  it('deve oferecer consultar e pedir so as consultas ao escolher consultar', async () => {
+    await responder(
+      consulta(`${periodoPadrao}&pagina=1&tamanhoPagina=50`),
+      pagina(1, [...registros(1), ...doSalesforce('Atualizar', 'Conta', '001gL00002ICAD7QAP')], false),
+    );
+    const opcoes = await opcoesDeAcao();
+
+    await escolherAcao('Consultar');
+    await responder(
+      consulta(`${periodoPadrao}&acao=Consultar&pagina=1&tamanhoPagina=50`),
+      pagina(1, doSalesforce('Consultar', 'Caso', '500gL00001naJnSQAU'), false),
+    );
+
+    expect(opcoes).toContain('Consultar');
+    expect(await acoesDaTabela()).toEqual(['Consultar']);
   });
 
   it('deve mostrar nenhum registro no periodo quando a lista vier vazia', async () => {
