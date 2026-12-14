@@ -11,6 +11,7 @@ public sealed class ChamadasSalesforceTests(Infraestrutura infraestrutura)
     {
         using var salesforce = new SalesforceFalso();
         ResponderComRegistros(salesforce);
+        AtualizacoesSalesforceTeste.ResponderAtualizado(salesforce);
         await using var host = await AppTeste.IniciarAsync(infraestrutura, salesforce.Configurar);
 
         var chamadasPorRota = new List<string>();
@@ -27,7 +28,24 @@ public sealed class ChamadasSalesforceTests(Infraestrutura infraestrutura)
             chamadasPorRota.Add($"{consulta.Url}: {string.Join(", ", daRota.Select(chamada => $"{chamada.Method} {chamada.Path}"))}");
         }
 
-        chamadasPorRota.ShouldBe(Todas.Select(consulta => $"{consulta.Url}: GET {SalesforceFalso.CaminhoDaApi}query"));
+        // O PATCH vai direto ao registro, sem ler antes.
+        foreach (var atualizacao in AtualizacoesSalesforceTeste.Todas)
+        {
+            var antes = salesforce.ChamadasApi().Count;
+            await host.Scenario(cenario =>
+            {
+                cenario.Post.Json(atualizacao.Corpo).ToUrl(atualizacao.Url);
+                cenario.ConfigureHttpContext(contexto => contexto.Request.Method = "PATCH");
+                cenario.WithBearerToken(AtualizacoesSalesforceTeste.TokenAdmin());
+                cenario.StatusCodeShouldBe(204);
+            });
+            var daRota = salesforce.ChamadasApi().Skip(antes).ToList();
+            chamadasPorRota.Add($"{atualizacao.Url}: {string.Join(", ", daRota.Select(chamada => $"{chamada.Method} {chamada.Path}"))}");
+        }
+
+        chamadasPorRota.ShouldBe(Todas.Select(consulta => $"{consulta.Url}: GET {SalesforceFalso.CaminhoDaApi}query")
+            .Concat(AtualizacoesSalesforceTeste.Todas.Select(atualizacao =>
+                $"{atualizacao.Url}: PATCH {SalesforceFalso.CaminhoDaApi}{atualizacao.Caminho}")));
         salesforce.Consultas().Count.ShouldBe(Todas.Length);
         salesforce.Consultas().ShouldAllBe(soql => !soql.Contains("COUNT(", StringComparison.OrdinalIgnoreCase));
     }

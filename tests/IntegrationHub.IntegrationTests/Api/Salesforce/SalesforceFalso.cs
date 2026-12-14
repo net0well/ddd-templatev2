@@ -38,10 +38,13 @@ public sealed class SalesforceFalso : IDisposable
     // Aponta o conector do host de teste para este Salesforce falso (o ClientId e o ClientSecret vêm do AppTeste).
     public void Configurar(IWebHostBuilder builder) => builder.UseSetting("Conectores:Salesforce:UrlDoDominio", Url);
 
-    // Responde na REST API ao método e ao caminho (relativo a /services/data/v68.0/), com o uso da API no cabeçalho.
-    public void Responder(string metodo, string caminho, int status, object? corpo = null)
+    // Responde na REST API ao método e ao caminho (relativo a /services/data/v68.0/), com o uso da API no cabeçalho; com
+    // espera, a resposta demora esse tempo.
+    public void Responder(string metodo, string caminho, int status, object? corpo = null, TimeSpan? espera = null)
     {
         var resposta = corpo is null ? Response.Create().WithStatusCode(status) : Json(status, corpo);
+        if (espera is not null)
+            resposta.WithDelay(espera.Value);
 
         _servidor.Given(Request.Create().WithPath(CaminhoDaApi + caminho).UsingMethod(metodo))
             .RespondWith(resposta.WithHeader("Sforce-Limit-Info", UsoDaApi));

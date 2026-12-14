@@ -50,6 +50,21 @@ public static class RegistrosAuditoriaTeste
         return linhas;
     }
 
+    // O quando de cada registro, como o banco devolve, do mais antigo ao mais novo.
+    public static async Task<List<DateTimeOffset>> QuandosAsync(IAlbaHost host)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var conexao = new NpgsqlConnection(Banco(host));
+        await conexao.OpenAsync(cancellationToken);
+        await using var comando = new NpgsqlCommand("SELECT quando FROM integrationhub.registros_auditoria ORDER BY quando, id", conexao);
+        await using var leitor = await comando.ExecuteReaderAsync(cancellationToken);
+        var quandos = new List<DateTimeOffset>();
+        while (await leitor.ReadAsync(cancellationToken))
+            quandos.Add(leitor.GetFieldValue<DateTimeOffset>(0));
+
+        return quandos;
+    }
+
     // O texto de todas as colunas de todos os registros, para procurar um valor que não pode estar lá.
     public static async Task<string> TextoDeTodasAsColunasAsync(IAlbaHost host)
     {

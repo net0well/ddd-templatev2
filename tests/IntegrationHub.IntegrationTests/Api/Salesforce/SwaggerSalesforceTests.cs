@@ -17,6 +17,7 @@ public sealed class SwaggerSalesforceTests(Infraestrutura infraestrutura)
         ("/api/v1/produtos", "get", "Produtos", "200"),
         ("/api/v1/produtos/{idCrm}", "get", "Produtos", "200"),
         ("/api/v1/produtos/{idCrm}/precos", "get", "Produtos", "200"),
+        ("/api/v1/contas/{idCrm}", "patch", "Contas", "204"),
     ];
 
     [Fact]

@@ -28,6 +28,11 @@ public sealed class AcessoSalesforceTests(Infraestrutura infraestrutura)
         "GET api/v{version:apiVersion}/produtos/{idCrm}/precos",
     ];
 
+    private static readonly string[] Atualizacoes =
+    [
+        "PATCH api/v{version:apiVersion}/contas/{idCrm}",
+    ];
+
     [Fact]
     public async Task DeveDeclararHubAnalista_QuandoForUmaConsultaDoSalesforce()
     {
@@ -39,6 +44,18 @@ public sealed class AcessoSalesforceTests(Infraestrutura infraestrutura)
         rotas.Select(rota => $"{rota.Metodo} {rota.Padrao}").ShouldBe(Consultas, ignoreOrder: true);
         rotas.Select(rota => $"{rota.Metodo} {rota.Padrao}: {rota.Policies}")
             .ShouldBe(Consultas.Select(consulta => $"{consulta}: {Politicas.HubAnalista}"), ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task DeveDeclararHubAdmin_QuandoForUmPatchDoSalesforce()
+    {
+        using var salesforce = new SalesforceFalso();
+        await using var host = await AppTeste.IniciarAsync(infraestrutura, salesforce.Configurar);
+
+        var rotas = Rotas(host).Where(rota => rota.Metodo != "GET").ToList();
+
+        rotas.Select(rota => $"{rota.Metodo} {rota.Padrao}: {rota.Policies}")
+            .ShouldBe(Atualizacoes.Select(atualizacao => $"{atualizacao}: {Politicas.HubAdmin}"), ignoreOrder: true);
     }
 
     [Fact]
@@ -57,7 +74,7 @@ public sealed class AcessoSalesforceTests(Infraestrutura infraestrutura)
             resultados.Add(await StatusECodigoAsync(host, rota, tokenInvalido));
         }
 
-        resultados.Count.ShouldBe(Consultas.Length * 2);
+        resultados.Count.ShouldBe((Consultas.Length + Atualizacoes.Length) * 2);
         resultados.ShouldAllBe(resultado => resultado.EndsWith(": 401 comum.nao_autenticado", StringComparison.Ordinal));
         salesforce.Chamadas().ShouldBeEmpty();
     }
@@ -74,6 +91,22 @@ public sealed class AcessoSalesforceTests(Infraestrutura infraestrutura)
             resultados.Add(await StatusECodigoAsync(host, rota, semPapel));
 
         resultados.Count.ShouldBe(Consultas.Length);
+        resultados.ShouldAllBe(resultado => resultado.EndsWith(": 403 comum.acesso_negado", StringComparison.Ordinal));
+        salesforce.Chamadas().ShouldBeEmpty();
+        (await Usuarios.RegistrosAuditoriaTeste.LinhasAsync(host)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task DeveResponder403SemChamarNemGravar_QuandoUmAnalistaAtualizar()
+    {
+        using var salesforce = new SalesforceFalso();
+        await using var host = await AppTeste.IniciarAsync(infraestrutura, salesforce.Configurar);
+
+        var resultados = new List<string>();
+        foreach (var rota in Rotas(host).Where(rota => rota.Metodo == "PATCH"))
+            resultados.Add(await StatusECodigoAsync(host, rota, TokenAnalista()));
+
+        resultados.Count.ShouldBe(Atualizacoes.Length);
         resultados.ShouldAllBe(resultado => resultado.EndsWith(": 403 comum.acesso_negado", StringComparison.Ordinal));
         salesforce.Chamadas().ShouldBeEmpty();
         (await Usuarios.RegistrosAuditoriaTeste.LinhasAsync(host)).ShouldBeEmpty();
