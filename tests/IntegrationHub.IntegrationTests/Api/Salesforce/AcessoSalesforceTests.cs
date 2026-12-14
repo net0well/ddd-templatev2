@@ -23,6 +23,9 @@ public sealed class AcessoSalesforceTests(Infraestrutura infraestrutura)
         "GET api/v{version:apiVersion}/leads/{idCrm}",
         "GET api/v{version:apiVersion}/casos",
         "GET api/v{version:apiVersion}/casos/{idCrm}",
+        "GET api/v{version:apiVersion}/produtos",
+        "GET api/v{version:apiVersion}/produtos/{idCrm}",
+        "GET api/v{version:apiVersion}/produtos/{idCrm}/precos",
     ];
 
     [Fact]
