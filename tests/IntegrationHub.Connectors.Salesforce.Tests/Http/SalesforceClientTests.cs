@@ -1,4 +1,6 @@
+using System.Text.Json;
 using IntegrationHub.Application.Common.Exceptions;
+using IntegrationHub.Application.TransferObjects.Common;
 using IntegrationHub.Connectors.Salesforce.Http;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -142,6 +144,97 @@ public sealed class SalesforceClientTests
         tokenComErro.ChamadasApi().ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task DeveAtualizarComUmPatchSoComOsCamposPreenchidos_QuandoOSalesforceResponder204()
+    {
+        using var salesforce = new SalesforceFalso();
+        salesforce.ResponderAoToken("token-de-teste");
+        salesforce.Responder("PATCH", "sobjects/Contact/003gL00001MkfZHQAZ", 204);
+        using var host = salesforce.CriarHost();
+        var cliente = host.Services.GetRequiredService<SalesforceClient>();
+
+        var resultado = await cliente.AtualizarAsync(
+            "Contact", "003gL00001MkfZHQAZ", new ContatoTeste(null, "+55 11 5555-0100", null), TestContext.Current.CancellationToken);
+
+        resultado.ShouldBe(ResultadoAtualizacaoRegistroDto.Atualizado);
+        var chamada = salesforce.ChamadasApi().ShouldHaveSingleItem();
+        chamada.Method.ShouldBe("PATCH");
+        chamada.Path.ShouldBe(SalesforceFalso.CaminhoDaApi + "sobjects/Contact/003gL00001MkfZHQAZ");
+        SalesforceFalso.Cabecalho(chamada, "Content-Type").ShouldStartWith("application/json");
+        var corpo = chamada.Body.ShouldNotBeNull();
+        var propriedades = JsonDocument.Parse(corpo).RootElement.EnumerateObject().ToList();
+        propriedades.ShouldHaveSingleItem().ShouldSatisfyAllConditions(
+            propriedade => propriedade.Name.ShouldBe("phone", StringCompareShould.IgnoreCase),
+            propriedade => propriedade.Value.GetString().ShouldBe("+55 11 5555-0100"));
+        corpo.ShouldNotContain("null");
+    }
+
+    // O Salesforce responde 404 para id que não existe, registro na lixeira ou id de outro objeto.
+    [Theory]
+    [InlineData("NOT_FOUND")]
+    [InlineData("ENTITY_IS_DELETED")]
+    [InlineData("INVALID_CROSS_REFERENCE_KEY")]
+    public async Task DeveDevolverNaoEncontrado_QuandoOPatchDer404(string codigo)
+    {
+        using var salesforce = new SalesforceFalso();
+        salesforce.ResponderAoToken("token-de-teste");
+        salesforce.Responder("PATCH", "sobjects/Contact/001gL00002ICAD8QAP", 404, new[] { new { errorCode = codigo, message = "The requested resource does not exist" } });
+        using var host = salesforce.CriarHost();
+        var cliente = host.Services.GetRequiredService<SalesforceClient>();
+
+        var resultado = await cliente.AtualizarAsync(
+            "Contact", "001gL00002ICAD8QAP", new ContatoTeste(null, null, "Comprador"), TestContext.Current.CancellationToken);
+
+        resultado.ShouldBe(ResultadoAtualizacaoRegistroDto.NaoEncontrado);
+        salesforce.ChamadasApi().Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task DeveDevolverARecusaComCadaErro_QuandoOPatchDer400()
+    {
+        using var salesforce = new SalesforceFalso();
+        salesforce.ResponderAoToken("token-de-teste");
+        salesforce.Responder("PATCH", "sobjects/Contact/003gL00001MkfZHQAZ", 400, new object[]
+        {
+            new { message = "Email: invalid email address: nao-e-um-email", errorCode = "INVALID_EMAIL_ADDRESS", fields = new[] { "Email" } },
+            new { message = "O cargo precisa ser preenchido.", errorCode = "FIELD_CUSTOM_VALIDATION_EXCEPTION", fields = Array.Empty<string>() }
+        });
+        using var host = salesforce.CriarHost();
+        var cliente = host.Services.GetRequiredService<SalesforceClient>();
+
+        var resultado = await cliente.AtualizarAsync(
+            "Contact", "003gL00001MkfZHQAZ", new ContatoTeste("nao-e-um-email", null, null), TestContext.Current.CancellationToken);
+
+        resultado.ShouldBe(ResultadoAtualizacaoRegistroDto.Recusado(
+            "INVALID_EMAIL_ADDRESS: Email: invalid email address: nao-e-um-email; FIELD_CUSTOM_VALIDATION_EXCEPTION: O cargo precisa ser preenchido."));
+        salesforce.ChamadasApi().Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task DeveFalharSemOCorpo_QuandoOPatchForNegadoOuOTokenRenovadoForRecusado()
+    {
+        using var negado = new SalesforceFalso();
+        negado.ResponderAoToken("token-de-teste");
+        negado.Responder("PATCH", "sobjects/Contact/003gL00001MkfZHQAZ", 403, new[] { new { message = "insufficient access rights on object id", errorCode = "INSUFFICIENT_ACCESS" } });
+        using var tokenRecusado = new SalesforceFalso();
+        tokenRecusado.ResponderAoTokenEmSequencia("token-vencido", "token-novo");
+        tokenRecusado.Responder("PATCH", "sobjects/Contact/003gL00001MkfZHQAZ", 401, new[] { new { message = "Session expired or invalid", errorCode = "INVALID_SESSION_ID" } });
+        using var hostNegado = negado.CriarHost();
+        using var hostDoToken = tokenRecusado.CriarHost();
+        var campos = new ContatoTeste(null, null, "Comprador");
+
+        var falhaNegada = await Should.ThrowAsync<InvalidOperationException>(() => hostNegado.Services.GetRequiredService<SalesforceClient>()
+            .AtualizarAsync("Contact", "003gL00001MkfZHQAZ", campos, TestContext.Current.CancellationToken));
+        var falhaNoToken = await Should.ThrowAsync<InvalidOperationException>(() => hostDoToken.Services.GetRequiredService<SalesforceClient>()
+            .AtualizarAsync("Contact", "003gL00001MkfZHQAZ", campos, TestContext.Current.CancellationToken));
+
+        falhaNegada.Message.ShouldBe("O Salesforce negou a chamada (INSUFFICIENT_ACCESS).");
+        falhaNegada.ToString().ShouldNotContain("insufficient access rights");
+        falhaNoToken.Message.ShouldBe("O Salesforce recusou o token do conector depois de renová-lo.");
+        tokenRecusado.ChamadasApi().Count.ShouldBe(2);
+        tokenRecusado.ChamadasApi().Select(chamada => chamada.Body).Distinct().ShouldHaveSingleItem().ShouldNotBeNull().ShouldContain("Comprador");
+    }
+
     // Registro no formato gravado da org de dev, com valores inventados.
     private static object Lead(string id, string nome) => new
     {
@@ -152,4 +245,6 @@ public sealed class SalesforceClientTests
     };
 
     private sealed record LeadTeste(string Id, string? Name, string? CreatedDate);
+
+    private sealed record ContatoTeste(string? Email, string? Phone, string? Title);
 }
