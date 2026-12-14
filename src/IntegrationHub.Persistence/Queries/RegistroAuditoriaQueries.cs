@@ -13,7 +13,7 @@ namespace IntegrationHub.Persistence.Queries;
 public sealed class RegistroAuditoriaQueries(IntegrationHubDbContext contexto) : IRegistroAuditoriaQueries, IInjectScoped
 {
     private static readonly Expression<Func<RegistroAuditoria, RegistroAuditoriaDto>> ParaDto = r => new RegistroAuditoriaDto(
-        r.Id, r.Quando, r.Acao, r.Objeto, r.AutorNome, r.AlvoNome, r.AlvoEmail, r.Resultado, r.CamposAlterados, r.Perfil, r.TraceId);
+        r.Id, r.Quando, r.Acao, r.Objeto, r.AutorNome, r.AlvoId, r.AlvoNome, r.AlvoEmail, r.Resultado, r.CamposAlterados, r.Perfil, r.TraceId);
 
     // Do mais recente ao mais antigo; o id desempata registros da mesma hora, para a página não repetir nem pular linhas.
     public async Task<PagedResponse<RegistroAuditoriaDto>> ListarAsync(

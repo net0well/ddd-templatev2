@@ -74,6 +74,7 @@ public sealed class ListarRegistrosAuditoriaHandlerTests
 
     private static PagedResponse<RegistroAuditoriaDto> Pagina() =>
         new([new RegistroAuditoriaDto(Guid.Parse("0193b3a0-7c2e-7000-8000-000000000001"), Agora, AcaoAuditoria.Criar,
-            ObjetoAuditoria.Usuario, "Admin Teste", "Ana Teste", "ana.teste@exemplo.com", ResultadoAuditoria.Sucesso, [], null, null)],
+            ObjetoAuditoria.Usuario, "Admin Teste", "0b9c2f4e-5d1a-4c7e-9a3b-2e8f6d1c4a77", "Ana Teste", "ana.teste@exemplo.com",
+            ResultadoAuditoria.Sucesso, [], null, null)],
             1, 50, TemProximaPagina: false);
 }

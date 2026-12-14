@@ -9,6 +9,7 @@ public sealed record RegistroAuditoriaDto(
     AcaoAuditoria Acao,
     ObjetoAuditoria Objeto,
     string AutorNome,
+    string? AlvoId,
     string? AlvoNome,
     string? AlvoEmail,
     ResultadoAuditoria Resultado,

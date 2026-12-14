@@ -18,7 +18,7 @@ namespace IntegrationHub.Api.Controllers.v1;
 public sealed class AuditoriaController(IMessageBus bus) : ApiControllerBase
 {
     [HttpGet]
-    [EndpointSummary("Lista as ações da gestão de usuários, da mais recente à mais antiga; sem período, os últimos 7 dias")]
+    [EndpointSummary("Lista as ações auditadas da gestão de usuários e das consultas e atualizações no Salesforce, da mais recente à mais antiga; sem período, os últimos 7 dias")]
     [ProducesResponseType<PagedResponse<RegistroAuditoriaDto>>(StatusCodes.Status200OK)]
     public Task<PagedResponse<RegistroAuditoriaDto>> Listar(
         DateTimeOffset? de,
