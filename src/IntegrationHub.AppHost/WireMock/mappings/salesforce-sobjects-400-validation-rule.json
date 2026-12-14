@@ -1,0 +1,21 @@
+{
+  "priority": 4,
+  "request": {
+    "method": "PATCH",
+    "urlPathPattern": "/services/data/v[0-9.]+/sobjects/Opportunity/006gL00000aqXzJQAU"
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "Content-Type": "application/json;charset=UTF-8",
+      "Sforce-Limit-Info": "api-usage=18/15000"
+    },
+    "jsonBody": [
+      {
+        "message": "Oportunidade de teste: a etapa não aceita esta alteração.",
+        "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+        "fields": []
+      }
+    ]
+  }
+}

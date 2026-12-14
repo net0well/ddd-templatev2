@@ -1,0 +1,21 @@
+{
+  "priority": 4,
+  "request": {
+    "method": "PATCH",
+    "urlPathPattern": "/services/data/v[0-9.]+/sobjects/Account/001gL00002IDMCDQA5"
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "Content-Type": "application/json;charset=UTF-8",
+      "Sforce-Limit-Info": "api-usage=18/15000"
+    },
+    "jsonBody": [
+      {
+        "message": "entity is deleted",
+        "errorCode": "ENTITY_IS_DELETED",
+        "fields": []
+      }
+    ]
+  }
+}
