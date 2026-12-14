@@ -73,6 +73,13 @@ public sealed class SalesforceFalso : IDisposable
     public List<IRequestMessage> ChamadasApi() =>
         Chamadas().Where(chamada => chamada.Path.StartsWith(CaminhoDaApi, StringComparison.Ordinal)).ToList();
 
+    // O SOQL de cada GET query, já decodificado.
+    public List<string> Consultas() =>
+        ChamadasApi()
+            .Where(chamada => chamada.Method == "GET" && chamada.Path == CaminhoDaApi + "query")
+            .Select(chamada => Uri.UnescapeDataString((chamada.RawQuery ?? string.Empty).Replace("?q=", string.Empty)))
+            .ToList();
+
     public static string Cabecalho(IRequestMessage chamada, string nome) =>
         (chamada.Headers ?? new Dictionary<string, WireMock.Types.WireMockList<string>>())
             .Where(cabecalho => string.Equals(cabecalho.Key, nome, StringComparison.OrdinalIgnoreCase))

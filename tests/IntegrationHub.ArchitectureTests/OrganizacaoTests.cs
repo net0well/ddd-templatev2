@@ -25,6 +25,7 @@ public sealed class OrganizacaoTests
         "src/IntegrationHub.Application/Common/Exceptions/RejeitadoPeloCrmException.cs",
         "src/IntegrationHub.Application/Common/Exceptions/ServiceUnavailableException.cs",
         "src/IntegrationHub.Application/Ports/IUsuarioPort.cs",
+        "src/IntegrationHub.Application/Ports/ICrmLeadPort.cs",
         "src/IntegrationHub.Application/Common/Pagination/PagedResponse.cs",
         "src/IntegrationHub.Application/Common/Validation/RuleBuilderExtensions.cs",
         "src/IntegrationHub.Application/Common/Options/BootstrapOptions.cs",
