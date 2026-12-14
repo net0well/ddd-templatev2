@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using WireMock;
+using WireMock.Matchers;
 using WireMock.RequestBuilders;
 using WireMock.ResponseBuilders;
 using WireMock.Server;
@@ -13,11 +14,14 @@ public sealed class SalesforceFalso : IDisposable
     public const string CaminhoDoToken = "/services/oauth2/token";
     public const string CaminhoDaApi = "/services/data/v68.0/";
 
+    private const string UsoDaApi = "api-usage=18/15000";
+
     private readonly WireMockServer _servidor = WireMockServer.Start();
 
-    // O token sai como na org: sem expires_in.
+    // O token sai como na org: sem expires_in. Prioridade baixa: o ResponderAoToken do teste vale por cima dele.
     public SalesforceFalso() =>
         _servidor.Given(Request.Create().WithPath(CaminhoDoToken).UsingPost())
+            .AtPriority(10)
             .RespondWith(Json(200, new
             {
                 access_token = "token-do-conector",
@@ -40,14 +44,32 @@ public sealed class SalesforceFalso : IDisposable
         var resposta = corpo is null ? Response.Create().WithStatusCode(status) : Json(status, corpo);
 
         _servidor.Given(Request.Create().WithPath(CaminhoDaApi + caminho).UsingMethod(metodo))
-            .RespondWith(resposta.WithHeader("Sforce-Limit-Info", "api-usage=18/15000"));
+            .RespondWith(resposta.WithHeader("Sforce-Limit-Info", UsoDaApi));
     }
+
+    // Responde ao GET query cujo SOQL, já decodificado, contém o trecho (expressão regular); com dois que casam, vale o de
+    // prioridade menor.
+    public void ResponderConsulta(string trechoDoSoql, int status, object corpo, int prioridade = 5) =>
+        _servidor.Given(Request.Create().WithPath(CaminhoDaApi + "query").UsingGet().WithParam("q", new RegexMatcher(trechoDoSoql)))
+            .AtPriority(prioridade)
+            .RespondWith(Json(status, corpo).WithHeader("Sforce-Limit-Info", UsoDaApi));
+
+    // Troca a resposta do pedido de token, por exemplo pela recusa da credencial.
+    public void ResponderAoToken(int status, object corpo) =>
+        _servidor.Given(Request.Create().WithPath(CaminhoDoToken).UsingPost()).AtPriority(1).RespondWith(Json(status, corpo));
 
     public List<IRequestMessage> Chamadas() =>
         _servidor.LogEntries.Select(entrada => entrada.RequestMessage).OfType<IRequestMessage>().ToList();
 
     public List<IRequestMessage> ChamadasApi() =>
         Chamadas().Where(chamada => chamada.Path.StartsWith(CaminhoDaApi, StringComparison.Ordinal)).ToList();
+
+    // O SOQL de cada GET query, já decodificado.
+    public List<string> Consultas() =>
+        ChamadasApi()
+            .Where(chamada => chamada.Method == "GET" && chamada.Path == CaminhoDaApi + "query")
+            .Select(chamada => Uri.UnescapeDataString((chamada.RawQuery ?? string.Empty).Replace("?q=", string.Empty)))
+            .ToList();
 
     public void Dispose() => _servidor.Dispose();
 

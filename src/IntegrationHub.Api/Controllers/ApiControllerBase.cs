@@ -26,4 +26,7 @@ public abstract class ApiControllerBase : ControllerBase
 
     // Quem faz a ação: o sub e o nome completo do token (claim name); sem ele, o login (preferred_username).
     protected AutorDto Autor => new(UsuarioId, User.FindFirst("name")?.Value ?? User.Identity?.Name ?? UsuarioId);
+
+    // Filtro de texto da query string, aparado; vazio ou só com espaços conta como não informado.
+    protected static string? Filtro(string? valor) => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
 }
