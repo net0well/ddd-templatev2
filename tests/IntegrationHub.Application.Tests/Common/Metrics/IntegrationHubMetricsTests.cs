@@ -1,5 +1,7 @@
 using System.Diagnostics.Metrics;
 using IntegrationHub.Application.Common.Metrics;
+using IntegrationHub.Application.TransferObjects.Common;
+using IntegrationHub.Domain.Auditoria;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
@@ -38,6 +40,27 @@ public sealed class IntegrationHubMetricsTests
         limite.LastMeasurement.ShouldNotBeNull().Value.ShouldBe(20000L);
         usada.GetMeasurementSnapshot().Select(medida => medida.Value).ShouldBe([26L, 18L]);
         limite.GetMeasurementSnapshot().Select(medida => medida.Value).ShouldBe([15000L, 20000L]);
+    }
+
+    [Theory]
+    [InlineData(ObjetoAuditoria.Conta, "conta")]
+    [InlineData(ObjetoAuditoria.Contato, "contato")]
+    [InlineData(ObjetoAuditoria.Oportunidade, "oportunidade")]
+    public void DeveSomarUmComOObjetoEOResultadoNasTags_QuandoRegistrarUmaAtualizacaoImediata(ObjetoAuditoria objeto, string tagObjeto)
+    {
+        using var servicos = CriarServicos();
+        using var atualizacoes = Coletor(servicos, "integrationhub.atualizacoes_imediatas");
+        var metricas = servicos.GetRequiredService<IIntegrationHubMetrics>();
+
+        metricas.RegistrarAtualizacaoImediata(objeto, ResultadoAtualizacaoRegistroDto.Atualizado);
+        metricas.RegistrarAtualizacaoImediata(objeto, ResultadoAtualizacaoRegistroDto.NaoEncontrado);
+        metricas.RegistrarAtualizacaoImediata(objeto, ResultadoAtualizacaoRegistroDto.Recusado("FIELD_CUSTOM_VALIDATION_EXCEPTION: Etapa inválida"));
+
+        var medidas = atualizacoes.GetMeasurementSnapshot();
+        medidas.Select(medida => medida.Value).ShouldBe([1L, 1L, 1L]);
+        medidas.Select(medida => medida.Tags["objeto"]).ShouldBe([tagObjeto, tagObjeto, tagObjeto]);
+        medidas.Select(medida => medida.Tags["resultado"]).ShouldBe(["atualizado", "nao_encontrado", "rejeitado"]);
+        medidas.ShouldAllBe(medida => medida.Tags.Count == 2);
     }
 
     // O registro pelo AddApplication, como na Api: a classe entra pela interface.
