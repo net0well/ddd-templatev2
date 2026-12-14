@@ -9,4 +9,8 @@ public interface ICrmProdutoPort
 
     // Ativo ou inativo; nulo quando o produto não existe ou o id é de outro objeto.
     Task<ProdutoDto?> ObterAsync(string idCrm, CancellationToken cancellationToken);
+
+    // Só entradas ativas de catálogos ativos, em ordem do catálogo. Nulo quando o produto não existe; vazio quando existe
+    // sem preço ativo em catálogo ativo.
+    Task<IReadOnlyList<PrecoProdutoDto>?> ListarPrecosAsync(string produtoIdCrm, CancellationToken cancellationToken);
 }
