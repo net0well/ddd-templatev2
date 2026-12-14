@@ -79,16 +79,18 @@ Exemplo: consultar **Campanhas** (`Campaign`).
 
 | # | Camada | Arquivo | O que fazer |
 |---|---|---|---|
-| 1 | Application | `Ports/ICrmCampanhaPort.cs` | `ListarAsync(filtros, pular, quantidade)`, `ObterAsync(idCrm)` |
-| 2 | Application | `TransferObjects/Campanhas/CampanhaDto.cs` | Só os campos que a tela precisa |
-| 3 | Application | `Queries/Campanhas/ListarCampanhas/`, `ObterCampanha/` | Handlers `[NonTransactional]`; validators com as regras do Salesforce do `RuleBuilderExtensions` (limite de página e ID de 18 caracteres, criadas na Fase 2) |
-| 4 | Connector | `ExternalModels/`, `Mappers/`, `Adapters/SalesforceCampanhaAdapter.cs` | `Campos` constante; filtros fixos com `SoqlHelper`; `ORDER BY ..., Id`; `LIMIT`/`OFFSET` |
-| 5 | Api | `Controllers/v1/CampanhasController.cs` | `GET` com a policy `hub.analista` e a política de limite das rotas que chamam o Salesforce |
-| 6 | Salesforce | Permission Set | Leitura no objeto e nos campos |
-| 7 | AppHost | Mapeamento do WireMock | `query` com `FROM Campaign` |
+| 1 | Application | `Ports/ICrmCampanhaPort.cs` | `ListarAsync(filtros, pular, quantidade)`, `ObterAsync(idCrm)` (nulo quando não existe) |
+| 2 | Application | `TransferObjects/Campanhas/CampanhaDto.cs` | Só os campos que quem chama precisa; com dado pessoal, `ToString()` só com o `IdCrm` |
+| 3 | Application | `Queries/Campanhas/ListarCampanhas/`, `ObterCampanha/` | `Request` com o `AutorDto` antes dos parâmetros com valor padrão; handlers `[NonTransactional]` auditados (`Consultar`, `Sucesso` ou `Falha`, `CancellationToken.None` na gravação), como o `ListarLeadsHandler`; validators com as regras do `RuleBuilderExtensions` (`PaginaDentroDoLimiteDoCrm` e `IdCrm()`) |
+| 4 | Domain e app | `ObjetoAuditoria` e `rotulos-auditoria` | O objeto novo na auditoria e o rótulo dele na tela |
+| 5 | Connector | `ExternalModels/`, `Mappers/`, `Adapters/SalesforceCampanhaAdapter.cs` | `Campos` constante; filtros fixos com `SoqlHelper`; `ORDER BY ..., Id`; `LIMIT`/`OFFSET` de `int`; datas pelo `DataHoraHelper` |
+| 6 | Api | `Controllers/v1/CampanhasController.cs` e `DependencyInjection.cs` | `GET` com a policy `hub.analista`, a política `salesforce` (`[EnableRateLimiting(RateLimitPolicies.Salesforce)]`), os filtros pelo `Filtro(...)` e, com dado pessoal, o `ResponseCache` com `NoStore`; o port no `AlwaysUseServiceLocationFor` do Wolverine |
+| 7 | Salesforce | Permission Set | Leitura no objeto e nos campos |
+| 8 | AppHost | Mapeamento do WireMock | `query` com `FROM Campaign`, com o `Sforce-Limit-Info` |
 
-**Testes:** handler (paginação com o registro a mais, 404), adapter (SOQL gerado e escapado), integração (200, 404,
-página além do limite, 503).
+**Testes:** handler (paginação com o registro a mais, 404, registro `Sucesso` e `Falha`), adapter (SOQL gerado e
+escapado, respostas montadas em código), integração (200, 400 sem chamada, 401, 403, 404, 429, 503 e a linha da
+auditoria).
 
 ## 4. Novo filtro numa cópia local
 
@@ -126,19 +128,21 @@ Sem o passo 4, só os registros alterados depois da implantação terão o campo
 
 | # | Camada | Arquivo | O que fazer |
 |---|---|---|---|
-| 1 | Application | `TransferObjects/<Assunto>/Campos<Objeto>Dto.cs`, `Atualizacao<Objeto>Dto.cs` | Só os campos permitidos, todos opcionais |
-| 2 | Application | `Commands/<Assunto>/Atualizar<Objeto>/Campos<Objeto>Validator.cs` | Pelo menos um campo; `TextoAlteravel(tamanho)`; formatos |
+| 1 | Application | `TransferObjects/<Assunto>/Campos<Objeto>Dto.cs` (e, na Fase 4, `Atualizacao<Objeto>Dto.cs`) | Só os campos permitidos, todos opcionais; `ToString()` sem os valores |
+| 2 | Application | `Commands/<Assunto>/Atualizar<Objeto>/` | `Request` plano (`Atualizar<Objeto>Request(IdCrm, campos..., Autor)`, com `ToString()` só com o `IdCrm` e o autor), handler auditado (`Atualizar`, o `ObjetoAuditoria`, `CancellationToken.None` no port e nas gravações, a métrica `RegistrarAtualizacaoImediata`) e validator (`IdCrm()`, pelo menos um campo, `TextoAlteravel(tamanho)`, `EmailAlteravel()`, formatos), copiados de Conta |
 | 3 | Application | `Ports/ICrm<Objeto>Port.cs` | `AtualizarAsync(idCrm, campos)` → `ResultadoAtualizacaoRegistroDto` |
-| 4 | Application | `Atualizar<Objeto>/`, `Atualizar<Objetos>EmLote/` | Requests, handlers e validators copiados de Conta |
-| 5 | Application | `Ports/IFormatadorAtualizacaoEmLote.cs` | Sobrecarga `GerarConteudo(IReadOnlyList<Atualizacao<Objeto>Dto>, via)` |
-| 6 | Connector | `Mappers/<Objeto>Mapper.ParaSalesforce` | Campo do hub → nome da API, **só os preenchidos** |
-| 7 | Connector | Adapter e formatador | `PATCH /sobjects/...`; colunas do CSV e JSON do Collections |
-| 8 | Api | Controller | `PATCH {idCrm}`, `POST atualizacoes-em-lote` (Collections) e `POST atualizacoes-em-massa` (Bulk), com a policy `hub.admin` e o limite das rotas que chamam o Salesforce; cada um grava a ação na auditoria |
+| 4 | Domain e app | `ObjetoAuditoria` e `rotulos-auditoria` | O objeto novo e os rótulos dos campos na tela de auditoria |
+| 5 | Connector | `ExternalModels/<Objeto>Campos` e `Mappers/<Objeto>Mapper.ParaSalesforce` | Campo do hub → nome da API (`[JsonPropertyName]`), **só os preenchidos** |
+| 6 | Connector | Adapter | `SalesforceClient.AtualizarAsync("<Objeto>", idCrm, campos)`, que faz o `PATCH /sobjects/...` sem `null` |
+| 7 | Api | Controller e `DependencyInjection.cs` | `PATCH {idCrm}` com a policy `hub.admin` e a política `salesforce`, montando o `Request` com os textos aparados e o `Autor`; o port no `AlwaysUseServiceLocationFor` |
+| 8 | Application e Api (Fase 4) | `Atualizar<Objetos>EmLote/`, formatador e controller | Lote pelas mesmas regras do `RuleBuilderExtensions`; sobrecarga do `GerarConteudo`; `POST atualizacoes-em-lote` (Collections) e `POST atualizacoes-em-massa` (Bulk) |
 | 9 | Salesforce | Permission Set | **Edição** no objeto e em cada campo |
-| 10 | AppHost | WireMock | `PATCH /sobjects`, `composite/sobjects` e Bulk para o objeto |
+| 10 | AppHost | WireMock | `PATCH /sobjects` para o objeto (e, na Fase 4, `composite/sobjects` e Bulk) |
 
-**Testes:** validator (vazio, `#N/A`, tamanho), handler imediato (204, 404, 422), formatador (CSV com `LF` e JSON sem
-`null`), envio por Collections e por Bulk, integração.
+**Testes:** validator (vazio, `#N/A`, tamanho, formato), handler (204, 404, 422, 503 e 500, com o `Sucesso` ou a `Falha`
+e a métrica), adapter (JSON só com os campos preenchidos, com os nomes da API), integração (rota, 400 sem chamada, 401,
+403, 404, 422, 503 e a linha da auditoria); na Fase 4, o formatador (CSV com `LF` e JSON sem `null`) e o envio por
+Collections e por Bulk.
 
 ## 7. Nova fila
 
@@ -180,14 +184,17 @@ Keycloak) ficam no domínio, sem dependência, e recebem os dados prontos; um `<
 
 ### Ação auditada
 
-Toda ação que muda dado a pedido de uma pessoa (gestão de usuários hoje; atualização imediata, lotes, sincronismo manual
-e exportações nas Fases 2 a 4) grava um `RegistroAuditoria`:
+Toda ação que muda dado a pedido de uma pessoa grava um `RegistroAuditoria`: hoje, a gestão de usuários e a atualização
+imediata (as consultas ao Salesforce também, com a ação `Consultar`); nas Fases 3 e 4, os lotes, o sincronismo manual e
+as exportações:
 
 1. `Domain/Auditoria`: o valor novo em `AcaoAuditoria` (e em `ObjetoAuditoria`, se for outro assunto).
 2. Handler `[NonTransactional]` da ação, no formato da ação auditada das
    [convenções](CONVENCOES-CODIGO.md#7-application): monta o `RegistrarAuditoriaRequest` antes, lê o alvo dentro do
    `try`, chama `bus.InvokeAsync` com `Sucesso` depois da ação e, no `catch`, com `Falha` (e `CancellationToken.None`),
-   relançando a mesma exceção. A ação sem mudança sai antes, sem registro.
+   relançando a mesma exceção. A ação de usuário sem mudança sai antes, sem registro. A que chama o Salesforce usa
+   `CancellationToken.None` na chamada e nas gravações, para o resultado ir para a auditoria mesmo se quem chamou
+   desistir.
 3. O controller passa o `Autor` (`ApiControllerBase.Autor`) no `Request`.
 4. Nada de valor de campo nem senha no registro; só os nomes dos campos alterados.
 5. `Request` e DTO com dado pessoal: `ToString()` sem ele.
@@ -228,17 +235,17 @@ Cada linha foi conferida na documentação oficial (link na última coluna).
 | Token num `IDistributedCache` | Token sai da memória do processo | `HybridCacheEntryFlags.DisableDistributedCache` | [HybridCache](https://learn.microsoft.com/aspnet/core/performance/caching/hybrid?view=aspnetcore-10.0) |
 | Valor do usuário concatenado no SOQL | Injeção de SOQL | `SoqlHelper.Texto`/`ComecaCom`; campos fixos | [Escape no SOQL](https://developer.salesforce.com/docs/atlas.en-us.soql_sosl.meta/soql_sosl/sforce_api_calls_soql_select_quotedstringescapes.htm) |
 | Achar que `LIMIT 2000` vem numa resposta só | Página incompleta | Seguir `nextRecordsUrl` até `done: true` | [Query](https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_query.htm) |
-| `OFFSET` acima de 2.000 | Erro `NUMBER_OUTSIDE_VALID_RANGE` | Validator com o limite de página do Salesforce (`PaginaDentroDoLimiteDoCrm`, Fase 2) | [OFFSET](https://developer.salesforce.com/docs/atlas.en-us.soql_sosl.meta/soql_sosl/sforce_api_calls_soql_select_offset.htm) |
+| `OFFSET` acima de 2.000 | Erro `NUMBER_OUTSIDE_VALID_RANGE` | Validator com o limite de página do Salesforce (`PaginaDentroDoLimiteDoCrm`) | [OFFSET](https://developer.salesforce.com/docs/atlas.en-us.soql_sosl.meta/soql_sosl/sforce_api_calls_soql_select_offset.htm) |
 | Campo sem permissão para o usuário de integração | SOQL falha com `INVALID_FIELD` | Permissão antes da implantação | [Integration User](https://help.salesforce.com/s/articleView?id=platform.integration_user.htm&type=5) |
 | Campo novo sem sincronização completa | Registros antigos sem o campo | `?completa=true` depois da implantação | [Receita 5](#5-novo-campo-num-objeto-sincronizado) |
 | Campo de fórmula de outro objeto | Muda sem `SystemModstamp`; cópia desatualizada | Não sincronizar | [System Fields](https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/system_fields.htm) |
 | `null` no JSON da REST | Responde 204 e apaga o campo no Salesforce (não descrito no guia da REST; confirmado no spike da Fase 0) | Mapper só escreve campos preenchidos | [Update a Record](https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/dome_update_fields.htm) |
-| Esperar `NOT_FOUND` no `PATCH` de registro que não existe | O 404 vem com `ENTITY_IS_DELETED` (lixeira ou apagado há pouco) ou `INVALID_CROSS_REFERENCE_KEY` (Id que nunca existiu); decidir pelo código trata como erro de regra | Decidir pelo status 404 | [CONECTORES.md](CONECTORES.md#7-atualização-imediata-um-registro) |
+| Decidir pelo código do erro no `PATCH` de registro que não existe | O 404 vem com `NOT_FOUND` (id de outro objeto), `ENTITY_IS_DELETED` (lixeira ou apagado há pouco) ou `INVALID_CROSS_REFERENCE_KEY` (Id que nunca existiu); decidir pelo código deixa algum de fora | Decidir pelo status 404 | [CONECTORES.md](CONECTORES.md#7-atualização-imediata-um-registro) |
 | `#N/A` ou fim de linha CRLF no CSV do Bulk | Apaga o campo ou quebra o job | Validator recusa `#N/A`; `NewLine = "\n"` | [Prepare CSV](https://developer.salesforce.com/docs/platform/api-asynch/guide/datafiles-prepare-csv.html) |
 | Novo job do Bulk sem olhar o anterior | O mesmo lote aplicado duas vezes | Gravar o `JobIdCrm` antes do envio | [Job states](https://developer.salesforce.com/docs/platform/api-asynch/guide/bulk-api-2-job-states.html) |
 | Job `Failed` sem baixar `unprocessedrecords` | Registros não aplicados somem em silêncio | Baixar e registrar como falha | [Bulk API 2.0](https://developer.salesforce.com/docs/platform/api-asynch/guide/asynch-api-intro.html) |
 | `unprocessedrecords` de job `Aborted` | Responde 500 `UNKNOWN_EXCEPTION` sempre; repetir não resolve | Calcular pelos `IdsCrm` do lote menos `successfulResults` e `failedResults` | [ADR-0034](adr/0034-nao-processados-de-job-bulk-abortado.md) |
-| Achar que cada processo tem a sua sessão no Salesforce | O client credentials devolve o mesmo token enquanto a sessão vale; expirar ou revogar atinge a Api e o Jobs juntos | O 401 renova em cada processo; nunca revogar o token do hub em teste manual | [CONECTORES.md](CONECTORES.md#2-autenticação-e-cache-do-token) |
+| Achar que cada processo tem a sua sessão no Salesforce | O client credentials devolve o mesmo token enquanto a sessão vale; expirar ou revogar atinge juntos todos os processos que usam o conector (hoje a Api; o Jobs a partir da Fase 3) | O 401 renova em cada processo; nunca revogar o token do hub em teste manual | [CONECTORES.md](CONECTORES.md#2-autenticação-e-cache-do-token) |
 | `[DisableConcurrentExecution]` com espera longa | Execuções se acumulam; a que espera demais falha | Espera menor que o intervalo; jobs falhos não expiram | [Código do atributo](https://github.com/HangfireIO/Hangfire/blob/main/src/Hangfire.Core/DisableConcurrentExecutionAttribute.cs) |
 | Rate limiter sem `RejectionStatusCode` | Responde 503 em vez de 429 | `RejectionStatusCode = 429` | [Rate limiting](https://learn.microsoft.com/aspnet/core/performance/rate-limit?view=aspnetcore-10.0) |
 | `FallbackPolicy` ligada | Health checks pedem token | `AllowAnonymous()` nos health checks | [Policies](https://learn.microsoft.com/aspnet/core/security/authorization/policies?view=aspnetcore-10.0) |
@@ -264,7 +271,7 @@ Cada linha foi conferida na documentação oficial (link na última coluna).
 | `WolverineFx.RuntimeCompilation` 6.67 com Roslyn mais novo no mesmo projeto | Erro NU1608: o pacote fixa o Roslyn 5.0.0 com versão exata | `Microsoft.CodeAnalysis` e `Microsoft.CodeAnalysis.Scripting` 5.12.0 só nos projetos de teste que precisam (arquitetura e integração) | Build da Fase 1 |
 | Controller sem `[ApiVersion]` com versionamento só pelo caminho | Vira 1.0 implícito e a rota sem versão no caminho responde 404 | `[ApiVersion]` em todo controller de `Controllers/v<n>` (o `ControllersTests` confere); rota fora da API versionada (health checks, Swagger) é endpoint mapeado no `DependencyInjection.cs`, não controller | [Asp.Versioning](https://github.com/dotnet/aspnet-api-versioning/wiki) |
 | `[Produces("application/json")]` no controller base | Troca o `application/problem+json` dos ProblemDetails gerados pelo MVC | Não declarar `Produces` na base; os erros ficam em `ProducesResponseType<ProblemDetails>(..., "application/problem+json")` | Testes da Fase 1 |
-| `[EnableRateLimiting("por-usuario")]` | Exceção: `por-usuario` é o limitador global, não uma política com nome | Só uma política com nome (a das rotas que chamam o Salesforce, na Fase 2) vai por atributo | [Rate limiting](https://learn.microsoft.com/aspnet/core/performance/rate-limit?view=aspnetcore-10.0) |
+| `[EnableRateLimiting("por-usuario")]` | Exceção: `por-usuario` é o limitador global, não uma política com nome | Só uma política com nome (a `salesforce`, das rotas que chamam o Salesforce) vai por atributo | [Rate limiting](https://learn.microsoft.com/aspnet/core/performance/rate-limit?view=aspnetcore-10.0) |
 | `UseOtlpExporter()` sem `OTEL_EXPORTER_OTLP_ENDPOINT` | Envia para `localhost:4317`; cada parada do host espera as novas tentativas (uns 9 s) | O Aspire preenche a variável; nos testes, apontar para um coletor simulado | [OTLP exporter](https://opentelemetry.io/docs/languages/dotnet/exporters/) |
 | `RequireHttpsMetadata` ligado com `Authority` em HTTP | Exceção ao montar as opções do JwtBearer (fora do `Development`) | Nos testes, desligar com `Configure`, que roda antes do `PostConfigure` | Testes da Fase 1 |
 | Esperar 404 em rota que não existe, sem token | A `FallbackPolicy` responde 401 antes do roteamento chegar ao 404 (inclusive `/swagger` da Api em `Production`) | Testar o 404 com token | [Policies](https://learn.microsoft.com/aspnet/core/security/authorization/policies?view=aspnetcore-10.0) |
@@ -279,7 +286,7 @@ Cada linha foi conferida na documentação oficial (link na última coluna).
 | Logout do app por `fetch`, com o Bff devolvendo a URL do end_session | A URL leva o `id_token_hint`, e o id token passa pelo JavaScript | Formulário (navegação do navegador) com o token antiforgery de `/bff/sessao`; o Bff redireciona ao Keycloak | [Prevent CSRF attacks](https://learn.microsoft.com/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0) |
 | `FaultType.EMPTY_RESPONSE` do WireMock.Net para simular um serviço sem resposta | Ele devolve o status configurado com o corpo vazio, sem derrubar a conexão | Segurar a resposta com `WithDelay` por mais tempo do que o cliente espera (no Bff, o `BackchannelTimeout` do OIDC, encurtado no teste) | Testes do Bff (`CookieOidcRefresherTests`) |
 | `AddDbContext` com as opções `Scoped` (o padrão) e a transação automática do Wolverine | O Wolverine recusa gerar o handler que depende do `DbContext` (`InvalidServiceLocationException`) | `AddDbContext` com o `optionsLifetime` em `ServiceLifetime.Singleton` no `AddPersistence` | [Wolverine e EF Core](https://wolverinefx.net/guide/durability/efcore/) |
-| Handler que depende, por um port, de um `HttpClient` tipado (`KeycloakAdminClient`) | O Wolverine 6 não monta o código do handler: o `HttpClient` tipado vem de uma fábrica opaca | `opts.CodeGeneration.AlwaysUseServiceLocationFor<IUsuarioPort>()` na Api: o port vem do contêiner (o `AlwaysUseServiceLocationFor` vale para cada port nessa situação) | [Codegen e service location](https://wolverinefx.net/guide/codegen.html) |
+| Handler que depende, por um port, de um `HttpClient` tipado (`KeycloakAdminClient`, `SalesforceClient`) | O Wolverine 6 não monta o código do handler: o `HttpClient` tipado vem de uma fábrica opaca | `opts.CodeGeneration.AlwaysUseServiceLocationFor<IUsuarioPort>()` e o mesmo para cada `ICrm*Port`, na Api: o port vem do contêiner | [Codegen e service location](https://wolverinefx.net/guide/codegen.html) |
 | Record com nome, e-mail ou senha numa mensagem do Wolverine | Quando o handler falha, o Wolverine escreve a mensagem no log de erro com o `ToString()` gerado, com todos os campos | `ToString()` sobrescrito sem dado pessoal em todo `Request` e DTO que leva esses dados; o teste com o `ColetorLogs` confere | Testes de integração da gestão de usuários |
 | Usuário importado com login curto num realm com `registrationEmailAsUsername` | Qualquer `PUT` no usuário (editar, desativar, reativar) troca o login curto pelo e-mail, e o login curto deixa de valer | Usuários do realm com o e-mail como login (`admin.teste@integrationhub.local`) | [Keycloak: Server Administration Guide](https://www.keycloak.org/docs/latest/server_admin/index.html) |
 | Token da conta de serviço sem o escopo `kc-admin-api` | A Admin API do Keycloak 26.8 responde 401 a qualquer token sem a audiência dela, mesmo com os papéis certos; vincular o escopo pelo arquivo do realm não resolve na importação (`invalid_scope`) | Pedir `scope=kc-admin-api` e declarar no realm o client scope `kc-admin-api` com o mapper `oidc-admin-api-audience-mapper` | [AdminRoot (Keycloak 26.8.2)](https://github.com/keycloak/keycloak/blob/26.8.2/services/src/main/java/org/keycloak/services/resources/admin/AdminRoot.java) |
@@ -287,6 +294,11 @@ Cada linha foi conferida na documentação oficial (link na última coluna).
 | Exceção que escapa de um `BackgroundService` | No .NET, o host para (a Api cairia na subida com o Keycloak fora) | `try/catch` no `ExecuteAsync`, com `Warning` só com o tipo da exceção, e novas tentativas pelo Polly | [Worker services](https://learn.microsoft.com/dotnet/core/extensions/workers) |
 | Vários hosts de teste da Api no mesmo banco, com a persistência do Wolverine | Os hosts em paralelo criam o schema `wolverine` ao mesmo tempo ("already exists"); dezenas de hosts esgotam as 100 conexões do PostgreSQL | Um banco por host (`CriarBancoAsync`) e `ConnectionIdleLifetime` curto nos testes | Testes de integração da gestão de usuários |
 | `dotnet-ef` numa versão diferente do EF Core do projeto | Aviso de ferramentas mais antigas que o runtime, ou falha ao gerar a migration | `dotnet tool update --global dotnet-ef --version <versão do EF Core>` | [EF Core tools](https://learn.microsoft.com/ef/core/cli/dotnet) |
+| Data do Salesforce lida direto pelo System.Text.Json | O `CreatedDate` vem como `2026-12-09T16:21:33.000+0000`, com o offset sem dois-pontos: a leitura dá `JsonException`, e a consulta inteira responde 500 | Guardar a data como texto no modelo externo e converter no mapper pelo `DataHoraHelper` (`ParseExact` com `yyyy-MM-dd'T'HH:mm:ss.fffzzz`, em UTC) | [CONECTORES.md](CONECTORES.md#15-pontos-validados-na-fase-2) |
+| Mensagem do Salesforce dentro da exceção | A recusa do `PATCH` repete o valor enviado (`Email: invalid email address: ...`), e a recusa de uma consulta traz o SOQL; a exceção iria para o log de erro do Wolverine | `RejeitadoPeloCrmException` com mensagem fixa e os erros só no `detail` do 422; da recusa de uma consulta, só o código do erro | [CONECTORES.md](CONECTORES.md#7-atualização-imediata-um-registro) |
+| Achar que o 404, o 409 e o 422 não vão para o log | O Wolverine registra em `Error` toda falha de um handler chamado pelo mediator ("Invocation of <mensagem> failed!"), com a exceção e o `ToString()` da mensagem | Exceção com mensagem fixa, sem corpo, SOQL ou valor enviado, e `ToString()` sobrescrito sem dado pessoal; o teste com o `ColetorLogs` confere | Testes de integração da gestão de usuários e do conector |
+| Número entre aspas no corpo (`"valor": "10"`) | O ASP.NET Core lê o JSON com as opções web, que aceitam número entre aspas, e o valor passa pela validação | `NumberHandling = JsonNumberHandling.Strict` no `ConfigurarJson` da Api: o texto dá 400 | [Quoted numbers](https://learn.microsoft.com/dotnet/core/compatibility/serialization/5.0/jsonserializer-allows-reading-numbers-as-strings) |
+| Limite `salesforce` em testes com várias chamadas do mesmo usuário | O limitador roda antes do handler: o 400 da validação também gasta a vez, e o teste recebe 429 | Um usuário (`sub`) por rota nos testes em que o limite importa | Testes de integração do conector |
 | `[Range(typeof(TimeSpan), "...", "...")]` validado por vários hosts no mesmo processo (testes) | O atributo converte os limites na primeira validação sem trava, e a instância dele é a mesma no processo inteiro: hosts subindo em paralelo falham de vez em quando com `InvalidCastException` ao validar as options | Na aplicação, `ValidateOnStart` valida uma vez na subida; nos projetos de teste com vários hosts, a fixture do assembly `RangeAttributesFixture` converte os limites antes de qualquer host | [dotnet/runtime#110917](https://github.com/dotnet/runtime/issues/110917) |
 
 ## 12. Checklist de revisão

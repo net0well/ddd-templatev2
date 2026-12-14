@@ -204,7 +204,7 @@ a gestão de usuários só os lê e altera. Leads e casos passam pelo hub, mas n
 | Falhas do lote | Guardam só `IdCrm` e a mensagem de erro do Salesforce, sem as colunas enviadas |
 | Exportações (Fase 4) | Exigem o papel `hub.analista`, e cada uma vai para a auditoria; só quem pediu baixa o arquivo (outro usuário recebe 404); o arquivo é apagado em 24 h; os filtros usados e o `sub` de quem pediu ficam registrados, e cada exportação gerada é registrada no log com o ID do usuário |
 | Logs | Nada de dado pessoal em nível `Information` ou acima; só IDs, totais e status. O SOQL e o CSV nunca vão para o log. A gestão de usuários registra só o id do usuário e o status HTTP, nunca nome, e-mail, termo de busca, corpo ou senha. Os `Request` e DTOs que levam nome, e-mail ou senha têm um `ToString()` sem eles, porque o Wolverine escreve a mensagem no log de erro |
-| Traces | A instrumentação HTTP mascara a query string (onde vão o SOQL e, na Admin API do Keycloak, o termo de busca e o e-mail); essa máscara não é desligada |
+| Traces | A instrumentação HTTP mascara a query string (onde vão o SOQL e, na Admin API do Keycloak, o termo de busca e o e-mail); o hub nunca desliga essa máscara. Só no dev local o Aspire a desliga nos projetos que sobe, e o painel dele mostra a URL inteira; o deploy não leva essas variáveis ([OBSERVABILIDADE.md](OBSERVABILIDADE.md#2-o-que-é-instrumentado)) |
 | Mensagens nas filas | Levam só IDs (`ExecucaoId`, `AtualizacaoEmLoteId`) |
 | DLQ e histórico do Hangfire | Prazo de retenção definido e acesso restrito |
 
