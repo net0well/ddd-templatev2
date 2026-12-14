@@ -24,6 +24,7 @@ public sealed class ExternalModelsTests
         }).ToList();
 
         pastas.Select(pasta => pasta.Parent!.Name).ShouldContain("IntegrationHub.Identity");
+        pastas.Select(pasta => pasta.Parent!.Name).ShouldContain("IntegrationHub.Connectors.Salesforce");
         violacoes.ShouldBeEmpty();
     }
 }

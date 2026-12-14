@@ -1,3 +1,4 @@
+using IntegrationHub.Application.Common.Metrics;
 using IntegrationHub.Connectors.Salesforce.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -56,8 +57,9 @@ public sealed class SalesforceFalso : IDisposable
     public List<IRequestMessage> ChamadasApi() =>
         Chamadas().Where(chamada => chamada.Path.StartsWith(CaminhoDaApi, StringComparison.Ordinal)).ToList();
 
-    // Host do Development com o conector apontado para este Salesforce falso (ou para outro endereço).
-    public IHost CriarHost(ColetorLogs? logs = null, string? urlDoDominio = null)
+    // Host do Development com o conector apontado para este Salesforce falso (ou para outro endereço). As métricas do hub
+    // entram como na Api, onde vêm do AddApplication.
+    public IHost CriarHost(ColetorLogs? logs = null, string? urlDoDominio = null, Action<IServiceCollection>? configurar = null)
     {
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = Environments.Development });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -68,7 +70,10 @@ public sealed class SalesforceFalso : IDisposable
         });
         if (logs is not null)
             builder.Logging.AddProvider(logs);
+        builder.Services.AddMetrics();
+        builder.Services.AddSingleton<IIntegrationHubMetrics, IntegrationHubMetrics>();
         builder.Services.AddSalesforceConnector(builder.Configuration);
+        configurar?.Invoke(builder.Services);
 
         return builder.Build();
     }
