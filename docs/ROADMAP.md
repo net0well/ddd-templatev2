@@ -361,6 +361,9 @@ componente, sistema, objeto, categoria e status HTTP, e o detalhe de cada regist
 "Jobs › Connectors.Salesforce › SalesforceContaAdapter: 503 do Salesforce ao ler contas alteradas, 3ª tentativa,
 foi para a DLQ".
 
+**O que entra:** só o que deu problema, com as informações úteis para entender e resolver (origem, detalhe do erro,
+rastreio); sucesso e aviso não entram (decidido pelo usuário).
+
 **Limpeza:** um job do Hangfire, uma vez por dia, apaga os registros com mais de 90 dias, para a tabela não crescer
 sem limite (prazo definido pelo usuário; configurável).
 
@@ -369,7 +372,6 @@ sem limite (prazo definido pelo usuário; configurável).
 - o Hangfire mostra só o disparo: o `SincronizarCrmJob` só enfileira, a leitura roda na fila do Wolverine e o
   sincronismo manual nem passa pelo Hangfire, então o resultado de cada execução depende do log;
 - o painel do Hangfire e o Grafana são só `hub.admin`; o papel da tela (o analista vê, mas os links são do admin);
-- o que entra (só falhas ou também avisos);
 - novas tentativas: uma linha por tentativa ou só a falha final;
 - gravação fora da transação que falhou, senão o registro some junto com o rollback;
 - detalhe sem corpo, SOQL, CSV ou JSON enviado, como nos logs;
