@@ -5,7 +5,7 @@ using static IntegrationHub.IntegrationTests.Api.Salesforce.ConsultasSalesforceT
 
 namespace IntegrationHub.IntegrationTests.Api.Salesforce;
 
-// De Information para cima, nenhum dado pessoal: nem o filtro de quem consultou, nem os campos dos registros, nem a
+// De Information para cima, nenhum dado pessoal: nem o filtro de quem consultou, nem os campos dos leads e dos casos, nem a
 // mensagem que o Wolverine escreve quando a consulta falha.
 public sealed class LogsSalesforceTests(Infraestrutura infraestrutura)
 {
@@ -27,9 +27,13 @@ public sealed class LogsSalesforceTests(Infraestrutura infraestrutura)
 
         await ChamarAsync(host, $"/api/v1/leads?nome={Uri.EscapeDataString(NomeFiltrado)}", 200);
         await ChamarAsync(host, $"/api/v1/leads/{IdLead}", 200);
+        await ChamarAsync(host, $"/api/v1/casos/{IdCaso}", 200);
         await ChamarAsync(host, $"/api/v1/leads?nome={Uri.EscapeDataString($"{NomeFiltrado} Falha")}", 500);
 
-        string[] proibidos = [NomeFiltrado, "Lara Teste", "Empresa Teste A", "lara.teste@example.com", "5555-0300", "Analista Teste"];
+        string[] proibidos =
+        [
+            NomeFiltrado, "Lara Teste", "Empresa Teste A", "lara.teste@example.com", "5555-0300", "Analista Teste", "Pedido de treinamento"
+        ];
         coletor.Erros.ShouldContain(registro => registro.Contains("ListarLeadsRequest"));
         coletor.Registros.Where(registro => proibidos.Any(registro.Contains)).ShouldBeEmpty();
     }

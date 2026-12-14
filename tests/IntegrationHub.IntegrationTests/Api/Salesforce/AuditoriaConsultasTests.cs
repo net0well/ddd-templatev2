@@ -106,7 +106,7 @@ public sealed class AuditoriaConsultasTests(Infraestrutura infraestrutura)
         string[] proibidos =
         [
             "Lara Filtro", "Status Filtrado", "SELECT", "LIMIT", "OFFSET", "Lara Teste", "Empresa Teste A", "lara.teste@example.com",
-            "5555-0300", "Open - Not Contacted"
+            "5555-0300", "Open - Not Contacted", "Caso Teste 06 - Pedido de treinamento", "Escalated"
         ];
         proibidos.Where(texto.Contains).ShouldBeEmpty();
     }
