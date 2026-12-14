@@ -52,6 +52,30 @@ const recusa: RegistroAuditoria = {
   traceId: '1ca5f4b2567f0440b6c63b3b0eb0e641',
 };
 
+// Atualização imediata e consultas: o alvo é o objeto do Salesforce e o idCrm, sem nome nem e-mail.
+const atualizacaoContato: RegistroAuditoria = {
+  ...troca,
+  id: '01938a52-3b1d-7c9e-8a7f-1d2c3b4a5e63',
+  quando: '2026-12-14T19:05:00+00:00',
+  acao: 'Atualizar',
+  objeto: 'Contato',
+  alvoId: '003gL00001MkfZGQAZ',
+  alvoNome: null,
+  alvoEmail: null,
+  camposAlterados: ['email', 'cargo'],
+  perfil: null,
+  traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
+};
+
+const consultaLead: RegistroAuditoria = {
+  ...atualizacaoContato,
+  id: '01938a52-3b1d-7c9e-8a7f-1d2c3b4a5e64',
+  acao: 'Consultar',
+  objeto: 'Lead',
+  alvoId: '00QgL00000m8lSjUAI',
+  camposAlterados: [],
+};
+
 describe('TabelaAuditoriaComponent', () => {
   let fixture: ComponentFixture<AnfitriaoComponent>;
 
@@ -107,6 +131,45 @@ describe('TabelaAuditoriaComponent', () => {
       [false, true],
     ]);
     expect(traces).toHaveLength(3);
+  });
+
+  it('deve mostrar a atualizacao com os campos o objeto e o id crm', async () => {
+    const tabela = await mostrar([atualizacaoContato]);
+
+    expect((await celulas(tabela))[0].slice(2, 5)).toEqual(['Atualizar Campos: cargo, e-mail', 'Contato 003gL00001MkfZGQAZ', 'Sucesso']);
+    // O idCrm vai no detalhe do alvo, como o e-mail do usuário.
+    expect((fixture.nativeElement as HTMLElement).querySelector('td.mat-column-alvo .detalhe')?.textContent?.trim()).toBe(
+      '003gL00001MkfZGQAZ',
+    );
+  });
+
+  it('deve continuar mostrando nome email e perfil nas acoes de usuario', async () => {
+    const tabela = await mostrar([troca, atualizacaoContato, recusa]);
+    const linhas = await celulas(tabela);
+
+    expect([linhas[0].slice(2, 4), linhas[2].slice(2, 4)]).toEqual([
+      ['Trocar perfil → Administrador', 'Tatiane Gomes tatiane.gomes@exemplo.com'],
+      ['Desativar', 'Renata Freitas renata.freitas@exemplo.com'],
+    ]);
+  });
+
+  it('deve mostrar a consulta com o objeto e o id crm quando houver', async () => {
+    const lista: RegistroAuditoria = { ...consultaLead, id: '01938a52-3b1d-7c9e-8a7f-1d2c3b4a5e65', alvoId: null };
+    const precos: RegistroAuditoria = {
+      ...consultaLead,
+      id: '01938a52-3b1d-7c9e-8a7f-1d2c3b4a5e66',
+      objeto: 'PrecoProduto',
+      alvoId: '01tgL00000WUBbVQAX',
+      resultado: 'Falha',
+    };
+
+    const tabela = await mostrar([consultaLead, lista, precos]);
+
+    expect((await celulas(tabela)).map((linha) => linha.slice(2, 5))).toEqual([
+      ['Consultar', 'Lead 00QgL00000m8lSjUAI', 'Sucesso'],
+      ['Consultar', 'Lead', 'Sucesso'],
+      ['Consultar', 'Preços do produto 01tgL00000WUBbVQAX', 'Falha'],
+    ]);
   });
 
   it('deve mostrar um travessao no lugar do alvo e do trace id que o registro nao tem', async () => {
