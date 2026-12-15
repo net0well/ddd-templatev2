@@ -177,7 +177,7 @@ if (builder.ExecutionContext.IsRunMode)
         .WithEnvironment("Spa__UrlDesenvolvimento", web.GetEndpoint("http"));
 }
 
-var jobs = builder.AddDotnetProject("integrationhub-jobs", "../IntegrationHub.Jobs/IntegrationHub.Jobs.csproj")
+builder.AddDotnetProject("integrationhub-jobs", "../IntegrationHub.Jobs/IntegrationHub.Jobs.csproj")
     .WithReference(banco).WaitFor(banco)
     .WithReference(rabbitMq).WaitFor(rabbitMq);
 
@@ -187,11 +187,11 @@ if (builder.Configuration.GetValue("Salesforce:UsarWireMock", defaultValue: true
         .WithBindMount("./WireMock", "/home/wiremock")
         .WithHttpEndpoint(targetPort: 8080, name: "http");
 
-    foreach (var projeto in new[] { api, jobs })
-        projeto.WaitFor(wiremock)
-            .WithEnvironment("Conectores__Salesforce__UrlDoDominio", wiremock.GetEndpoint("http"))
-            .WithEnvironment("Conectores__Salesforce__ClientId", "wiremock")
-            .WithEnvironment("Conectores__Salesforce__ClientSecret", "wiremock");
+    // Só a Api fala com o Salesforce: as credenciais vão só para ela.
+    api.WaitFor(wiremock)
+        .WithEnvironment("Conectores__Salesforce__UrlDoDominio", wiremock.GetEndpoint("http"))
+        .WithEnvironment("Conectores__Salesforce__ClientId", "wiremock")
+        .WithEnvironment("Conectores__Salesforce__ClientSecret", "wiremock");
 }
 
 builder.Build().Run();
@@ -223,6 +223,11 @@ builder.Build().Run();
   `ASPNETCORE_URLS` do AppHost (o `launchSettings.json` dele) e o `AppHost:BrowserToken`, que o Aspire gera a cada
   subida quando não há um configurado. O link do menu já entra no painel. O `appsettings.Development.json` do Bff
   continua com o link sem token, para quem roda o Bff sem o AppHost; nenhum token vai para arquivo versionado.
+- **Salesforce só na Api:** com o WireMock (o padrão), o AppHost sobe o contêiner `wiremock` e passa só à Api o
+  `Conectores__Salesforce__UrlDoDominio` (o endereço do WireMock) e o `ClientId` e o `ClientSecret` falsos (`wiremock`),
+  e a Api espera o WireMock subir. O Jobs não recebe as credenciais do Salesforce: ele só volta a registrar o conector na
+  Fase 3. Com `Salesforce:UsarWireMock` igual a `false`, o WireMock não sobe, e a Api lê as credenciais dos User Secrets
+  dela ([seção 4](#org-developer-edition)).
 - **Tags das imagens:** fixas no código; a lista está em [ESTRUTURA-SOLUCAO.md](ESTRUTURA-SOLUCAO.md#5-aspire).
 
 - **Grafana local (opcional):** para usar os painéis do Grafana no dev, acrescente o container `grafana/otel-lgtm`
@@ -241,35 +246,71 @@ Há dois jeitos, escolhidos pela chave `Salesforce:UsarWireMock` do AppHost:
 ### WireMock
 
 As respostas simuladas ficam em `src/IntegrationHub.AppHost/WireMock/mappings/`, um arquivo por chamada, gravadas da
-org de desenvolvimento (dados fictícios, sem token, Consumer Key, Consumer Secret ou domínio reais):
+org de desenvolvimento ou montadas no formato gravado (dados fictícios, sem token, Consumer Key, Consumer Secret ou
+domínio reais). Toda resposta de `/services/data` com 2xx, 400 ou 404 traz o cabeçalho `Sforce-Limit-Info` com
+`api-usage=18/15000`, como as da org, e o hub publica esse uso nas métricas; o 401, o 403 de cota, o 503 e o token não
+trazem o cabeçalho.
 
 | Arquivo | Simula |
 |---|---|
 | `salesforce-token.json` | `POST /services/oauth2/token`, com token falso e `instance_url` igual ao endereço do WireMock |
-| `salesforce-query-account.json`, `-contact`, `-opportunity`, `-lead` | `GET /services/data/*/query` e `/queryAll` com `FROM <Objeto>` no SOQL |
-| `salesforce-sobjects-204.json` | `PATCH /sobjects/<Objeto>/{id}` com sucesso (qualquer Id) |
-| `salesforce-sobjects-404.json` | O mesmo `PATCH` para o Id `003gL00001ZZZZZQA5`, que nunca existiu: 404 `INVALID_CROSS_REFERENCE_KEY`. Outro Id qualquer cai no 204 |
-| `salesforce-sobjects-400.json` | O mesmo `PATCH` com `AccountNumber` no corpo: 400 `INVALID_FIELD_FOR_INSERT_UPDATE` |
-| `salesforce-collections.json` | `PATCH /composite/sobjects` com 3 registros e falha só no segundo |
-| `salesforce-bulk-criar`, `-enviar`, `-fechar`, `-abortar`, `-consultar` | Ciclo do job em `/jobs/ingest` (fechar e abortar casados pelo `state` do corpo) |
-| `salesforce-bulk-failedresults.json`, `-unprocessedrecords.json` | CSV de falhas de um job concluído e de não processados de um job `Failed` |
+| `salesforce-query-lead.json` | `GET /services/data/*/query` (e o `/queryAll` da Fase 3) com `FROM Lead`: os 4 leads fictícios, em ordem de nome |
+| `salesforce-query-lead-nome.json` | `Name LIKE 'lara%'`, sem diferenciar maiúsculas: só a "Lara Teste" |
+| `salesforce-query-lead-pagina2.json` | `LIMIT 3 OFFSET 2` (a página 2 com `tamanhoPagina=2`): "Nina Ficticia" e "Otavio Amostra" |
+| `salesforce-query-lead-id.json` | `WHERE Id = '00QgL00000m8lSjUAI'`: a "Lara Teste" |
+| `salesforce-query-lead-id-vazio.json` | `WHERE Id =` com outro id de 18 caracteres: nenhum registro (404 no hub) |
+| `salesforce-query-case.json` | `FROM Case`: os 6 casos fictícios, do mais recente ao mais antigo |
+| `salesforce-query-case-conta.json` | `AccountId = '001gL00002ICAD8QAP'`: os 2 casos dessa conta |
+| `salesforce-query-case-status.json` | `Status = 'New'`, com ou sem a conta `001gL00002ICAD8QAP`: o caso 00001029 |
+| `salesforce-query-case-id.json` | `WHERE Id = '500gL00001naJnRQAU'`: o caso 00001030, fechado |
+| `salesforce-query-case-vazio.json` | `AccountId` ou `Id` com outro id de 18 caracteres: nenhum registro (lista vazia ou 404) |
+| `salesforce-query-product2.json` | `FROM Product2`: os 5 produtos fictícios, ativos e inativos |
+| `salesforce-query-product2-ativo.json` | `IsActive = true` (com ou sem o filtro de nome): os 4 ativos |
+| `salesforce-query-product2-id.json` | `WHERE Id = '01tgL00000WUBbYQAX'`: o "Produto Teste 04", inativo |
+| `salesforce-query-product2-vazio.json` | `WHERE Id =` com outro id de 18 caracteres: nenhum registro (404) |
+| `salesforce-query-product2-precos-dois-catalogos.json` | Preços de `01tgL00000WUBbVQAX`: dois catálogos ativos, em ordem de catálogo |
+| `salesforce-query-product2-precos-entrada-inativa.json` | Preços de `01tgL00000WUBbWQAX`: a entrada inativa não volta, só a do catálogo padrão |
+| `salesforce-query-product2-precos-catalogo-inativo.json` | Preços de `01tgL00000WUBbZQAX`: a entrada do catálogo inativo não volta, só a do padrão |
+| `salesforce-query-product2-precos-sem-preco.json` | Preços de `01tgL00000WUBbXQAX`: `PricebookEntries` nulo (lista vazia no hub) |
+| `salesforce-query-account.json`, `salesforce-query-contact.json`, `salesforce-query-opportunity.json` | `FROM Account`, `FROM Contact` e `FROM Opportunity`, para o sincronismo da Fase 3 |
+| `salesforce-sobjects-204.json` | `PATCH /sobjects/<Objeto>/{id}` com sucesso (qualquer id) |
+| `salesforce-sobjects-404.json` | O mesmo `PATCH` para o id `003gL00001ZZZZZQA5`, que nunca existiu, em qualquer objeto: 404 `INVALID_CROSS_REFERENCE_KEY` |
+| `salesforce-sobjects-404-lixeira.json` | `PATCH` da conta `001gL00002IDMCDQA5`, na lixeira: 404 `ENTITY_IS_DELETED` |
+| `salesforce-sobjects-400-validation-rule.json` | `PATCH` da oportunidade `006gL00000aqXzJQAU`: 400 `FIELD_CUSTOM_VALIDATION_EXCEPTION` (422 no hub) |
+| `salesforce-sobjects-400-email.json` | `PATCH` de contato com `Email` igual a `nao-e-um-email`: 400 `INVALID_EMAIL_ADDRESS`. Só é alcançado direto no WireMock, porque o hub recusa esse e-mail com 400 antes |
+| `salesforce-sobjects-400.json` | `PATCH` com `AccountNumber` no corpo: 400 `INVALID_FIELD_FOR_INSERT_UPDATE` |
+| `salesforce-erro-401.json` | Consulta com `WHERE Id = '00QgL00000SESSAO01'`: sempre 401 `INVALID_SESSION_ID` (o hub renova o token, repete e responde 500) |
+| `salesforce-erro-403-limite.json` | Consulta com `WHERE Id = '00QgL00000LIMITEAA'`: 403 `REQUEST_LIMIT_EXCEEDED` (503 no hub) |
+| `salesforce-erro-503.json` | Consulta com `WHERE Id = '00QgL00000ERRO503A'`: 503 (o `GET` repete 2 vezes, e o hub responde 503) |
+| `salesforce-collections.json` | `PATCH /composite/sobjects` com 3 registros e falha só no segundo (Fase 4) |
+| `salesforce-bulk-criar.json`, `salesforce-bulk-enviar.json`, `salesforce-bulk-fechar.json`, `salesforce-bulk-abortar.json`, `salesforce-bulk-consultar.json` | Ciclo do job em `/jobs/ingest` (fechar e abortar casados pelo `state` do corpo; Fase 4) |
+| `salesforce-bulk-failedresults.json`, `salesforce-bulk-unprocessedrecords.json` | CSV de falhas de um job concluído e de não processados de um job `Failed` (Fase 4) |
 
+- **Ids das respostas de erro:** pedidos pelo `idCrm` de um lead (`GET /api/v1/leads/{idCrm}`), o `00QgL00000SESSAO01`
+  responde 500 (sessão recusada mesmo depois da renovação), o `00QgL00000LIMITEAA` responde 503 (cota esgotada) e o
+  `00QgL00000ERRO503A` responde 503 (erro de servidor, depois das 2 repetições do `GET`). No `PATCH`, a conta `001gL00002IDMCDQA5` está na
+  lixeira (404), a oportunidade `006gL00000aqXzJQAU` tem a validation rule (422) e o id `003gL00001ZZZZZQA5` dá 404 em
+  qualquer objeto. A org não tem validation rule: o 422 foi montado no formato do 400 gravado.
 - **Casar a consulta pelo SOQL:** `urlPathPattern` (não `url`) com `queryParameters.q` e `matches` com o nome do
   objeto fechado, por exemplo `"queryParameters": { "q": { "matches": ".*FROM Account(\\s.*)?" } }`. Com `contains`,
-  `FROM AccountContactRelation` cairia no mapeamento de `Account`. Objeto sem mapeamento responde 404, e consulta com
-  subconsulta recebe os registros do objeto de fora, sem os filhos.
+  `FROM AccountContactRelation` cairia no mapeamento de `Account`. Objeto sem mapeamento responde 404.
 - **Respostas com dados do pedido:** *response templating* só no mapeamento que precisa
   (`"transformers": ["response-template"]` e `{{request.baseUrl}}` no token), sem ligar o modo global do container.
-- **Ordem de escolha:** os mapeamentos mais específicos (Id que não existe, corpo com `AccountNumber`) têm `priority`
-  menor que o de sucesso, que pega o resto.
-- **Reaproveitamento:** as mesmas respostas servem aos testes de conector e de integração ([TESTES.md](TESTES.md)).
+- **Ordem de escolha:** os mapeamentos mais específicos (id dos erros, id que não existe, conta na lixeira, corpo com
+  `AccountNumber`) têm `priority` menor que os gerais, que pegam o resto.
+- **O que foi recebido:** o diário do WireMock (`GET /__admin/requests`, no endereço do recurso `wiremock` do painel do
+  Aspire) mostra cada chamada, com o SOQL e o JSON do `PATCH`; serve para conferir que um 400 não chegou ao Salesforce e
+  que o `PATCH` só leva os campos informados.
+- **Só para o dev:** os testes automáticos não usam estes arquivos. Cada teste do conector e da integração sobe o próprio
+  WireMock e monta as respostas em código, no mesmo formato ([TESTES.md](TESTES.md#5-conector)).
 
 ### Org Developer Edition
 
 1. **Criar a org:** cadastro gratuito em `developer.salesforce.com/signup`. O endereço da org aparece em
    *Setup → My Domain* ("Current My Domain URL", algo como `https://<nome>.develop.my.salesforce.com`); é ele que vai
-   em `UrlDoDominio`. Se a org vier sem registros de exemplo, crie algumas contas, contatos, oportunidades e leads
-   fictícios. Com as listas de país e estado ligadas (o padrão), o endereço é gravado por `BillingCountryCode` e
+   em `UrlDoDominio`. Se a org vier sem registros de exemplo, crie algumas contas, contatos, oportunidades, leads,
+   casos, produtos e preços fictícios (a org de desenvolvimento do projeto tem um catálogo de preços inativo e uma
+   entrada de preço inativa, para as regras dos preços). Com as listas de país e estado ligadas (o padrão), o endereço é gravado por `BillingCountryCode` e
    `BillingStateCode` (`BR`, `PR`); o nome do país em `BillingCountry` é recusado.
 2. **Usuário de integração:** em *Setup → Users*, crie um usuário com a licença *Salesforce Integration* e o perfil
    *Minimum Access - API Only Integrations*. A Developer Edition traz **uma** licença Salesforce Integration e uma
@@ -280,26 +321,31 @@ org de desenvolvimento (dados fictícios, sem token, Consumer Key, Consumer Secr
      `API Enabled` no conjunto, e nem precisa.
    - Campos obrigatórios (`Name`, `StageName`, `CloseDate`, `Company`, `Status`) não têm permissão por campo: valem as do
      objeto. O endereço é liberado pelo campo composto `Account.BillingAddress`, não por cidade, estado e país.
+   - Dê leitura de campo em `Case.Subject`, `Priority`, `Origin`, `AccountId` e `ClosedDate` (sem `Description`) e em
+     `Product2.ProductCode` e `Family`. Sem ela, a consulta de casos ou de produtos responde 500, com `INVALID_FIELD`
+     no log.
 3. **External Client App:** em *Setup → External Client App Manager → New External Client App*:
    - habilite OAuth com o escopo `api` e marque **Habilitar fluxo de credenciais do cliente**;
    - depois de criar, na aba *Políticas*, marque o fluxo de novo e informe o usuário de integração em
      **Executar como (nome de usuário)**;
    - em *Configurações → Configurações do OAuth → Chave e segredo do consumidor* (pede um código enviado por e-mail),
      copie o *Consumer Key* e o *Consumer Secret*.
-4. **Segredos** (na Api e no Jobs, que já têm `UserSecretsId`):
+4. **Segredos** (só na Api, que já tem `UserSecretsId`; o Jobs não recebe as credenciais do Salesforce até a Fase 3):
 
 ```powershell
-foreach ($projeto in "src/IntegrationHub.Api", "src/IntegrationHub.Jobs") {
-  dotnet user-secrets set "Conectores:Salesforce:UrlDoDominio" "<Current My Domain URL>/" --project $projeto
-  dotnet user-secrets set "Conectores:Salesforce:ClientId" "<consumer key>" --project $projeto
-  dotnet user-secrets set "Conectores:Salesforce:ClientSecret" "<consumer secret>" --project $projeto
-}
+dotnet user-secrets set "Conectores:Salesforce:UrlDoDominio" "<Current My Domain URL>/" --project src/IntegrationHub.Api
+dotnet user-secrets set "Conectores:Salesforce:ClientId" "<consumer key>" --project src/IntegrationHub.Api
+dotnet user-secrets set "Conectores:Salesforce:ClientSecret" "<consumer secret>" --project src/IntegrationHub.Api
 dotnet user-secrets set "Salesforce:UsarWireMock" "false" --project src/IntegrationHub.AppHost
 ```
 
+Sem uma das três chaves, a Api não sobe e diz qual falta, sem o valor de nenhuma.
+
 **Cuidados com a org de desenvolvimento:**
-- **Cota de 15 mil chamadas por 24 h:** um sincronismo agendado a cada 15 min com três objetos gasta perto de 300
-  chamadas por dia; os testes automáticos usam sempre o WireMock.
+- **Cota de 15 mil chamadas por 24 h:** cada consulta e cada `PATCH` gasta uma chamada (o token, pedido no máximo uma vez a
+  cada 50 min, não conta), e o limite de 30 requisições por minuto por usuário protege a cota; na Fase 3, um sincronismo
+  agendado a cada 15 min com três objetos gastará perto de 300 chamadas por dia. Os testes automáticos nunca chamam a
+  org.
 - **Inatividade:** org Developer Edition sem login por **45 dias** é excluída. Entre na org de vez em quando.
 - **Concorrência:** a Developer Edition aceita só 5 requisições longas (20 s ou mais) ao mesmo tempo.
 - **Dados:** é uma org só para desenvolvimento. Nunca coloque dados reais de clientes nela.
@@ -383,8 +429,9 @@ PostgreSQL e dos usuários de teste são parâmetros do AppHost ([seção 2](#2-
 `Bootstrap:*` para testar o primeiro administrador ([seção 8](#primeiro-administrador)). O Bff também não: o secret do
 client `integrationhub-web` é o parâmetro `keycloak-segredo-client-web` do AppHost. O app Angular não tem segredo.
 
-As credenciais do Salesforce só são necessárias no modo org Developer Edition ([seção 4](#org-developer-edition)). A
-Api e o Jobs chamam o Salesforce, então os dois precisam delas.
+As credenciais do Salesforce só são necessárias no modo org Developer Edition ([seção 4](#org-developer-edition)). Só
+a Api chama o Salesforce, então só ela precisa delas; o Jobs volta a precisar na Fase 3. No modo WireMock, o AppHost passa
+à Api credenciais falsas.
 
 ## 8. Testar os fluxos
 
@@ -441,9 +488,47 @@ dev, o `admin.teste@integrationhub.local` já é administrador, então nada acon
 - **Keycloak fora na subida:** a Api tenta de novo quatro vezes, com espera crescente; esgotadas, registra um `Warning`
   e segue no ar. A subida seguinte tenta de novo.
 
-### Integrações (Fases 2 a 4)
+### Salesforce: consultas e atualização imediata
 
-Quando as rotas das integrações existirem, com o token da [seção 5](#5-token-para-testar-no-swagger) em `$token`:
+Com o WireMock (o padrão) e o token da [seção 5](#5-token-para-testar-no-swagger) em `$token`: o do
+`consulta.teste@integrationhub.local` basta para as consultas, e o `PATCH` pede o do `admin.teste@integrationhub.local`.
+
+```powershell
+# Leads, 2 por página, e a página 2
+curl "http://localhost:5000/api/v1/leads?tamanhoPagina=2" -H "Authorization: Bearer $token"
+curl "http://localhost:5000/api/v1/leads?tamanhoPagina=2&pagina=2" -H "Authorization: Bearer $token"
+
+# Busca pelo começo do nome, sem diferenciar maiúsculas, e um lead pelo idCrm
+curl "http://localhost:5000/api/v1/leads?nome=lara" -H "Authorization: Bearer $token"
+curl http://localhost:5000/api/v1/leads/00QgL00000m8lSjUAI -H "Authorization: Bearer $token"
+
+# Casos novos de uma conta, produtos ativos e os preços de um produto
+curl "http://localhost:5000/api/v1/casos?contaIdCrm=001gL00002ICAD8QAP&status=New" -H "Authorization: Bearer $token"
+curl "http://localhost:5000/api/v1/produtos?ativo=true" -H "Authorization: Bearer $token"
+curl http://localhost:5000/api/v1/produtos/01tgL00000WUBbVQAX/precos -H "Authorization: Bearer $token"
+
+# Atualiza o e-mail e o cargo de um contato (204); o WireMock recebe só Email e Title
+curl -i -X PATCH http://localhost:5000/api/v1/contatos/003gL00001MkfZKQAZ `
+  -H "Authorization: Bearer $token" -H "Content-Type: application/json" `
+  -d '{"email":"maria@exemplo.com","cargo":"Gerente de Compras"}'
+
+# A conta na lixeira responde 404, e a oportunidade com validation rule, 422
+curl -i -X PATCH http://localhost:5000/api/v1/contas/001gL00002IDMCDQA5 `
+  -H "Authorization: Bearer $token" -H "Content-Type: application/json" -d '{"telefone":"+55 41 3000-0000"}'
+curl -i -X PATCH http://localhost:5000/api/v1/oportunidades/006gL00000aqXzJQAU `
+  -H "Authorization: Bearer $token" -H "Content-Type: application/json" -d '{"etapa":"Closed Won"}'
+```
+
+- **Recusas sem chamar o Salesforce:** um `idCrm` de 15 caracteres, `pagina=102&tamanhoPagina=20`, o corpo `{}` e o
+  `telefone` `#N/A` respondem 400, e o diário do WireMock não mostra a chamada. O `PATCH` com o token do
+  `consulta.teste@integrationhub.local` responde 403, sem chamada e sem registro na auditoria.
+- **Auditoria:** na tela "Auditoria" do app, o filtro "Atualizar" mostra os `PATCH` e o "Consultar" as consultas, com o
+  objeto e o `idCrm` no alvo.
+- **Limite:** a 31ª chamada do mesmo usuário no mesmo minuto responde 429.
+
+### Integrações das Fases 3 e 4
+
+Quando as rotas existirem, com o token da [seção 5](#5-token-para-testar-no-swagger) em `$token`:
 
 ```powershell
 # Dispara o sincronismo das contas e mostra o Location da execução
@@ -464,10 +549,6 @@ curl -i -X POST http://localhost:5000/api/v1/contatos/atualizacoes-em-lote `
 curl -i -X POST http://localhost:5000/api/v1/contatos/atualizacoes-em-massa `
   -H "Authorization: Bearer $token" -H "Content-Type: application/json" `
   -d '[{"idCrm":"003Xx00000AbCdEFGH","campos":{"cargo":"Gerente de Compras"}}]'
-
-# Atualiza um contato na hora
-curl -i -X PATCH http://localhost:5000/api/v1/contatos/003Xx00000AbCdEFGH `
-  -H "Authorization: Bearer $token" -H "Content-Type: application/json" -d '{"cargo":"Diretora"}'
 
 # Sincronização completa das contas
 curl -i -X POST "http://localhost:5000/api/v1/contas/sincronizacoes?completa=true" -H "Authorization: Bearer $token"

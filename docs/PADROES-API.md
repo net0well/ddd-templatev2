@@ -25,46 +25,82 @@ As decisões estão nos ADRs [0012](adr/0012-controllers-e-mediator.md), [0013](
 ### Endpoints da v1
 
 Cada rota declara a policy de um dos dois papéis, `hub.analista` ou `hub.admin`; o `hub.admin` inclui o `hub.analista`
-([SEGURANCA.md](SEGURANCA.md#1-keycloak)). Hoje existem as rotas de administração, de usuários e de auditoria; as de
-contas a exportações chegam nas Fases 2 a 4, com os papéis já definidos.
+([SEGURANCA.md](SEGURANCA.md#1-keycloak)). Hoje existem as rotas de administração, de usuários, de auditoria e as que
+falam direto com o Salesforce (consultas na hora e atualização imediata); as da cópia local, dos lotes e das exportações
+chegam nas Fases 3 e 4, com os papéis já definidos.
 
-**Contas, contatos e oportunidades** (cópia local, Fases 3 e 4; atualização imediata na Fase 2):
+**Direto do Salesforce** (consultas na hora e atualização imediata,
+[ADR-0042](adr/0042-conector-salesforce-sincrono.md)):
+
+| Endpoint | Policy | Sucesso | Erros próprios |
+|---|---|---|---|
+| `GET /api/v1/leads?nome=&status=&pagina=&tamanhoPagina=` | `hub.analista` | 200 `PagedResponse<LeadDto>` | 400 |
+| `GET /api/v1/leads/{idCrm}` | `hub.analista` | 200 `LeadDto` | 400, 404 `leads.lead_nao_encontrado` |
+| `GET /api/v1/casos?contaIdCrm=&status=&pagina=&tamanhoPagina=` | `hub.analista` | 200 `PagedResponse<CasoDto>` | 400 |
+| `GET /api/v1/casos/{idCrm}` | `hub.analista` | 200 `CasoDto` | 400, 404 `casos.caso_nao_encontrado` |
+| `GET /api/v1/produtos?nome=&ativo=&pagina=&tamanhoPagina=` | `hub.analista` | 200 `PagedResponse<ProdutoDto>` | 400 |
+| `GET /api/v1/produtos/{idCrm}` | `hub.analista` | 200 `ProdutoDto` | 400, 404 `produtos.produto_nao_encontrado` |
+| `GET /api/v1/produtos/{idCrm}/precos` | `hub.analista` | 200 lista de `PrecoProdutoDto`, sem paginação | 400, 404 `produtos.produto_nao_encontrado` |
+| `PATCH /api/v1/contas/{idCrm}` (corpo `CamposContaDto`) | `hub.admin` | 204 (atualizado na hora no Salesforce) | 400, 404 `contas.conta_nao_encontrada`, 422 |
+| `PATCH /api/v1/contatos/{idCrm}` (corpo `CamposContatoDto`) | `hub.admin` | 204 | 400, 404 `contatos.contato_nao_encontrado`, 422 |
+| `PATCH /api/v1/oportunidades/{idCrm}` (corpo `CamposOportunidadeDto`) | `hub.admin` | 204 | 400, 404 `oportunidades.oportunidade_nao_encontrada`, 422 |
+
+- **Erros comuns** a todas: 401 sem token e 403 sem o papel, os dois sem chamar o Salesforce; 429 do limite
+  `salesforce`; 503 `comum.salesforce_indisponivel`; 500. Os códigos e textos estão na
+  [seção 5](#5-erros-problemdetails-rfc-9457).
+- **Limite `salesforce`:** até 30 requisições por minuto por usuário, somadas as 10 rotas, além do limite `por-usuario`
+  de toda rota ([SEGURANCA.md](SEGURANCA.md#3-rate-limit-e-cors)). O 400 da validação também conta, porque o limitador
+  roda antes do handler.
+- **Uma chamada por requisição:** cada rota faz uma chamada ao Salesforce, sem `COUNT()` e sem ler o registro antes do
+  `PATCH`. O 400 não chega ao Salesforce.
+- **`idCrm`:** exatamente 18 letras ou dígitos. O id curto, de 15 caracteres, e qualquer outro valor dão 400 "Informe um
+  ID do Salesforce com 18 caracteres.", sem chamar o Salesforce; o id de outro objeto dá 404.
+- **Filtros:** `nome` (leads e produtos) é "começa com", sem diferenciar maiúsculas; `status` compara com o valor da API
+  do Salesforce (`Open - Not Contacted`, `New`); `nome` e `status` aceitam até 80 caracteres; filtro vazio ou só com
+  espaços é ignorado; `ativo` aceita `true` ou `false` em qualquer caixa e com espaços nas pontas (`TRUE`, `False`,
+  ` true `), e qualquer outro valor dá 400 sem chamar o Salesforce; `contaIdCrm` segue a regra do `idCrm`.
+- **Ordem:** leads e produtos por nome, casos do mais recente ao mais antigo (`criadoEm`) e preços pelo nome do catálogo,
+  sempre com desempate pelo `idCrm`.
+- **Preços:** só as entradas ativas em catálogos ativos, lidas com o produto numa chamada só; o produto sem preço
+  responde `[]`.
+- **Sem cache:** leads e casos (dados pessoais) respondem com `Cache-Control: no-store,no-cache` e `Pragma: no-cache`;
+  produtos e preços, não.
+- **Corpo do `PATCH`:** só os campos informados vão ao Salesforce, nunca um `null`; campo ausente, `null` ou desconhecido
+  não conta. Sem nenhum campo, 400 "Informe pelo menos um campo para atualizar.", na chave `""` de `errors`. Texto
+  vazio, só com espaços ou `#N/A` (sem diferenciar maiúsculas) dá 400 no campo. Tamanhos: conta com `nome` 255,
+  `telefone` 40, `site` 255 e `setor` 255; contato com `email` válido até 80, `telefone` 40 e `cargo` 128; oportunidade
+  com `etapa` 255, `valor` ≥ 0 com até 2 casas decimais e `dataFechamento` em `yyyy-MM-dd`. O controller apara os
+  espaços das pontas.
+- **Número só como número:** a Api lê o JSON com `NumberHandling = JsonNumberHandling.Strict` (no `ConfigurarJson`), então
+  `"valor": "10"` dá 400, com "Valor ausente ou em formato inválido." nas chaves `$.valor` e `campos`. Uma
+  `dataFechamento` fora do formato responde do mesmo jeito.
+- **Repetir é seguro:** todo `PATCH` válido vai ao Salesforce e grava a auditoria, mesmo com os valores que o registro já
+  tem, e repetir o mesmo `PATCH` responde 204 de novo. No tempo esgotado (503), a alteração pode ter sido aplicada.
+- **Picklists:** o hub não confere os valores de `setor` e `etapa`. Numa picklist restrita, o valor fora da lista volta
+  como 422; o setor (`Industry`) e a etapa (`StageName`) padrão não são restritos, e o Salesforce grava o valor.
+
+**Contas, contatos e oportunidades** (cópia local, lotes e exportações, Fases 3 e 4):
 
 | Endpoint | Policy | Sucesso |
 |---|---|---|
 | `GET /api/v1/contas?nome=&setor=&incluirExcluidos=&pagina=&tamanhoPagina=` | `hub.analista` | 200 `PagedResponse<ContaDto>` |
 | `GET /api/v1/contas/{idCrm}` | `hub.analista` | 200 `ContaDto` |
-| `PATCH /api/v1/contas/{idCrm}` (corpo `CamposContaDto`) | `hub.admin` | 204 (atualizado na hora no Salesforce) |
 | `POST /api/v1/contas/sincronizacoes?completa=` | `hub.admin` | 202 + `Location` da execução |
 | `POST /api/v1/contas/atualizacoes-em-lote` (até 2.000, sObject Collections) | `hub.admin` | 202 + `Location` do lote |
 | `POST /api/v1/contas/atualizacoes-em-massa` (até 10.000, Bulk API 2.0) | `hub.admin` | 202 + `Location` do lote |
 | `POST /api/v1/contas/exportacoes?nome=&setor=&incluirExcluidos=` | `hub.analista` | 202 + `Location` da exportação |
 | `GET /api/v1/contatos?contaIdCrm=&nome=&incluirExcluidos=&...` | `hub.analista` | 200 `PagedResponse<ContatoDto>` |
 | `GET /api/v1/contatos/{idCrm}` | `hub.analista` | 200 `ContatoDto` |
-| `PATCH /api/v1/contatos/{idCrm}` | `hub.admin` | 204 |
 | `POST /api/v1/contatos/sincronizacoes?completa=` | `hub.admin` | 202 + `Location` |
 | `POST /api/v1/contatos/atualizacoes-em-lote` | `hub.admin` | 202 + `Location` |
 | `POST /api/v1/contatos/atualizacoes-em-massa` | `hub.admin` | 202 + `Location` |
 | `POST /api/v1/contatos/exportacoes?...` | `hub.analista` | 202 + `Location` |
 | `GET /api/v1/oportunidades?contaIdCrm=&etapa=&fechada=&incluirExcluidos=&...` | `hub.analista` | 200 `PagedResponse<OportunidadeDto>` |
 | `GET /api/v1/oportunidades/{idCrm}` | `hub.analista` | 200 `OportunidadeDto` |
-| `PATCH /api/v1/oportunidades/{idCrm}` | `hub.admin` | 204 |
 | `POST /api/v1/oportunidades/sincronizacoes?completa=` | `hub.admin` | 202 + `Location` |
 | `POST /api/v1/oportunidades/atualizacoes-em-lote` | `hub.admin` | 202 + `Location` |
 | `POST /api/v1/oportunidades/atualizacoes-em-massa` | `hub.admin` | 202 + `Location` |
 | `POST /api/v1/oportunidades/exportacoes?...` | `hub.analista` | 202 + `Location` |
-
-**Leads, casos e produtos** (consulta na hora no Salesforce, Fase 2):
-
-| Endpoint | Policy | Sucesso |
-|---|---|---|
-| `GET /api/v1/leads?nome=&status=&pagina=&tamanhoPagina=` | `hub.analista` | 200 `PagedResponse<LeadDto>` |
-| `GET /api/v1/leads/{idCrm}` | `hub.analista` | 200 `LeadDto` |
-| `GET /api/v1/casos?contaIdCrm=&status=&pagina=&tamanhoPagina=` | `hub.analista` | 200 `PagedResponse<CasoDto>` |
-| `GET /api/v1/casos/{idCrm}` | `hub.analista` | 200 `CasoDto` |
-| `GET /api/v1/produtos?nome=&ativo=&pagina=&tamanhoPagina=` | `hub.analista` | 200 `PagedResponse<ProdutoDto>` |
-| `GET /api/v1/produtos/{idCrm}` | `hub.analista` | 200 `ProdutoDto` |
-| `GET /api/v1/produtos/{idCrm}/precos` | `hub.analista` | 200 `IReadOnlyList<PrecoProdutoDto>` |
 
 **Acompanhamento** (Fases 3 e 4):
 
@@ -113,7 +149,10 @@ contas a exportações chegam nas Fases 2 a 4, com os papéis já definidos.
   204, sem alterar nada no Keycloak e sem registro na auditoria.
 - **Auditoria:** `de` (inclusive) e `ate` (exclusive) em ISO 8601 com offset; sem `de` e `ate`, os últimos 7 dias até
   agora; `de` tem de ser anterior a `ate`. `acao` é uma das ações (`Criar`, `Editar`, `TrocarPerfil`, `Desativar`,
-  `Reativar`, `RedefinirSenha`, `Excluir`), e `autor` filtra pelo começo do nome de quem fez (até 100 caracteres).
+  `Reativar`, `RedefinirSenha`, `Excluir`, `Atualizar` e `Consultar`), e `autor` filtra pelo começo do nome de quem fez
+  (até 100 caracteres). Cada registro traz o `objeto` (`Usuario`, `Conta`, `Contato`, `Oportunidade`, `Lead`, `Caso`,
+  `Produto` ou `PrecoProduto`) e o `alvoId`: o id do Keycloak nas ações de usuário e o idCrm do registro no Salesforce
+  (vazio nas consultas de lista). A atualização imediata e as consultas ao Salesforce não guardam nome nem e-mail do alvo.
 
 **Administração** ([ADR-0035](adr/0035-pagina-de-status-e-acesso-administrativo.md)):
 
@@ -160,8 +199,9 @@ contas a exportações chegam nas Fases 2 a 4, com os papéis já definidos.
 - **Pacotes:** Swashbuckle.AspNetCore (11.x) e `Asp.Versioning.Mvc.ApiExplorer`.
 - **Um documento por versão** (`/swagger/v1/swagger.json`), com seletor de versão na tela `/swagger`.
 - **Login:** botão "Authorize" com o esquema Bearer (JWT do Keycloak).
-- **Agrupamento:** endpoints agrupados por controller: hoje Status, Usuarios e Auditoria; nas próximas fases, Contas,
-  Contatos, Oportunidades, Leads, Casos, Produtos, Sincronizações, Atualizações em lote e Exportações.
+- **Agrupamento:** endpoints agrupados por controller: hoje Status, Usuarios, Auditoria e, direto do Salesforce, Leads,
+  Casos, Produtos, Contas, Contatos e Oportunidades; nas Fases 3 e 4, Sincronizações, Atualizações em lote e
+  Exportações.
 - **Descrição:** `[EndpointSummary]` em cada action, dizendo de onde vem o dado ("da cópia local" ou "direto do
   Salesforce"). Sem XML doc.
 - **Erros documentados:** sucessos por `ProducesResponseType` em cada action; erros comuns (400, 401, 403, 404, 409, 422,
@@ -273,6 +313,7 @@ Cache-Control: no-store,no-cache
       "acao": "TrocarPerfil",
       "objeto": "Usuario",
       "autorNome": "Admin Teste",
+      "alvoId": "0b9c2f4e-5d1a-4c7e-9a3b-2e8f6d1c4a77",
       "alvoNome": "Ana Teste",
       "alvoEmail": "ana.teste@exemplo.com",
       "resultado": "Sucesso",
@@ -284,6 +325,26 @@ Cache-Control: no-store,no-cache
   "pagina": 1,
   "tamanhoPagina": 50,
   "temProximaPagina": false
+}
+```
+
+Um registro da atualização imediata (`acao=Atualizar`) traz o objeto, o idCrm e os nomes dos campos enviados, sem os
+valores; o de uma consulta (`acao=Consultar`) traz o objeto e, nas rotas com `{idCrm}`, o idCrm, sem campos:
+
+```json
+{
+  "id": "0193c2a7-1b3c-7d4e-9f50-6a7b8c9d0e1f",
+  "quando": "2026-12-14T15:02:41.733+00:00",
+  "acao": "Atualizar",
+  "objeto": "Contato",
+  "autorNome": "Admin Teste",
+  "alvoId": "003Xx00000AbCdEFGH",
+  "alvoNome": null,
+  "alvoEmail": null,
+  "resultado": "Sucesso",
+  "camposAlterados": [ "email", "cargo" ],
+  "perfil": null,
+  "traceId": "0af7651916cd43dd8448eb211c80319c"
 }
 ```
 
@@ -327,6 +388,32 @@ Cache-Control: no-store,no-cache
   "tamanhoPagina": 2,
   "temProximaPagina": false
 }
+```
+
+**200: um caso consultado na hora** (`GET /api/v1/casos/500Xx00000B2c3DEFG`), sem a descrição, que pode trazer dados
+pessoais; `fechadoEm` fica `null` enquanto o caso está aberto:
+
+```json
+{
+  "idCrm": "500Xx00000B2c3DEFG",
+  "numero": "00001029",
+  "assunto": "Entrega atrasada",
+  "status": "New",
+  "prioridade": "Medium",
+  "origem": "Web",
+  "contaIdCrm": "001Xx000003DGb2AAG",
+  "criadoEm": "2026-12-14T17:43:58+00:00",
+  "fechadoEm": null
+}
+```
+
+**200: preços de um produto** (`GET /api/v1/produtos/01tXx00000C3d4EFGH/precos`), uma lista sem paginação:
+
+```json
+[
+  { "idCrm": "01uXx00000D4e5FGHI", "catalogo": "Catálogo Teste", "precoUnitario": 90.0, "ativo": true },
+  { "idCrm": "01uXx00000E5f6GHIJ", "catalogo": "Standard", "precoUnitario": 105.0, "ativo": true }
+]
 ```
 
 **202: trabalho aceito para a fila** (`POST /api/v1/contas/sincronizacoes`)
@@ -465,6 +552,18 @@ Location: /api/v1/atualizacoes-em-lote/0193a5d0-1c2e-7f00-8b1a-55c0e2a9d311
 }
 ```
 
+**422: recusado pelo CRM** (`PATCH /api/v1/oportunidades/006Xx00000AbCdEFGH` barrado por uma validation rule)
+
+```json
+{
+  "title": "Recusado pelo CRM",
+  "status": 422,
+  "detail": "FIELD_CUSTOM_VALIDATION_EXCEPTION: A data de fechamento não pode ficar no passado.",
+  "codigo": "comum.rejeitado_pelo_crm",
+  "traceId": "00-..."
+}
+```
+
 **503: Keycloak indisponível**
 
 ```json
@@ -485,6 +584,7 @@ Location: /api/v1/atualizacoes-em-lote/0193a5d0-1c2e-7f00-8b1a-55c0e2a9d311
 | 404 | Recurso não encontrado | `<assunto>.<x>_nao_encontrado(a)` ou `comum.nao_encontrado` | `NotFoundException` ou rota inexistente |
 | 409 | Conflito | Código do conflito, ou `comum.concorrencia` | `ConflictException`, `DbUpdateConcurrencyException` (com `detail` fixo, sem a mensagem do EF Core) |
 | 422 | Regra de negócio violada | Código da regra | `BusinessRuleViolationException` |
+| 422 | Recusado pelo CRM | `comum.rejeitado_pelo_crm` | `RejeitadoPeloCrmException`: o Salesforce recusou a atualização imediata (validation rule, campo obrigatório, campo sem permissão de edição, valor fora de uma picklist restrita); o `detail` traz os erros dele |
 | 429 | Limite de requisições excedido | `comum.limite_requisicoes` | Rate limiter (com `Retry-After`). O ASP.NET Core responde 503 por padrão; o hub configura `RejectionStatusCode = 429` |
 | 500 | Erro interno | `comum.erro_interno` | Qualquer outra exceção; o `detail` traz a mensagem só no `Development` |
 | 503 | Sistema externo indisponível | Código do sistema, `<assunto>.<sistema>_indisponivel` | `ServiceUnavailableException`, lançada pelo `DelegatingHandler` do sistema quando ele responde com erro de servidor, recusa a conexão ou demora; o `detail` traz o texto do sistema |
@@ -496,7 +596,10 @@ Location: /api/v1/atualizacoes-em-lote/0193a5d0-1c2e-7f00-8b1a-55c0e2a9d311
 - **Corpo que não pôde ser lido** (JSON inválido ou tipo errado): 400 `comum.validacao`, com a mensagem fixa "Valor ausente
   ou em formato inválido." em cada campo, nunca a mensagem do System.Text.Json (que cita tipos .NET).
 - **Todo erro tem `traceId`** (o `Activity.Current.Id`, no formato W3C).
-- **Log:** o 500 é registrado como `Error` e o 503 como `Warning`; os demais não vão para o log.
+- **Log:** o tratador de exceções registra o 500 como `Error` e o 503 como `Warning`. Além dele, o Wolverine registra em
+  `Error`, com a exceção e o `ToString()` da mensagem, toda falha de um handler chamado pelo mediator, inclusive 404, 409
+  e 422. Por isso nenhuma exceção leva dado pessoal ou valor enviado na mensagem, e os `Request` com dado pessoal
+  sobrescrevem o `ToString()`.
 - **Códigos da gestão de usuários:**
 
   | Status | `codigo` | `detail` |
@@ -510,14 +613,32 @@ Location: /api/v1/atualizacoes-em-lote/0193a5d0-1c2e-7f00-8b1a-55c0e2a9d311
   | 422 | `usuarios.administrador_keycloak` | "Não é possível alterar um administrador do Keycloak pelo hub." |
   | 503 | `usuarios.keycloak_indisponivel` | "Não foi possível falar com o Keycloak. Tente de novo em alguns minutos." |
 
+- **Códigos do Salesforce** ([ADR-0042](adr/0042-conector-salesforce-sincrono.md)):
+
+  | Status | `codigo` | `detail` |
+  |---|---|---|
+  | 400 | `comum.validacao` | Mensagens por campo em `errors`: "Informe um ID do Salesforce com 18 caracteres." no `idCrm` e no `contaIdCrm`, "Use filtros para ir além dos 2.000 primeiros registros." na `pagina` e "Informe pelo menos um campo para atualizar." na chave `""` |
+  | 404 | `leads.lead_nao_encontrado` | "Lead não encontrado no Salesforce." |
+  | 404 | `casos.caso_nao_encontrado` | "Caso não encontrado no Salesforce." |
+  | 404 | `produtos.produto_nao_encontrado` | "Produto não encontrado no Salesforce." (também na rota dos preços) |
+  | 404 | `contas.conta_nao_encontrada` | "Conta não encontrada no Salesforce." |
+  | 404 | `contatos.contato_nao_encontrado` | "Contato não encontrado no Salesforce." |
+  | 404 | `oportunidades.oportunidade_nao_encontrada` | "Oportunidade não encontrada no Salesforce." |
+  | 422 | `comum.rejeitado_pelo_crm` | Os erros do Salesforce, cada um como `<código>: <mensagem>`, separados por `; ` |
+  | 500 | `comum.erro_interno` | Defeito ou configuração: 400 do Salesforce numa consulta, 403 que não é de cota, 401 depois de renovar o token ou credencial do conector recusada; o `detail` só aparece no `Development` |
+  | 503 | `comum.salesforce_indisponivel` | "Não foi possível falar com o Salesforce. Tente de novo em alguns minutos." (erro de servidor, conexão recusada, tempo esgotado, disjuntor aberto, 429 e 403 `REQUEST_LIMIT_EXCEEDED`, a cota de API esgotada) |
+
 - **503 com o código do sistema:** cada sistema externo tem o próprio código e texto, traduzidos num `DelegatingHandler`
-  do projeto dele (no Keycloak, o `KeycloakIndisponivelHandler`). O conector do Salesforce faz o mesmo na Fase 2. Um 503
-  gerado pelo próprio ASP.NET Core, sem exceção da aplicação, sai com `comum.sistema_externo_indisponivel`.
+  do projeto dele: no Keycloak, o `KeycloakIndisponivelHandler`; no Salesforce, o `SalesforceIndisponivelHandler`, com o
+  código `comum.salesforce_indisponivel` em todas as rotas, porque o handler do conector não sabe o assunto da rota. Um
+  503 gerado pelo próprio ASP.NET Core, sem exceção da aplicação, sai com `comum.sistema_externo_indisponivel`.
 - **Para o front:** ele decide pelo **status** e pelo **`codigo`**, nunca pelo texto. O `traceId` leva ao log e ao trace
   completo no Grafana.
 - **Erro de sistema externo não vaza:** a mensagem e o corpo originais do Keycloak ou do Salesforce nunca vão no
-  `detail` de um 500 ou 503. No Salesforce, a recusa de uma alteração (Fase 2) e as falhas por registro de um lote
-  (Fase 4) mostram o erro dele, porque são o resultado que o cliente precisa ver.
+  `detail` de um 500 ou 503. No Salesforce, a recusa de uma atualização imediata (o `detail` do 422) e, na Fase 4, as
+  falhas por registro de um lote mostram o erro dele, porque são o resultado que o cliente precisa ver. A exceção da
+  recusa tem mensagem fixa ("O Salesforce recusou a alteração."), e os erros do Salesforce, que podem repetir o valor
+  enviado, vão só no `detail`, nunca para o log.
 - **`UseExceptionHandler` precisa do `AddProblemDetails`:** sem ele, o middleware sem parâmetros não sobe.
 
 ## 6. JSON
@@ -535,9 +656,13 @@ Location: /api/v1/atualizacoes-em-lote/0193a5d0-1c2e-7f00-8b1a-55c0e2a9d311
 - **Idioma:** mensagens em pt-BR.
 - **Escopo:** o validator checa formato (tamanho, id, limite de página e de lote); regra que depende de estado fica no
   domínio.
-- **Regras repetidas** (`NomeUsuario()`, `EmailUsuario()`, `IdUsuario()`) ficam em
-  `Application/Common/Validation/RuleBuilderExtensions.cs`; as do Salesforce (ID de 18 caracteres, limite de página das
-  consultas na hora) entram lá na Fase 2.
+- **Regras repetidas** ficam em `Application/Common/Validation/RuleBuilderExtensions.cs`: as dos usuários
+  (`NomeUsuario()`, `EmailUsuario()`, `IdUsuario()`) e as do Salesforce: `IdCrm()` (18 letras ou dígitos),
+  `TextoAlteravel(tamanho)` (nulo passa; vazio, só espaços, `#N/A` e o tamanho não), `EmailAlteravel()` (o texto
+  alterável até 80 e o formato) e `PaginaDentroDoLimiteDoCrm(tamanhoPagina)` (o limite de 2.000 registros pulados das
+  consultas na hora).
+- **Formato do corpo:** o que o System.Text.Json não lê (data fora de `yyyy-MM-dd`, texto no lugar de um número) é recusado
+  antes do validator, pelo model binding, com a mensagem fixa da [seção 5](#5-erros-problemdetails-rfc-9457).
 
 ## 8. Referências
 

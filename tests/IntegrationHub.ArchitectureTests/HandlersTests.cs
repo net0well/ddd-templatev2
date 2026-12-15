@@ -36,6 +36,7 @@ public sealed class HandlersTests
         var semAMarca = comPort.Where(handler => !TemNonTransactional(handler)).Select(handler => handler.FullName).ToList();
 
         comPort.Select(handler => handler.Name).ShouldContain("ObterUsuarioHandler");
+        comPort.Select(handler => handler.Name).ShouldContain("ListarLeadsHandler");
         semAMarca.ShouldBeEmpty();
     }
 
@@ -50,6 +51,7 @@ public sealed class HandlersTests
             .ToList();
 
         semTransacao.Select(handler => handler.Name).ShouldContain("ListarUsuariosHandler");
+        semTransacao.Select(handler => handler.Name).ShouldContain("ListarLeadsHandler");
         violacoes.ShouldBeEmpty();
     }
 

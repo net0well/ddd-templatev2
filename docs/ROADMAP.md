@@ -118,18 +118,30 @@ Funcionalidade própria, depois do front-end em Angular, com as telas no app e p
 
 ## Fase 2: Conector Salesforce, consultas na hora e atualização imediata
 
-- [ ] `Connectors.Salesforce`: options, `SalesforceTokenProvider` com HybridCache (`DisableDistributedCache`),
-      `SalesforceAutenticacaoHandler` (renova no 401), `SalesforceUsoDaApiHandler`, `SalesforceClient`, `SoqlHelper` e
-      resiliência.
-- [ ] Ports, adapters e endpoints de leads, casos e produtos/preços (200, 404, 400 de página, 503).
-- [ ] Atualização imediata (`PATCH`) de contas, contatos e oportunidades (204, 404, 422, 503).
-- [ ] Testes de conector com WireMock (token, SOQL, escape, `PATCH`, resiliência).
-- [ ] Recriar o que saiu sem uso e a fase usa: a política de limite das rotas que gastam cota do Salesforce, a exceção
-      da recusa do Salesforce (422), as validações do CRM (`IdCrm()`, `TextoAlteravel`, limite de página) e o 503 com o
-      código do Salesforce (`ServiceUnavailableException` traduzida num `DelegatingHandler` do conector).
-- [ ] Atualização imediata gravada na auditoria, no padrão da gestão de usuários.
-- [ ] Sem health check do Salesforce: o conector não entra no `/health` nem nas dependências do `GET /api/v1/status`
+Feita ([ADR-0042](adr/0042-conector-salesforce-sincrono.md)): as consultas e a atualização imediata respondem dentro da
+requisição, sem tela própria no app; quem chama é outro sistema ou a tela do Swagger do Bff.
+
+- [x] `Connectors.Salesforce`: options validadas na subida, `SalesforceTokenProvider` com HybridCache
+      (`DisableDistributedCache`), `SalesforceIndisponivelHandler` (503 `comum.salesforce_indisponivel`, também na cota
+      esgotada), `SalesforceAutenticacaoHandler` (renova no 401), `SalesforceUsoApiHandler`, `SalesforceClient`,
+      `SoqlHelper`, `DataHoraHelper` e resiliência (10 s por tentativa, 30 s no total, só o `GET` repete).
+- [x] Ports, adapters e endpoints de leads, casos e produtos/preços (200, 400, 404, 429, 503), com o `hub.analista`.
+- [x] Atualização imediata (`PATCH`) de contas, contatos e oportunidades (204, 400, 404, 422, 429, 503), com o
+      `hub.admin`; o JSON enviado nunca leva `null`.
+- [x] Testes do conector com o WireMock por teste (`IntegrationHub.Connectors.Salesforce.Tests`: token, SOQL, escape,
+      `PATCH`, resiliência, métricas e logs) e de integração das 10 rotas.
+- [x] Recriado o que saiu sem uso e a fase usa: a política de limite `salesforce` (30 requisições por minuto por
+      usuário), a exceção da recusa do Salesforce (422 "Recusado pelo CRM"), as validações do CRM (`IdCrm()`,
+      `TextoAlteravel`, `EmailAlteravel` e o limite de página) e o 503 com o código do Salesforce.
+- [x] Atualização imediata e consultas gravadas na auditoria, no padrão da gestão de usuários: ações `Atualizar` e
+      `Consultar`, o objeto e o idCrm no alvo, sem os valores. A tela de auditoria do app ganhou "Atualizar" e
+      "Consultar" no filtro de ação e mostra o objeto e o idCrm no alvo.
+- [x] Métricas do Salesforce (`integrationhub.salesforce.tokens`, `api_usada` e `api_limite`) e da atualização
+      imediata (`integrationhub.atualizacoes_imediatas`).
+- [x] Sem health check do Salesforce: o conector não entra no `/health` nem nas dependências do `GET /api/v1/status`
       (gastaria cota de API a cada verificação); o status só o lista em `conectores`.
+- [x] WireMock do dev com casos, produtos, preços, o cabeçalho `Sforce-Limit-Info` e as respostas de erro; o Jobs fica
+      sem o conector até a Fase 3, e só a Api recebe as credenciais do Salesforce.
 
 Papéis das rotas novas ([SEGURANCA.md](SEGURANCA.md#1-keycloak)): consultas de leads, casos e produtos com
 `hub.analista` (que o `hub.admin` inclui); `PATCH` de contas, contatos e oportunidades com `hub.admin`.
@@ -150,6 +162,11 @@ Papéis das rotas novas ([SEGURANCA.md](SEGURANCA.md#1-keycloak)): consultas de 
       a migration; o `ObjetoCrm`, o `SincronismoOptions` e as constantes das tabelas (e do schema do Hangfire) no
       `SchemaHelper` voltam com elas.
 - [ ] Sincronismo manual gravado na auditoria.
+- [ ] O Jobs (ou o `Workers` e o `Scheduler`) volta a registrar o conector do Salesforce
+      (`AddSalesforceConnector(builder.Configuration)`), com as credenciais passadas pelo AppHost também a ele, e a
+      telemetria (OpenTelemetry, serviço `integrationhub-jobs`).
+- [ ] Políticas de erro do Wolverine só nos `Command` de fila: elas valem também para o `InvokeAsync` local, e uma
+      repetição registrada para todas as mensagens repetiria o `PATCH` da atualização imediata.
 - [ ] Leitura incremental nos adapters; `Sincronizar<Objetos>`, `Gravar<Objetos>Sincronizadas` e
       `ConcluirSincronizacaoDe<Objetos>`; sincronização completa.
 - [ ] Endpoints: `POST /<objeto>/sincronizacoes`, `GET /sincronizacoes`, consultas da cópia local.
@@ -192,8 +209,8 @@ Papéis das rotas novas: exportações (`POST /<objeto>/exportacoes`, `GET /expo
 
 ## Fase 5: Endurecimento
 
-- [ ] Observabilidade: demais métricas próprias (as do Salesforce entram na Fase 2), painéis e alertas no Grafana, e amostragem
-      no Collector.
+- [ ] Observabilidade: demais métricas próprias (sincronismo, lotes e exportações; as do Salesforce e da atualização
+      imediata já existem), painéis e alertas no Grafana, inclusive os do Salesforce, e amostragem no Collector.
 - [ ] Grafana acessado só a partir do app, por quem é `hub.admin`, com login automático pelo mesmo Keycloak (OAuth
       genérico, client próprio no realm), como o painel do Aspire no dev: quem tem `hub.admin` entra como Admin do
       Grafana e quem não tem não entra (sem cair em Viewer); link em "Ferramentas", habilitado só para `hub.admin`.
@@ -219,8 +236,10 @@ Papéis das rotas novas: exportações (`POST /<objeto>/exportacoes`, `GET /expo
       nome, que o próprio autor pode trocar.
 - [ ] Primeiro administrador: tirar o `Bootstrap:*` do cofre depois do primeiro login e registrar um `Warning` com o id
       quando a subida reativar ou promover alguém.
-- [ ] Máscara da query string nos traces: o deploy não leva as variáveis do Aspire que a desligam no dev, para a busca de
-      usuários e o filtro da auditoria não aparecerem nos spans.
+- [ ] Máscara da query string nos traces: o hub nunca a desliga, e o deploy não leva as variáveis
+      `OTEL_DOTNET_EXPERIMENTAL_ASPNETCORE_DISABLE_URL_QUERY_REDACTION` e
+      `OTEL_DOTNET_EXPERIMENTAL_HTTPCLIENT_DISABLE_URL_QUERY_REDACTION`, que só o Aspire define no dev local, para o SOQL, a
+      busca de usuários e o filtro da auditoria nunca aparecerem nos spans.
 - [ ] Realm de produção: tirar do usuário a edição do próprio nome, sobrenome e e-mail no perfil de usuário, ou desligar
       o console de conta, para ninguém trocar o próprio nome ou o login fora do hub.
 - [ ] Lista de usuários: acompanhar o custo na Admin API (até 30 chamadas por página com 1.000 usuários) quando o realm
@@ -361,6 +380,9 @@ componente, sistema, objeto, categoria e status HTTP, e o detalhe de cada regist
 "Jobs › Connectors.Salesforce › SalesforceContaAdapter: 503 do Salesforce ao ler contas alteradas, 3ª tentativa,
 foi para a DLQ".
 
+**O que entra:** só o que deu problema, com as informações úteis para entender e resolver (origem, detalhe do erro,
+rastreio); sucesso e aviso não entram (decidido pelo usuário).
+
 **Limpeza:** um job do Hangfire, uma vez por dia, apaga os registros com mais de 90 dias, para a tabela não crescer
 sem limite (prazo definido pelo usuário; configurável).
 
@@ -369,7 +391,6 @@ sem limite (prazo definido pelo usuário; configurável).
 - o Hangfire mostra só o disparo: o `SincronizarCrmJob` só enfileira, a leitura roda na fila do Wolverine e o
   sincronismo manual nem passa pelo Hangfire, então o resultado de cada execução depende do log;
 - o painel do Hangfire e o Grafana são só `hub.admin`; o papel da tela (o analista vê, mas os links são do admin);
-- o que entra (só falhas ou também avisos);
 - novas tentativas: uma linha por tentativa ou só a falha final;
 - gravação fora da transação que falhou, senão o registro some junto com o rollback;
 - detalhe sem corpo, SOQL, CSV ou JSON enviado, como nos logs;
@@ -380,7 +401,7 @@ sem limite (prazo definido pelo usuário; configurável).
 | Tema | Quando decidir |
 |---|---|
 | Migração para o WolverineFx 7.x (papel "só HTTP" na Api, gravação antecipada do outbox, `EnableRelayOfUserName`) | Quando a 7.x sair estável, com ADR |
-| Campos de cada objeto (cópias locais, consultas na hora e campos atualizáveis) | Antes da Fase 2, com o negócio |
+| Campos das cópias locais (os das consultas na hora e os atualizáveis foram decididos na Fase 2) | Antes da Fase 3, com o negócio |
 | Intervalo do sincronismo agendado (proposta: 15 min) e limite de registros por endpoint de lote (propostas: 2 mil em `atualizacoes-em-lote` e 10 mil em `atualizacoes-em-massa`) | Antes da Fase 3 |
 | Contato excluído no Salesforce: apagar os dados pessoais ao marcar, ou remover a linha depois de um prazo (LGPD) | Antes da Fase 3 |
 | Sincronização completa também agendada (por exemplo, semanal) ou só manual | Depois da Fase 3, olhando o custo de API |

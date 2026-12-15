@@ -11,6 +11,7 @@ using IntegrationHub.Api.HealthChecks;
 using IntegrationHub.Api.Swagger;
 using IntegrationHub.Application;
 using IntegrationHub.Application.Common.Lifetimes;
+using IntegrationHub.Application.Common.Metrics;
 using IntegrationHub.Application.Ports;
 using IntegrationHub.Connectors.Salesforce;
 using IntegrationHub.Identity;
@@ -48,15 +49,22 @@ public static class DependencyInjection
             .AddApplication(builder.Configuration)
             .AddPersistence(builder.Configuration)
             .AddInfrastructure()
-            .AddSalesforceConnector()
+            .AddSalesforceConnector(builder.Configuration)
             .AddKeycloakIdentity(builder.Configuration)
             .AddInjectableServices(typeof(DependencyInjection).Assembly);
 
         builder.Host.UseWolverine(opts =>
         {
             opts.ConfigurarWolverineComum(builder.Configuration, builder.Environment);
-            // O adapter do Keycloak depende de um HttpClient tipado, que o código gerado pelo Wolverine não sabe montar.
+            // Os adapters do Keycloak e do Salesforce dependem de um HttpClient tipado, que o código gerado pelo Wolverine
+            // não sabe montar.
             opts.CodeGeneration.AlwaysUseServiceLocationFor<IUsuarioPort>();
+            opts.CodeGeneration.AlwaysUseServiceLocationFor<ICrmLeadPort>();
+            opts.CodeGeneration.AlwaysUseServiceLocationFor<ICrmCasoPort>();
+            opts.CodeGeneration.AlwaysUseServiceLocationFor<ICrmProdutoPort>();
+            opts.CodeGeneration.AlwaysUseServiceLocationFor<ICrmContaPort>();
+            opts.CodeGeneration.AlwaysUseServiceLocationFor<ICrmContatoPort>();
+            opts.CodeGeneration.AlwaysUseServiceLocationFor<ICrmOportunidadePort>();
         });
 
         builder.Services.AddControllers().AddJsonOptions(opcoes => ConfigurarJson(opcoes.JsonSerializerOptions));
@@ -138,7 +146,8 @@ public static class DependencyInjection
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
                 .AddRuntimeInstrumentation()
-                .AddMeter("Wolverine"))
+                .AddMeter("Wolverine")
+                .AddMeter(IntegrationHubMetrics.Nome))
             .UseOtlpExporter();
 
         builder.Logging.AddOpenTelemetry(logs =>
@@ -208,11 +217,13 @@ public static class DependencyInjection
         }
     }
 
-    // Nomes em camelCase, enum como texto e propriedade nula mantida no JSON.
+    // Nomes em camelCase, enum como texto, propriedade nula mantida no JSON e número só como número: o texto "10" no lugar
+    // de um número é corpo inválido (o padrão do ASP.NET Core aceitaria).
     private static void ConfigurarJson(JsonSerializerOptions json)
     {
         json.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
         json.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
+        json.NumberHandling = JsonNumberHandling.Strict;
         json.Converters.Add(new JsonStringEnumConverter());
     }
 
@@ -234,6 +245,7 @@ public static class DependencyInjection
     private static void ConfigurarLimites(RateLimiterOptions opcoes, IConfiguration configuracao)
     {
         var porUsuario = configuracao.GetSection("Seguranca:RateLimit:PorUsuario");
+        var salesforce = configuracao.GetSection("Seguranca:RateLimit:Salesforce");
 
         opcoes.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
         opcoes.OnRejected = ResponderLimiteExcedidoAsync;
@@ -244,6 +256,14 @@ public static class DependencyInjection
                 TokenLimit = porUsuario.GetValue<int>("Limite"),
                 TokensPerPeriod = porUsuario.GetValue<int>("Reposicao"),
                 ReplenishmentPeriod = porUsuario.GetValue<TimeSpan>("PeriodoReposicao"),
+                QueueLimit = 0
+            }));
+
+        opcoes.AddPolicy(RateLimitPolicies.Salesforce, contexto =>
+            RateLimitPartition.GetFixedWindowLimiter(Particao(RateLimitPolicies.Salesforce, contexto), _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = salesforce.GetValue<int>("Limite"),
+                Window = salesforce.GetValue<TimeSpan>("Janela"),
                 QueueLimit = 0
             }));
     }

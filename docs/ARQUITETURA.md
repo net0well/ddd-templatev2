@@ -44,8 +44,9 @@ todo trabalho assíncrono é um comando numa fila com nome próprio ([ADR-0005](
 ```
 
 A Api também fala com o Keycloak: valida o token de quem chama (JWT) e, na gestão de usuários, chama a Admin API com a
-conta de serviço, pelo projeto `IntegrationHub.Identity`. Hoje rodam a Api (status, usuários e auditoria), o Bff e o
-app; as filas, os jobs e o Salesforce chegam nas Fases 2 a 4, como no desenho.
+conta de serviço, pelo projeto `IntegrationHub.Identity`. Hoje rodam a Api (status, usuários, auditoria e, pelo
+conector do Salesforce, as consultas na hora e a atualização imediata), o Bff e o app; as filas, os jobs, as cópias locais
+e os lotes chegam nas Fases 3 e 4, como no desenho.
 
 | Processo | Faz | Não faz |
 |---|---|---|
@@ -82,7 +83,8 @@ app; as filas, os jobs e o Salesforce chegam nas Fases 2 a 4, como no desenho.
 | Ports de saída | `Application/Ports`, `Application/Abstractions` e repositórios no `Domain` | `IUsuarioPort`, `IRegistroAuditoriaQueries`, `IRegistroAuditoriaRepository`; `ICrmContaPort`, `ICrmAtualizacaoEmLotePort`, `IGeradorCsv`, `IContaQueries`, `IContaRepository` |
 | Adapters de saída | `Persistence`, `Infrastructure`, `Identity` e `Connectors.Salesforce` | `IntegrationHubDbContext`, `RegistroAuditoriaRepository`, a configuração do Wolverine, `KeycloakUsuarioAdapter`; `GeradorCsv`, `SalesforceContaAdapter` |
 
-Os exemplos depois do ponto e vírgula chegam nas Fases 2 a 4.
+Os exemplos depois do ponto e vírgula chegam nas Fases 3 e 4, menos os do Salesforce que já existem (`ICrmLeadPort`,
+`ICrmContaPort` e `SalesforceContaAdapter` com a atualização imediata).
 
 **Regra de ouro:** o núcleo nunca conhece o Salesforce nem o Keycloak. Os ports falam a língua do hub (`DadosConta`,
 `CamposContatoDto`, `PerfilUsuario`); o conector traduz para SOQL, JSON e CSV do Salesforce, e o `Identity`, para os

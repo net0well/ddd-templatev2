@@ -15,11 +15,11 @@ dados de uma org.
 | Nível | Projeto | Cobre |
 |---|---|---|
 | Base do domínio | `IntegrationHub.SharedKernel.Tests` | `Entity` (ID e verificação de regras) |
-| Domínio | `IntegrationHub.Domain.Tests` | `RegistroAuditoria` e as travas de acesso (`ProprioAcessoNaoPodeMudarRule`, `HubMantemAdministradorAtivoRule`, `TravaAcessoHelper`); nas próximas fases, `AplicarDoCrm` de cada cópia local e as transições da `ExecucaoSincronizacao` e da `AtualizacaoEmLote` |
-| Aplicação | `IntegrationHub.Application.Tests` | Cada handler (sucesso, conflito, não encontrado, trava, sistema fora, ignorado) com o registro de auditoria certo, cada validator e o gerador da senha temporária |
+| Domínio | `IntegrationHub.Domain.Tests` | `RegistroAuditoria` e as travas de acesso (`ProprioAcessoNaoPodeMudarRule`, `HubMantemAdministradorAtivoRule`, `TravaAcessoHelper`); nas Fases 3 e 4, `AplicarDoCrm` de cada cópia local e as transições da `ExecucaoSincronizacao` e da `AtualizacaoEmLote` |
+| Aplicação | `IntegrationHub.Application.Tests` | Cada handler (sucesso, conflito, não encontrado, trava, recusa do Salesforce, sistema fora, ignorado) com o registro de auditoria certo, cada validator, as regras comuns do `RuleBuilderExtensions`, as métricas próprias (`MetricCollector<T>`), o `ToString()` sem dado pessoal e o gerador da senha temporária |
 | Identity | `IntegrationHub.Identity.Tests` | Adapter da Admin API do Keycloak, token da conta de serviço, handlers HTTP, mapper e options, com o Keycloak falso no WireMock, sem Docker |
-| Conector | `IntegrationHub.Connectors.Tests` (Fase 2) | Token em cache, SOQL gerado e escapado, leitura incremental, Bulk API e CSV, com WireMock |
-| Integração | `IntegrationHub.IntegrationTests` | Endpoint → banco (com a transação do Wolverine) → Admin API simulada; ProblemDetails; autenticação, policies, rate limit, CORS, proxy, health checks, status (com os conectores), o primeiro administrador, os logs sem dado pessoal e o realm do dev (lido do arquivo e importado num Keycloak de verdade). Nas próximas fases, fila → Jobs → Salesforce simulado → banco |
+| Conector | `IntegrationHub.Connectors.Salesforce.Tests` | Opções, token em cache, handlers HTTP (indisponível, autenticação, uso da API), resiliência, cliente, `SoqlHelper`, `DataHoraHelper`, mappers e adapters, com o WireMock por teste, sem Docker; a leitura incremental entra na Fase 3, e o Bulk API e o CSV, na Fase 4 |
+| Integração | `IntegrationHub.IntegrationTests` | Endpoint → banco (com a transação do Wolverine) → Admin API simulada; ProblemDetails; autenticação, policies, rate limit, CORS, proxy, health checks, status (com os conectores), o primeiro administrador, os logs sem dado pessoal e o realm do dev (lido do arquivo e importado num Keycloak de verdade); as rotas do Salesforce com o `SalesforceFalso` (endpoint → Salesforce simulado → auditoria). Na Fase 3, fila → Jobs → Salesforce simulado → banco |
 | Bff | `IntegrationHub.Bff.Tests` | Pipeline HTTP do `IntegrationHub.Bff` com Alba (login e o destino depois dele, `/bff/sessao` e o 404 dos outros `/bff/...`, sair, 401 e 403, entrega do app com sessão, cache e `frame-ancestors`, rotas com ponto, repasse, renovação do token com o `sub` conferido, Swagger, `/alive`, erro), options e rótulos do ambiente, com o Keycloak e a Api falsos |
 | App Angular | `src/IntegrationHub.Web/src/app/**/*.spec.ts` | Regras de tela em TypeScript puro, serviços, interceptors, guard e componentes, com o Vitest e os harnesses do Angular Material e do CDK |
 | Arquitetura | `IntegrationHub.ArchitectureTests` | Dependências entre projetos, regras de organização, handlers, injeção, DTOs, segredos, papéis e a estrutura e as regras do app Angular (`FrontEndTests`) |
@@ -100,14 +100,14 @@ public sealed class ContaTests
 | `ConcluirSincronizacaoDeContasHandler` | Na completa, marca os não sincronizados como excluídos e soma no total; na incremental, não marca nada |
 | `IniciarSincronizacaoHandler` | Cria e envia o comando; 409 com execução progredindo; encerra a execução sem progresso e cria outra; repassa `completa` |
 | `IniciarSincronizacoesAgendadasHandler` | Cria uma por objeto, sempre incremental; pula o objeto com execução progredindo |
-| `AtualizarContaHandler` e `CamposContaValidator` | 204 quando atualizado; 404 quando não encontrado; a recusa do Salesforce com a mensagem dele; recusa corpo sem campo, texto vazio e `#N/A` |
+| `AtualizarContaHandler`, `AtualizarContatoHandler`, `AtualizarOportunidadeHandler` e os validators | Sucesso com o registro `Atualizar` `Sucesso`, os nomes dos campos e a métrica `atualizado`; 404 e 422 com `Falha`, a métrica e a mesma exceção; 503 e 500 com `Falha` e sem métrica; `CancellationToken.None` no port e nas gravações; a falha ao gravar o `Sucesso` sobe sem registro de `Falha`; validators: `idCrm`, corpo sem campo, texto vazio, `#N/A`, tamanhos, e-mail e valor |
 | `Atualizar<Objetos>EmLoteHandler` e validator | Cria o lote com a via recebida e o conteúdo gerado para ela, e envia o comando; recusa lote vazio, acima do limite da via (2.000 no Collections, 10.000 no Bulk) e com `idCrm` repetido |
 | `EnviarAtualizacaoEmLoteHandler` | Envia só lote `Recebida`; Collections finaliza com as falhas; Bulk grava o job antes de enviar o CSV; com job já fechado só registra o envio; com job aberto aborta e cria outro; rejeição na criação finaliza como `Falhou` |
 | `AcompanharAtualizacoesEmLoteHandler` | Não grava nada enquanto o job processa; baixa falhas só quando há falhas; em `Failed` baixa também os não processados; em `Aborted` calcula os não processados pelos `IdsCrm` do lote menos o `successfulResults` e o `failedResults`; resolve lote `Recebida` com job antigo |
 | `ExpirarAtualizacoesNaoEnviadasHandler` | Marca `Falhou` só os lotes sem job e depois do tempo máximo |
 | `GerarExportacaoHandler` e `FinalizarExportacaoHandler` | Gera só exportação `Solicitada`; usa os filtros gravados; acima do máximo de linhas finaliza como `Falhou` |
 | `BaixarArquivoExportacaoHandler` | 404 para outro usuário, para exportação não concluída e para expirada |
-| Consultas na hora | Monta `pular`/`quantidade` com o registro a mais; 404 quando o port devolve `null` |
+| Consultas na hora (`ListarLeads`, `ObterLead`, `ListarCasos`, `ObterCaso`, `ListarProdutos`, `ObterProduto`, `ListarPrecosProduto`) | Monta `pular`/`quantidade` com o registro a mais; 404 com o código e o texto quando o port devolve `null`; registro `Consultar` com `Sucesso` (inclusive lista vazia) ou `Falha` (404, 503, 500), com o idCrm só nas rotas com `{idCrm}`; validators de página, limite de 2.000, filtros de 80 caracteres e `idCrm` |
 
 ```csharp
 public sealed class GravarContasSincronizadasHandlerTests
@@ -135,8 +135,9 @@ public sealed class GravarContasSincronizadasHandlerTests
 }
 ```
 
-Os handlers das cópias locais, dos lotes e das exportações (as linhas depois de `SenhaTemporariaHelper`) chegam nas
-Fases 2 a 4.
+Os handlers das cópias locais, dos lotes e das exportações (de `GravarContasSincronizadasHandler` a
+`BaixarArquivoExportacaoHandler`, menos os da atualização imediata) chegam nas Fases 3 e 4; os da atualização imediata e
+das consultas na hora já existem.
 
 **Jobs:** as classes de job só chamam o mediator, então o teste fica nos handlers que elas chamam.
 
@@ -153,18 +154,71 @@ token do realm e a Admin API, guarda cada chamada, e o teste monta o `AddKeycloa
 | Indisponível | Erro de servidor, conexão recusada e demora → `ServiceUnavailableException`; `GET` repetido, `POST`, `PUT` e `DELETE` não |
 | Mapper e options | `UsuarioMapper` (papéis → perfil, data de criação, troca de senha pendente); `KeycloakOptions` (faixas e `https` fora do `Development`) |
 
-**Salesforce** (Fase 2): cada teste sobe um `WireMockServer` e aponta o `SalesforceClient` para ele.
+**Salesforce** (`IntegrationHub.Connectors.Salesforce.Tests`, sem Docker): o `SalesforceFalso` sobe um `WireMockServer`
+com o pedido de token e a REST API, conta as chamadas e guarda o SOQL de cada consulta, e o teste monta o
+`AddSalesforceConnector` apontado para ele. As respostas são montadas em código, no formato gravado da org de
+desenvolvimento, sem dado pessoal, e as do sucesso trazem o `Sforce-Limit-Info`.
 
 | Tema | Casos |
 |---|---|
-| Token | Três chamadas seguidas pedem **um** token; dez chamadas simultâneas com cache vazio pedem **um** token; 401 → descarta, pede outro e repete uma vez; dois 401 seguidos → exceção |
-| SOQL | Valores com `'`, `\`, `%`, `_` e quebra de linha saem escapados; o filtro de alteração tem as três formas (sem marca, primeira página, página seguinte) |
-| Leitura incremental | `queryAll` chamado (não `query`); `IsDeleted` e `SystemModstamp` convertidos; resposta em partes (`done: false`) seguida até o fim |
-| Atualização imediata | JSON só com os campos preenchidos (nunca `null`); 204, 404, `ENTITY_IS_DELETED` e 400 convertidos no resultado certo |
-| sObject Collections | Grupos de 200; `allOrNone: false`; falha sem `id` associada ao registro da mesma posição; campos `null` fora do JSON |
-| Bulk API | Ordem das chamadas (criar, enviar CSV, fechar); abortar job aberto; 400 na criação → rejeição; CSV com `LF`, aspas, vírgula, quebra de linha e campo vazio; `failedResults` convertido só em `IdCrm` e `Erro`; `unprocessedrecords` convertido em falhas |
-| Uso da API | O header `Sforce-Limit-Info` atualiza as métricas |
-| Resiliência | 503 e timeout no `GET` repetem; `POST` e `PUT` não repetem |
+| Opções | `SalesforceOptions`: cada chave obrigatória com a mensagem que cita a chave, sem o valor; `https` fora do `Development`; faixa da `DuracaoDoToken` |
+| Token | Três chamadas seguidas pedem **um** token; dez chamadas simultâneas com cache vazio pedem **um** token; o token nunca vai ao cache distribuído; erro de servidor no token → indisponível; credencial recusada → exceção sem o corpo; a métrica `tokens` |
+| Autenticação | 401 → descarta, pede outro e repete uma vez, com a cópia da requisição (o corpo do `PATCH` também) e um `Warning` sem o token; dois 401 seguidos → a resposta volta ao cliente; sessão ociosa (`INVALID_SESSION_ID`) atendida |
+| Indisponível | Erro de servidor, 429, conexão recusada, tempo esgotado, circuito aberto e 403 `REQUEST_LIMIT_EXCEEDED` → `ServiceUnavailableException`; o outro 403 volta legível; o cancelamento de quem chamou passa |
+| Uso da API | O header `Sforce-Limit-Info` atualiza as métricas; sem o cabeçalho ou com outro formato, nada muda |
+| Resiliência | `GET` repete 2 vezes no erro de servidor e no tempo esgotado; o `PATCH` e o token não repetem; 10 s por tentativa e 30 s no total |
+| SOQL | Valores com `'`, `\`, `"`, `%`, `_`, quebra de linha, retorno e tabulação saem escapados; o SOQL exato de cada adapter, com e sem filtros, sem `Description` |
+| Consultas | 400 → exceção só com o código do erro; zero registros → `null`; a subconsulta de preços (`PricebookEntries` nulo → lista vazia, `done: false` → `Warning`); datas `+0000` em UTC; campo vazio → `null` |
+| Atualização imediata | JSON só com os campos preenchidos (nunca `null`), com os nomes da API; 204, 404 e 400 convertidos no resultado certo, com os erros separados por `; ` |
+| Logs | Em todos os níveis, sem token, `ClientSecret`, SOQL com valores, JSON enviado nem corpo; a query string mascarada nos logs do `HttpClient` |
+| Leitura incremental (Fase 3) | `queryAll` chamado (não `query`); `IsDeleted` e `SystemModstamp` convertidos; resposta em partes (`done: false`) seguida até o fim; o filtro de alteração nas três formas (sem marca, primeira página, página seguinte) |
+| sObject Collections (Fase 4) | Grupos de 200; `allOrNone: false`; falha sem `id` associada ao registro da mesma posição; campos `null` fora do JSON |
+| Bulk API (Fase 4) | Ordem das chamadas (criar, enviar CSV, fechar); abortar job aberto; 400 na criação → rejeição; CSV com `LF`, aspas, vírgula, quebra de linha e campo vazio; `failedResults` convertido só em `IdCrm` e `Erro`; `unprocessedrecords` convertido em falhas |
+
+**WireMock do dev** (`src/IntegrationHub.AppHost/WireMock/mappings/`): os mesmos mapeamentos do
+[DESENVOLVIMENTO-LOCAL.md](DESENVOLVIMENTO-LOCAL.md#wiremock), para rodar o app e testar pelo navegador sem a org. Os
+testes automáticos não os usam. As respostas de `/services/data` com 2xx, 400 ou 404 trazem o `Sforce-Limit-Info` com
+`api-usage=18/15000`.
+
+| Arquivo | Simula |
+|---|---|
+| `salesforce-token.json` | `POST /services/oauth2/token`, com token falso e `instance_url` igual ao endereço do WireMock |
+| `salesforce-query-lead.json` | `GET /services/data/*/query` (e o `/queryAll` da Fase 3) com `FROM Lead`: os 4 leads fictícios, em ordem de nome |
+| `salesforce-query-lead-nome.json` | `Name LIKE 'lara%'`, sem diferenciar maiúsculas: só a "Lara Teste" |
+| `salesforce-query-lead-pagina2.json` | `LIMIT 3 OFFSET 2` (a página 2 com `tamanhoPagina=2`): "Nina Ficticia" e "Otavio Amostra" |
+| `salesforce-query-lead-id.json` | `WHERE Id = '00QgL00000m8lSjUAI'`: a "Lara Teste" |
+| `salesforce-query-lead-id-vazio.json` | `WHERE Id =` com outro id de 18 caracteres: nenhum registro (404 no hub) |
+| `salesforce-query-case.json` | `FROM Case`: os 6 casos fictícios, do mais recente ao mais antigo |
+| `salesforce-query-case-conta.json` | `AccountId = '001gL00002ICAD8QAP'`: os 2 casos dessa conta |
+| `salesforce-query-case-status.json` | `Status = 'New'`, com ou sem a conta `001gL00002ICAD8QAP`: o caso 00001029 |
+| `salesforce-query-case-id.json` | `WHERE Id = '500gL00001naJnRQAU'`: o caso 00001030, fechado |
+| `salesforce-query-case-vazio.json` | `AccountId` ou `Id` com outro id de 18 caracteres: nenhum registro (lista vazia ou 404) |
+| `salesforce-query-product2.json` | `FROM Product2`: os 5 produtos fictícios, ativos e inativos |
+| `salesforce-query-product2-ativo.json` | `IsActive = true` (com ou sem o filtro de nome): os 4 ativos |
+| `salesforce-query-product2-id.json` | `WHERE Id = '01tgL00000WUBbYQAX'`: o "Produto Teste 04", inativo |
+| `salesforce-query-product2-vazio.json` | `WHERE Id =` com outro id de 18 caracteres: nenhum registro (404) |
+| `salesforce-query-product2-precos-dois-catalogos.json` | Preços de `01tgL00000WUBbVQAX`: dois catálogos ativos, em ordem de catálogo |
+| `salesforce-query-product2-precos-entrada-inativa.json` | Preços de `01tgL00000WUBbWQAX`: a entrada inativa não volta, só a do catálogo padrão |
+| `salesforce-query-product2-precos-catalogo-inativo.json` | Preços de `01tgL00000WUBbZQAX`: a entrada do catálogo inativo não volta, só a do padrão |
+| `salesforce-query-product2-precos-sem-preco.json` | Preços de `01tgL00000WUBbXQAX`: `PricebookEntries` nulo (lista vazia no hub) |
+| `salesforce-query-account.json`, `salesforce-query-contact.json`, `salesforce-query-opportunity.json` | `FROM Account`, `FROM Contact` e `FROM Opportunity`, para o sincronismo da Fase 3 |
+| `salesforce-sobjects-204.json` | `PATCH /sobjects/<Objeto>/{id}` com sucesso (qualquer id) |
+| `salesforce-sobjects-404.json` | O mesmo `PATCH` para o id `003gL00001ZZZZZQA5`, que nunca existiu, em qualquer objeto: 404 `INVALID_CROSS_REFERENCE_KEY` |
+| `salesforce-sobjects-404-lixeira.json` | `PATCH` da conta `001gL00002IDMCDQA5`, na lixeira: 404 `ENTITY_IS_DELETED` |
+| `salesforce-sobjects-400-validation-rule.json` | `PATCH` da oportunidade `006gL00000aqXzJQAU`: 400 `FIELD_CUSTOM_VALIDATION_EXCEPTION` (422 no hub) |
+| `salesforce-sobjects-400-email.json` | `PATCH` de contato com `Email` igual a `nao-e-um-email`: 400 `INVALID_EMAIL_ADDRESS`. Só é alcançado direto no WireMock, porque o hub recusa esse e-mail com 400 antes |
+| `salesforce-sobjects-400.json` | `PATCH` com `AccountNumber` no corpo: 400 `INVALID_FIELD_FOR_INSERT_UPDATE` |
+| `salesforce-erro-401.json` | Consulta com `WHERE Id = '00QgL00000SESSAO01'`: sempre 401 `INVALID_SESSION_ID` (o hub renova o token, repete e responde 500) |
+| `salesforce-erro-403-limite.json` | Consulta com `WHERE Id = '00QgL00000LIMITEAA'`: 403 `REQUEST_LIMIT_EXCEEDED` (503 no hub) |
+| `salesforce-erro-503.json` | Consulta com `WHERE Id = '00QgL00000ERRO503A'`: 503 (o `GET` repete 2 vezes, e o hub responde 503) |
+| `salesforce-collections.json` | `PATCH /composite/sobjects` com 3 registros e falha só no segundo (Fase 4) |
+| `salesforce-bulk-criar.json`, `salesforce-bulk-enviar.json`, `salesforce-bulk-fechar.json`, `salesforce-bulk-abortar.json`, `salesforce-bulk-consultar.json` | Ciclo do job em `/jobs/ingest` (fechar e abortar casados pelo `state` do corpo; Fase 4) |
+| `salesforce-bulk-failedresults.json`, `salesforce-bulk-unprocessedrecords.json` | CSV de falhas de um job concluído e de não processados de um job `Failed` (Fase 4) |
+
+Os ids das respostas de erro: o `00QgL00000SESSAO01` (500), o `00QgL00000LIMITEAA` (503) e o `00QgL00000ERRO503A` (503),
+pedidos como lead; no `PATCH`, a conta `001gL00002IDMCDQA5` na lixeira (404), a oportunidade `006gL00000aqXzJQAU` com a
+validation rule (422) e o id `003gL00001ZZZZZQA5`, que dá 404 em qualquer objeto. O
+`salesforce-query-product2-precos-catalogo-inativo.json` foi montado no formato gravado, sem uma gravação real.
 
 ## 6. Integração
 
@@ -173,9 +227,11 @@ token do realm e a Admin API, guarda cada chamada, e o teste monta o `AddKeycloa
     migration aplicada pelo teste (a aplicação nunca migra sozinha), para os hosts em paralelo não criarem o schema
     `wolverine` no mesmo banco. As conexões ociosas fecham em 2 s, para os muitos hosts não esgotarem as conexões do
     PostgreSQL;
-  - sobe o WireMock com as respostas da Admin API do Keycloak (e, nas próximas fases, as do Salesforce);
-  - inicia a Api (e, nas próximas fases, o Jobs) com **Alba**; o `Identidade:Keycloak:UrlBase` de teste aponta para o
-    WireMock.
+  - sobe o WireMock com as respostas da Admin API do Keycloak e, nos testes do Salesforce, o `SalesforceFalso` de
+    `Api/Salesforce/`, com o token e a REST API, as respostas montadas em código e o `Sforce-Limit-Info`;
+  - inicia a Api (e, na Fase 3, o Jobs) com **Alba**; o `Identidade:Keycloak:UrlBase` de teste aponta para o WireMock, e o
+    `AppTeste` passa chaves falsas `https` em `Conectores:Salesforce:*`, porque a Api não sobe sem elas. O
+    `RangeAttributesFixture` inclui o assembly do conector.
 - **Keycloak de verdade:** os testes do realm importado (`RealmImportadoTests`) sobem o `quay.io/keycloak/keycloak:26.8`,
   a mesma imagem do AppHost, com o realm do dev e segredos gerados a cada execução (`KeycloakTeste`), e conferem o login
   pelo e-mail, os papéis no token e o token da conta de serviço com `scope=kc-admin-api` listando os usuários.
@@ -191,22 +247,33 @@ token do realm e a Admin API, guarda cada chamada, e o teste monta o `AddKeycloa
   404, 409, 422 e 503, o registro gravado e o `Cache-Control: no-store,no-cache`; a auditoria com os filtros, a ordem, a
   página de 50 e o período padrão; o `GET /api/v1/status` com `hub.analista` e 403 sem papel; o primeiro administrador
   pelo serviço da subida.
-- **Cenários mínimos das Fases 2 a 4:**
+- **Cenários mínimos da Fase 2** (em vigor):
+  - as 10 rotas do Salesforce com o caminho feliz (200 ou 204), o 400 sem chamada ao WireMock, 401, 403 (sem papel nas
+    consultas; o analista nos `PATCH`), 404, 422 nos `PATCH`, 429, 500 e 503, com o código e o texto de cada erro;
+  - a linha da auditoria (`Atualizar` ou `Consultar`, `Sucesso` ou `Falha`, objeto, idCrm, campos e `traceId`) e a falta
+    dela no 400, 401, 403 e 429;
+  - o `Cache-Control: no-store,no-cache` de leads e casos; uma chamada a `/services/data` por rota, sem `COUNT()`; o
+    `OFFSET 2000` aceito e a página além dele recusada; o SOQL escapado; o `idCrm` de 15 caracteres recusado;
+  - o `PATCH` só com os campos informados; o número entre aspas e a data fora do formato → 400; quem desiste do `PATCH`
+    com a resposta atrasada (6 s) → o Salesforce responde e o `Sucesso` é gravado; o `PATCH` acima dos 10 s → 503 e
+    `Falha`; dois `PATCH` do mesmo registro ao mesmo tempo → dois registros;
+  - o Swagger com os seis grupos, o resumo "direto do Salesforce" e as respostas declaradas; o `/health` e o
+    `GET /api/v1/status` sem chamar o Salesforce; a política `salesforce` só nas rotas dele; a Api que não sobe sem as
+    chaves do Salesforce; os logs sem token, SOQL nem dado pessoal, inclusive a linha de falha do Wolverine.
+- **Cenários mínimos das Fases 3 e 4:**
   - `POST /contas/sincronizacoes` → 202 → contas gravadas a partir de duas páginas do WireMock → execução `Concluida`
     com os totais;
   - segunda sincronização com um registro alterado e um excluído → `Atualizado` e `Excluido`; os demais `Ignorado`;
   - dois `POST` seguidos do mesmo objeto → o segundo recebe 409;
   - `GET /contas` não traz excluídos, a não ser com `incluirExcluidos=true`;
   - sincronização completa com um registro a menos no Salesforce → esse registro marcado como excluído;
-  - `PATCH /contatos/{idCrm}` → 204; registro inexistente → 404; validation rule no WireMock → 422;
   - `POST /contatos/atualizacoes-em-lote` com 3 registros → Collections no WireMock → lote `ConcluidaComFalhas` e
     `GET .../falhas` com o registro recusado;
   - `POST /contatos/atualizacoes-em-lote` com 2.001 registros → 400;
   - `POST /contatos/atualizacoes-em-massa` com 3 registros → job do Bulk criado no WireMock com o CSV esperado →
     acompanhamento → lote finalizado;
   - `POST /contatos/atualizacoes-em-massa` com 10.001 registros → 400;
-  - `POST /contas/exportacoes` → arquivo gerado → download pelo mesmo usuário (200, `text/csv`) e por outro (404);
-  - leads: 200, 404, página além do limite → 400, Salesforce fora → 503.
+  - `POST /contas/exportacoes` → arquivo gerado → download pelo mesmo usuário (200, `text/csv`) e por outro (404).
 
 ## 7. Testes de arquitetura
 
@@ -241,7 +308,7 @@ regra já é conferida ou em que fase entra, junto com o código que ela protege
 | Tipos terminados em `Command` têm rota para uma fila do RabbitMQ | Fase 3 |
 | Tipos terminados em `Request` não têm rota para fila | Fase 3 |
 | Não existe repositório genérico | Fase 3 |
-| Validators de lote e de atualização imediata usam o mesmo `Campos<Objeto>Validator` | Fase 4 |
+| Os validators de lote usam as mesmas regras do `RuleBuilderExtensions` que os da atualização imediata (`IdCrm()`, `TextoAlteravel`, `EmailAlteravel`) | Fase 4 |
 | O app Angular fica em `src/IntegrationHub.Web`, sem projeto .NET, e o host C# em `src/IntegrationHub.Bff`, sem telas (`FrontEndTests`) | Em vigor |
 | O Bff, os testes dele e o `Directory.Packages.props` não têm nada de Blazor, MudBlazor ou bUnit | Em vigor |
 | O `src/app` só tem `core/`, `shared/` e `features/`, cada área com rotas lazy, e nada solto na raiz além dos `app.*` | Em vigor |

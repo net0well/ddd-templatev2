@@ -13,6 +13,10 @@ public sealed class ListarRegistrosAuditoriaTests(Infraestrutura infraestrutura)
     private const string AutorId = "6f1d2c3b-4a59-4e8d-9c7b-1a2b3c4d5e6f";
     private const string AlvoId = "0b9c2f4e-5d1a-4c7e-9a3b-2e8f6d1c4a77";
     private const string TraceId = "0af7651916cd43dd8448eb211c80319c";
+    private const string IdCrmConta = "001gL00000Qm3BzQAJ";
+    private const string IdCrmContato = "003gL00000Lw5S3QAJ";
+    private const string IdCrmOportunidade = "006gL00000Fq2RtQAJ";
+    private const string IdCrmProduto = "01tgL00000Ab3CdQAJ";
 
     private static readonly string TokenAdmin = TokenTeste.Gerar(AutorId, ["hub.admin", "hub.analista"], nomeCompleto: "Admin Teste");
 
@@ -41,7 +45,7 @@ public sealed class ListarRegistrosAuditoriaTests(Infraestrutura infraestrutura)
         paginaDois.GetProperty("temProximaPagina").GetBoolean().ShouldBeFalse();
         var maisRecente = paginaUm.GetProperty("itens")[0];
         maisRecente.EnumerateObject().Select(campo => campo.Name).ShouldBe(
-            ["id", "quando", "acao", "objeto", "autorNome", "alvoNome", "alvoEmail", "resultado", "camposAlterados", "perfil", "traceId"]);
+            ["id", "quando", "acao", "objeto", "autorNome", "alvoId", "alvoNome", "alvoEmail", "resultado", "camposAlterados", "perfil", "traceId"]);
         ($"{maisRecente.GetProperty("acao").GetString()}|{maisRecente.GetProperty("autorNome").GetString()}|{maisRecente.GetProperty("alvoEmail").GetString()}|" +
          $"{maisRecente.GetProperty("resultado").GetString()}|{maisRecente.GetProperty("perfil").GetString()}|{maisRecente.GetProperty("traceId").GetString()}")
             .ShouldBe($"Desativar|Admin Teste|alvo@exemplo.com|Sucesso|Analista|{TraceId}");
@@ -95,9 +99,62 @@ public sealed class ListarRegistrosAuditoriaTests(Infraestrutura infraestrutura)
         pagina.GetProperty("temProximaPagina").GetBoolean().ShouldBeFalse();
     }
 
+    [Fact]
+    public async Task DeveTrazerAlvoIdEObjeto_QuandoListarAcoesDeUsuarioEDoSalesforce()
+    {
+        await using var host = await AppTeste.IniciarAsync(infraestrutura);
+        var agora = TimeProvider.System.GetUtcNow();
+        await GravarAsync(host,
+        [
+            Registro("Ana Teste", AcaoAuditoria.Desativar, "Admin Teste", agora.AddHours(-3)),
+            RegistroSalesforce(AcaoAuditoria.Atualizar, ObjetoAuditoria.Contato, IdCrmContato, ["cargo", "email"], agora.AddHours(-2)),
+            RegistroSalesforce(AcaoAuditoria.Consultar, ObjetoAuditoria.Lead, null, [], agora.AddHours(-1)),
+        ]);
+
+        var resultado = await ListarAsync(host, "/api/v1/auditoria", 200);
+
+        Resumos(await resultado.ReadAsJsonAsync<JsonElement>()).ShouldBe(
+        [
+            "Consultar|Lead|null|null|null|",
+            $"Atualizar|Contato|{IdCrmContato}|null|null|cargo,email",
+            $"Desativar|Usuario|{AlvoId}|Ana Teste|alvo@exemplo.com|",
+        ]);
+    }
+
+    [Fact]
+    public async Task DeveTrazerSoAsAtualizacoesDosTresObjetos_QuandoFiltrarPorAtualizar()
+    {
+        await using var host = await AppTeste.IniciarAsync(infraestrutura);
+        var agora = TimeProvider.System.GetUtcNow();
+        await GravarAsync(host,
+        [
+            RegistroSalesforce(AcaoAuditoria.Atualizar, ObjetoAuditoria.Conta, IdCrmConta, ["nome"], agora.AddHours(-6)),
+            RegistroSalesforce(AcaoAuditoria.Atualizar, ObjetoAuditoria.Contato, IdCrmContato, ["cargo"], agora.AddHours(-5)),
+            RegistroSalesforce(AcaoAuditoria.Atualizar, ObjetoAuditoria.Oportunidade, IdCrmOportunidade, ["etapa"], agora.AddHours(-4)),
+            RegistroSalesforce(AcaoAuditoria.Consultar, ObjetoAuditoria.Lead, null, [], agora.AddHours(-3)),
+            RegistroSalesforce(AcaoAuditoria.Consultar, ObjetoAuditoria.Produto, IdCrmProduto, [], agora.AddHours(-2)),
+            Registro("Ana Teste", AcaoAuditoria.Editar, "Admin Teste", agora.AddHours(-1)),
+        ]);
+
+        var resultado = await ListarAsync(host, "/api/v1/auditoria?acao=Atualizar", 200);
+
+        Resumos(await resultado.ReadAsJsonAsync<JsonElement>()).ShouldBe(
+        [
+            $"Atualizar|Oportunidade|{IdCrmOportunidade}|null|null|etapa",
+            $"Atualizar|Contato|{IdCrmContato}|null|null|cargo",
+            $"Atualizar|Conta|{IdCrmConta}|null|null|nome",
+        ]);
+    }
+
     private static RegistroAuditoria Registro(string alvoNome, AcaoAuditoria acao, string autorNome, DateTimeOffset quando) =>
         RegistroAuditoria.Registrar(acao, ObjetoAuditoria.Usuario, AutorId, autorNome, AlvoId, alvoNome, "alvo@exemplo.com",
             ResultadoAuditoria.Sucesso, [], PerfilUsuario.Analista, TraceId, quando);
+
+    // Os objetos do Salesforce guardam só o idCrm no alvo, sem nome, e-mail nem perfil.
+    private static RegistroAuditoria RegistroSalesforce(
+        AcaoAuditoria acao, ObjetoAuditoria objeto, string? alvoId, string[] camposAlterados, DateTimeOffset quando) =>
+        RegistroAuditoria.Registrar(acao, objeto, AutorId, "Analista Teste", alvoId, null, null, ResultadoAuditoria.Sucesso, camposAlterados,
+            null, TraceId, quando);
 
     private static async Task GravarAsync(IAlbaHost host, IEnumerable<RegistroAuditoria> registros)
     {
@@ -109,6 +166,15 @@ public sealed class ListarRegistrosAuditoriaTests(Infraestrutura infraestrutura)
 
     private static IEnumerable<string?> Alvos(JsonElement pagina) =>
         pagina.GetProperty("itens").EnumerateArray().Select(item => item.GetProperty("alvoNome").GetString());
+
+    // Cada item como "acao|objeto|alvoId|alvoNome|alvoEmail|camposAlterados", com "null" no campo nulo do JSON.
+    private static IEnumerable<string> Resumos(JsonElement pagina) =>
+        pagina.GetProperty("itens").EnumerateArray().Select(item => string.Join('|',
+            Texto(item.GetProperty("acao")), Texto(item.GetProperty("objeto")), Texto(item.GetProperty("alvoId")),
+            Texto(item.GetProperty("alvoNome")), Texto(item.GetProperty("alvoEmail")),
+            string.Join(',', item.GetProperty("camposAlterados").EnumerateArray().Select(campo => campo.GetString()))));
+
+    private static string? Texto(JsonElement valor) => valor.ValueKind == JsonValueKind.Null ? "null" : valor.GetString();
 
     private static Task<IScenarioResult> ListarAsync(IAlbaHost host, string url, int status) =>
         host.Scenario(cenario =>

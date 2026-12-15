@@ -47,6 +47,8 @@ public sealed class ProblemDetailsExceptionHandler(
             Problema(TitulosErro.Conflito, CodigosErro.Concorrencia, DetalheDaConcorrencia)),
         BusinessRuleViolationException regra => (StatusCodes.Status422UnprocessableEntity,
             Problema(TitulosErro.RegraDeNegocioViolada, regra.Code, regra.Message)),
+        RejeitadoPeloCrmException rejeitado => (StatusCodes.Status422UnprocessableEntity,
+            Problema(TitulosErro.RecusadoPeloCrm, rejeitado.Codigo, rejeitado.Erros)),
         ServiceUnavailableException indisponivel => (StatusCodes.Status503ServiceUnavailable,
             Problema(TitulosErro.SistemaExternoIndisponivel, indisponivel.Codigo, indisponivel.Message)),
         _ => (StatusCodes.Status500InternalServerError,

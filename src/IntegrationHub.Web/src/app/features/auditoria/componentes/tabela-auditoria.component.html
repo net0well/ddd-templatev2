@@ -20,8 +20,8 @@
     <th mat-header-cell *matHeaderCellDef scope="col">Alvo</th>
     <td mat-cell *matCellDef="let linha" data-rotulo="Alvo">
       {{ linha.alvoNome }}
-      @if (linha.alvoEmail; as email) {
-        <span class="detalhe">{{ email }}</span>
+      @if (linha.alvoDetalhe; as detalhe) {
+        <span class="detalhe">{{ detalhe }}</span>
       }
     </td>
   </ng-container>

@@ -44,6 +44,7 @@ public sealed class InjecaoPorLifetimeTests
 
         verificadas.Select(tipo => tipo.FullName).ShouldContain("IntegrationHub.Persistence.Repositories.RegistroAuditoriaRepository");
         verificadas.Select(tipo => tipo.FullName).ShouldContain("IntegrationHub.Persistence.Queries.RegistroAuditoriaQueries");
+        verificadas.Select(tipo => tipo.FullName).ShouldContain("IntegrationHub.Connectors.Salesforce.Adapters.SalesforceLeadAdapter");
         semAMarca.ShouldBeEmpty();
     }
 

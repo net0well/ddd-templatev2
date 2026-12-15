@@ -8,5 +8,7 @@ public enum AcaoAuditoria
     Desativar,
     Reativar,
     RedefinirSenha,
-    Excluir
+    Excluir,
+    Atualizar,
+    Consultar
 }

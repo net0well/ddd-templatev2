@@ -29,6 +29,42 @@ public static class RegistrosAuditoriaTeste
         return linhas;
     }
 
+    // Cada linha como "acao|objeto|resultado|autor_id|autor_nome|alvo_id|alvo_nome|alvo_email|campos_alterados|perfil|trace_id",
+    // para os registros do Salesforce, que guardam o objeto.
+    public static async Task<List<string>> LinhasComObjetoAsync(IAlbaHost host)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var conexao = new NpgsqlConnection(Banco(host));
+        await conexao.OpenAsync(cancellationToken);
+        await using var comando = new NpgsqlCommand("""
+            SELECT concat_ws('|', acao, objeto, resultado, coalesce(autor_id, ''), autor_nome, coalesce(alvo_id, ''), coalesce(alvo_nome, ''),
+                             coalesce(alvo_email, ''), array_to_string(campos_alterados, ','), coalesce(perfil, ''), coalesce(trace_id, ''))
+            FROM integrationhub.registros_auditoria
+            ORDER BY quando, id
+            """, conexao);
+        await using var leitor = await comando.ExecuteReaderAsync(cancellationToken);
+        var linhas = new List<string>();
+        while (await leitor.ReadAsync(cancellationToken))
+            linhas.Add(leitor.GetString(0));
+
+        return linhas;
+    }
+
+    // O quando de cada registro, como o banco devolve, do mais antigo ao mais novo.
+    public static async Task<List<DateTimeOffset>> QuandosAsync(IAlbaHost host)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var conexao = new NpgsqlConnection(Banco(host));
+        await conexao.OpenAsync(cancellationToken);
+        await using var comando = new NpgsqlCommand("SELECT quando FROM integrationhub.registros_auditoria ORDER BY quando, id", conexao);
+        await using var leitor = await comando.ExecuteReaderAsync(cancellationToken);
+        var quandos = new List<DateTimeOffset>();
+        while (await leitor.ReadAsync(cancellationToken))
+            quandos.Add(leitor.GetFieldValue<DateTimeOffset>(0));
+
+        return quandos;
+    }
+
     // O texto de todas as colunas de todos os registros, para procurar um valor que não pode estar lá.
     public static async Task<string> TextoDeTodasAsColunasAsync(IAlbaHost host)
     {

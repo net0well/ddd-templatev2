@@ -5,6 +5,7 @@ public enum ErroExemplo
     NaoEncontrado,
     Conflito,
     RegraDeNegocio,
+    RejeitadoPeloCrm,
     Concorrencia,
     SistemaIndisponivel,
     Inesperado

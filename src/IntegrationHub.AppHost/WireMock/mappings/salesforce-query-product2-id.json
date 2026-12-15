@@ -1,0 +1,36 @@
+{
+  "priority": 2,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/services/data/v[0-9.]+/(query|queryAll)/?",
+    "queryParameters": {
+      "q": {
+        "matches": "SELECT Id, Name, ProductCode, Family, IsActive FROM Product2 WHERE Id = '01tgL00000WUBbYQAX'"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=UTF-8",
+      "Sforce-Limit-Info": "api-usage=18/15000"
+    },
+    "jsonBody": {
+      "totalSize": 1,
+      "done": true,
+      "records": [
+        {
+          "attributes": {
+            "type": "Product2",
+            "url": "/services/data/v68.0/sobjects/Product2/01tgL00000WUBbYQAX"
+          },
+          "Id": "01tgL00000WUBbYQAX",
+          "Name": "Produto Teste 04",
+          "ProductCode": "PT-04",
+          "Family": "Serviços",
+          "IsActive": false
+        }
+      ]
+    }
+  }
+}

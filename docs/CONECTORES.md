@@ -2,9 +2,10 @@
 
 Como o IntegrationHub conversa com o Salesforce. As decisões estão nos ADRs
 [0018](adr/0018-conectores-um-projeto-por-sistema.md), [0019](adr/0019-consultas-copia-local-ou-na-hora.md),
-[0020](adr/0020-sincronismo-incremental-por-systemmodstamp.md), [0021](adr/0021-atualizacoes-rest-e-bulk.md) e
-[0029](adr/0029-cache-do-token-do-salesforce.md). Os fatos sobre o Salesforce citados aqui foram conferidos na
-documentação oficial em 03/12/2026 ([seção 15](#15-referências)).
+[0020](adr/0020-sincronismo-incremental-por-systemmodstamp.md), [0021](adr/0021-atualizacoes-rest-e-bulk.md),
+[0029](adr/0029-cache-do-token-do-salesforce.md) e [0042](adr/0042-conector-salesforce-sincrono.md). Os fatos sobre o
+Salesforce citados aqui foram conferidos na documentação oficial em 03/12/2026 ([seção 16](#16-referências)) e na org de
+desenvolvimento ([seções 14](#14-pontos-validados-no-spike-da-fase-0) e [15](#15-pontos-validados-na-fase-2)).
 
 ## 1. Como o hub fala com o Salesforce
 
@@ -13,12 +14,15 @@ externo, mas ele continua atrás de ports: o núcleo não sabe que é o Salesfor
 
 | API do Salesforce | Caminho (a partir do domínio da org) | Usada para | Processo |
 |---|---|---|---|
-| OAuth 2.0 client credentials | `POST /services/oauth2/token` | Obter o token de acesso | Api e Jobs |
+| OAuth 2.0 client credentials | `POST /services/oauth2/token` | Obter o token de acesso | Api (o Jobs a partir da Fase 3) |
 | REST: consulta SOQL | `GET /services/data/v68.0/query?q=...` | Consultas na hora (leads, casos, produtos e preços) | Api |
-| REST: consulta com excluídos | `GET /services/data/v68.0/queryAll?q=...` | Leitura incremental do sincronismo | Jobs |
+| REST: consulta com excluídos | `GET /services/data/v68.0/queryAll?q=...` | Leitura incremental do sincronismo (Fase 3) | Jobs |
 | REST: registro | `PATCH /services/data/v68.0/sobjects/{Objeto}/{id}` | Atualização imediata de um registro | Api |
-| REST: sObject Collections | `PATCH /services/data/v68.0/composite/sobjects` | Lote de `atualizacoes-em-lote` (até 2.000 registros, 200 por chamada) | Jobs |
-| Bulk API 2.0 (ingest) | `/services/data/v68.0/jobs/ingest/...` | Lote de `atualizacoes-em-massa` (até 10.000 registros) | Jobs |
+| REST: sObject Collections | `PATCH /services/data/v68.0/composite/sobjects` | Lote de `atualizacoes-em-lote` (até 2.000 registros, 200 por chamada; Fase 4) | Jobs |
+| Bulk API 2.0 (ingest) | `/services/data/v68.0/jobs/ingest/...` | Lote de `atualizacoes-em-massa` (até 10.000 registros; Fase 4) | Jobs |
+
+- **Hoje:** a Api faz as consultas na hora e a atualização imediata; a leitura incremental e os lotes entram nas Fases 3
+  e 4.
 
 - **Versão da API:** fica na configuração (`VersaoApi`). A **v68.0** corresponde ao Winter '27 (outubro de 2026).
 - **Versão fixa:** o Salesforce oferece o atalho `/services/data/latest`, mas o hub fixa a versão, para uma atualização
@@ -38,9 +42,9 @@ externo, mas ele continua atrás de ports: o núcleo não sabe que é o Salesfor
   não é aceito nesse fluxo (responde 400 `invalid_grant`, "request not supported on this domain").
 - **Resposta:** `access_token`, `instance_url`, `id`, `token_type`, `scope`, `issued_at` e `signature`. **Não tem
   `expires_in` nem refresh token.**
-- **Mesmo token enquanto a sessão vale:** pedir o token de novo devolve o **mesmo** `access_token`. A Api e o Jobs, cada
-  um com o seu cache, usam a mesma sessão do usuário de integração; se ela expira ou é revogada, os dois recebem 401 e
-  renovam.
+- **Mesmo token enquanto a sessão vale:** pedir o token de novo devolve o **mesmo** `access_token`. Cada processo que
+  registra o conector (hoje só a Api; o Jobs a partir da Fase 3) tem o seu cache e usa a mesma sessão do usuário de
+  integração; se ela expira ou é revogada, cada um recebe 401 e renova.
 - **Validade:** o token vale pelo tempo de sessão definido, nesta ordem, na política do app, no perfil do usuário ou nas
   configurações de sessão da org (padrão de 2 horas, configurável de 15 minutos a 24 horas). A validade é **renovada a
   cada uso** (cada chamada zera o tempo de inatividade): com o limite de 15 min, um token parado 16 min recebe 401
@@ -55,19 +59,21 @@ Pedir um token novo a cada chamada desperdiçaria tempo e chamadas. O token fica
 **HybridCache**:
 
 ```
-SalesforceClient ─► SalesforceAutenticacaoHandler ─► token no cache? ── sim ─► chama a API com Bearer
-                                                         │ não
-                                                         └─► pede um token (uma vez só, mesmo com várias chamadas simultâneas)
-                                                             e guarda por DuracaoDoToken (50 min)
-resposta 401 ─► descarta o token do cache, pede outro e repete a chamada uma vez
+SalesforceClient ─► SalesforceIndisponivelHandler ─► SalesforceAutenticacaoHandler ─► token no cache? ── sim ─► Bearer
+                                                                                          │ não
+                                                                                          └─► pede um token pelo cliente
+                                                                                              salesforce-token (uma vez só,
+                                                                                              mesmo com chamadas simultâneas)
+                                                                                              e guarda por DuracaoDoToken
+resposta 401 ─► Warning, descarta o token do cache, pede outro e repete a chamada uma vez, com uma cópia da requisição
 ```
 
 | Regra | Por quê |
 |---|---|
 | **Validade no cache configurável** (`DuracaoDoToken`, padrão 50 min) | Sem `expires_in`, o hub usa um tempo menor que a sessão da org. Se a org usar sessão mais curta, reduza o valor |
-| **401 renova uma vez** | Cobre sessão encerrada antes do previsto (secret trocado, sessão revogada, política mais curta). Um segundo 401 vira erro: é problema de credencial ou permissão |
+| **401 renova uma vez** | Cobre sessão encerrada antes do previsto (secret trocado, sessão revogada, sessão ociosa, política mais curta). Um segundo 401 vira erro (500): é problema de credencial ou permissão |
 | **HybridCache, não `IMemoryCache`** | Protege contra a "corrida": dez chamadas simultâneas com o cache vazio fazem um único pedido de token |
-| **Cache por processo** | A Api e o Jobs (e cada réplica) têm o seu cache, com o mesmo token enquanto a sessão vale. O HybridCache usa sozinho qualquer `IDistributedCache` registrado (Redis, por exemplo), então a entrada do token leva `DisableDistributedCache`: ele nunca sai da memória do processo |
+| **Cache por processo** | Cada processo (e cada réplica) tem o seu cache, com o mesmo token enquanto a sessão vale. O HybridCache usa sozinho qualquer `IDistributedCache` registrado (Redis, por exemplo), então a entrada do token leva `DisableDistributedCache`: ele nunca sai da memória do processo |
 | **Nunca no log** | O token e o `client_secret` não aparecem em log, trace nem mensagem de erro |
 
 ```csharp
@@ -76,10 +82,13 @@ namespace IntegrationHub.Connectors.Salesforce.Authentication;
 public sealed class SalesforceTokenProvider(
     IHttpClientFactory fabricaHttp,
     HybridCache cache,
-    IOptions<SalesforceOptions> opcoes) : ISalesforceTokenProvider, IInjectSingleton
+    IOptions<SalesforceOptions> opcoes,
+    IIntegrationHubMetrics metricas,
+    ILogger<SalesforceTokenProvider> logger) : ISalesforceTokenProvider, IInjectSingleton
 {
     private const string ChaveCache = "salesforce:token";
 
+    // Chamadas simultâneas com o cache vazio esperam o mesmo pedido de token.
     public ValueTask<string> ObterAsync(CancellationToken cancellationToken) =>
         cache.GetOrCreateAsync(
             ChaveCache,
@@ -99,18 +108,28 @@ public sealed class SalesforceTokenProvider(
     private async ValueTask<string> PedirTokenAsync(CancellationToken cancellationToken)
     {
         var cliente = fabricaHttp.CreateClient(SalesforceOptions.ClienteDeToken);
-        var formulario = new FormUrlEncodedContent(new Dictionary<string, string>
+        using var formulario = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "client_credentials",
             ["client_id"] = opcoes.Value.ClientId,
             ["client_secret"] = opcoes.Value.ClientSecret
         });
 
-        var resposta = await cliente.PostAsync("services/oauth2/token", formulario, cancellationToken);
-        resposta.EnsureSuccessStatusCode();
+        metricas.RegistrarTokenSalesforce();
+        using var resposta = await cliente.PostAsync("services/oauth2/token", formulario, cancellationToken);
+
+        // Erro de servidor é o Salesforce indisponível; outra resposta fora de 2xx é a credencial recusada. O corpo fica de fora.
+        if ((int)resposta.StatusCode >= 500)
+            resposta.EnsureSuccessStatusCode();
+        if (!resposta.IsSuccessStatusCode)
+            throw new InvalidOperationException($"O Salesforce recusou a credencial do conector (status {(int)resposta.StatusCode}).");
 
         var token = await resposta.Content.ReadFromJsonAsync<TokenResposta>(cancellationToken);
-        return token?.AccessToken ?? throw new InvalidOperationException("O Salesforce não devolveu o token de acesso.");
+        if (token?.AccessToken is not { Length: > 0 } accessToken)
+            throw new InvalidOperationException("O Salesforce não devolveu o token de acesso.");
+
+        logger.LogInformation("Token do Salesforce obtido.");
+        return accessToken;
     }
 }
 ```
@@ -118,7 +137,7 @@ public sealed class SalesforceTokenProvider(
 ```csharp
 namespace IntegrationHub.Connectors.Salesforce.Authentication;
 
-public sealed class SalesforceAutenticacaoHandler(ISalesforceTokenProvider tokens) : DelegatingHandler
+public sealed class SalesforceAutenticacaoHandler(ISalesforceTokenProvider tokens, ILogger<SalesforceAutenticacaoHandler> logger) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -126,10 +145,13 @@ public sealed class SalesforceAutenticacaoHandler(ISalesforceTokenProvider token
         if (resposta.StatusCode != HttpStatusCode.Unauthorized)
             return resposta;
 
-        // Sessão encerrada antes do previsto: descarta o token do cache e repete uma vez com um novo.
+        // Token recusado antes do previsto (sessão encerrada ou ociosa): descarta o do cache e repete uma vez com um novo.
         resposta.Dispose();
+        logger.LogWarning("O Salesforce recusou o token (401); o conector pede outro e repete a chamada.");
         await tokens.DescartarAsync(cancellationToken);
-        return await EnviarComTokenAsync(request, cancellationToken);
+        var copia = await CopiarAsync(request, cancellationToken);
+
+        return await EnviarComTokenAsync(copia, cancellationToken);
     }
 
     private async Task<HttpResponseMessage> EnviarComTokenAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -137,52 +159,101 @@ public sealed class SalesforceAutenticacaoHandler(ISalesforceTokenProvider token
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await tokens.ObterAsync(cancellationToken));
         return await base.SendAsync(request, cancellationToken);
     }
+
+    // A repetição sai numa requisição nova, com os mesmos cabeçalhos, opções e corpo da primeira.
+    private static async Task<HttpRequestMessage> CopiarAsync(HttpRequestMessage original, CancellationToken cancellationToken)
+    {
+        var copia = new HttpRequestMessage(original.Method, original.RequestUri)
+        {
+            Version = original.Version,
+            VersionPolicy = original.VersionPolicy
+        };
+        foreach (var cabecalho in original.Headers)
+            copia.Headers.TryAddWithoutValidation(cabecalho.Key, cabecalho.Value);
+        foreach (var opcao in original.Options)
+            copia.Options.Set(new HttpRequestOptionsKey<object?>(opcao.Key), opcao.Value);
+
+        if (original.Content is not null)
+        {
+            copia.Content = new ByteArrayContent(await original.Content.ReadAsByteArrayAsync(cancellationToken));
+            foreach (var cabecalho in original.Content.Headers)
+                copia.Content.Headers.TryAddWithoutValidation(cabecalho.Key, cabecalho.Value);
+        }
+
+        return copia;
+    }
 }
 ```
 
-- **Token num cliente separado:** o pedido do token usa um `HttpClient` nomeado próprio, sem o handler de autenticação.
-  O provedor é singleton, então pede o cliente à `IHttpClientFactory` a cada uso, em vez de guardar um (recomendação da
-  Microsoft para singletons).
-- **Repetir a mesma requisição** dentro do handler funciona porque o conteúdo enviado é sempre texto em memória (JSON ou
-  CSV).
+- **Token num cliente separado** (`salesforce-token`): sem o handler de autenticação, com a mesma resiliência do
+  `SalesforceClient` (10 s por tentativa e 30 s no total; por ser `POST`, não repete). O provedor é singleton, então pede
+  o cliente à `IHttpClientFactory` a cada uso, em vez de guardar um (recomendação da Microsoft para singletons).
+- **Respostas do pedido de token:**
+
+  | Resposta | O que o provedor faz | Resposta da Api |
+  |---|---|---|
+  | 2xx com `access_token` | Guarda o token e registra `Information` "Token do Salesforce obtido.", sem o token | (segue a chamada) |
+  | Erro de servidor (≥ 500) | `EnsureSuccessStatusCode()`: a `HttpRequestException` chega ao `SalesforceIndisponivelHandler` | 503 `comum.salesforce_indisponivel` |
+  | Outra fora de 2xx (credencial errada, app sem o fluxo) | `InvalidOperationException("O Salesforce recusou a credencial do conector (status N).")`, sem o corpo | 500 e `Error` no log |
+  | 2xx sem `access_token` | `InvalidOperationException("O Salesforce não devolveu o token de acesso.")` | 500 |
+  | Conexão recusada ou tempo esgotado | A exceção chega ao `SalesforceIndisponivelHandler` | 503 |
+
+  Cada pedido soma 1 na métrica `integrationhub.salesforce.tokens`. Nem o token nem o `client_secret` aparecem em log ou
+  exceção.
+- **Repetição depois do 401:** o handler registra um `Warning` (sem o token), descarta o token do cache, pede outro e
+  manda uma **cópia** da requisição, com os mesmos cabeçalhos, opções e corpo (o do `PATCH` também), porque a original já
+  foi enviada. Um segundo 401 volta como resposta, e o `SalesforceClient` o traduz em 500.
 - **`DelegatingHandler` é transient** e roda num escopo de DI próprio, não no da requisição.
 
 ## 3. Ports
 
 | Port | Métodos | Implementado por |
 |---|---|---|
-| `ICrmContaPort` | `ListarAlteradasAsync(desde, depoisDoIdCrm, limite)` → `IReadOnlyList<DadosConta>`; `AtualizarAsync(idCrm, campos)` → `ResultadoAtualizacaoRegistroDto` | `SalesforceContaAdapter` |
-| `ICrmContatoPort`, `ICrmOportunidadePort` | Os mesmos dois métodos, com `DadosContato`/`CamposContatoDto` e `DadosOportunidade`/`CamposOportunidadeDto` | `SalesforceContatoAdapter`, `SalesforceOportunidadeAdapter` |
-| `ICrmLeadPort` | `ListarAsync(nome, status, pular, quantidade)`, `ObterAsync(idCrm)` | `SalesforceLeadAdapter` |
-| `ICrmCasoPort` | `ListarAsync(contaIdCrm, status, pular, quantidade)`, `ObterAsync(idCrm)` | `SalesforceCasoAdapter` |
-| `ICrmProdutoPort` | `ListarAsync(nome, ativo, pular, quantidade)`, `ObterAsync(idCrm)`, `ListarPrecosAsync(produtoIdCrm)` | `SalesforceProdutoAdapter` |
-| `ICrmAtualizacaoEmLotePort` | `AtualizarPorCollectionsAsync(objeto, conteudo)`; `CriarJobAsync(objeto)`, `EnviarCsvAsync(jobIdCrm, conteudo)`, `FecharJobAsync(jobIdCrm)`, `AbortarJobAsync(jobIdCrm)`, `ObterSituacaoAsync(jobIdCrm)`, `ObterFalhasAsync(jobIdCrm)`, `ObterNaoProcessadosAsync(jobIdCrm)` | `SalesforceAtualizacaoEmLoteAdapter` |
-| `IFormatadorAtualizacaoEmLote` | `GerarConteudo(registros, via)` (uma sobrecarga por objeto, sem chamada externa) | `SalesforceFormatadorAtualizacaoEmLote` |
+| `ICrmLeadPort` | `ListarAsync(nome, status, pular, quantidade)` → `IReadOnlyList<LeadDto>`; `ObterAsync(idCrm)` → `LeadDto?` | `SalesforceLeadAdapter` |
+| `ICrmCasoPort` | `ListarAsync(contaIdCrm, status, pular, quantidade)` → `IReadOnlyList<CasoDto>`; `ObterAsync(idCrm)` → `CasoDto?` | `SalesforceCasoAdapter` |
+| `ICrmProdutoPort` | `ListarAsync(nome, ativo, pular, quantidade)`, `ObterAsync(idCrm)`; `ListarPrecosAsync(produtoIdCrm)` → `IReadOnlyList<PrecoProdutoDto>?` (nulo quando o produto não existe; vazio quando não tem preço ativo em catálogo ativo) | `SalesforceProdutoAdapter` |
+| `ICrmContaPort` | `AtualizarAsync(idCrm, campos)` → `ResultadoAtualizacaoRegistroDto` | `SalesforceContaAdapter` |
+| `ICrmContatoPort`, `ICrmOportunidadePort` | O mesmo `AtualizarAsync`, com `CamposContatoDto` e `CamposOportunidadeDto` | `SalesforceContatoAdapter`, `SalesforceOportunidadeAdapter` |
+
+Todos os métodos recebem o `CancellationToken`. O que as Fases 3 e 4 acrescentam:
+
+| Port | O que entra | Fase |
+|---|---|---|
+| `ICrmContaPort`, `ICrmContatoPort`, `ICrmOportunidadePort` | `ListarAlteradasAsync(desde, depoisDoIdCrm, limite)` → `IReadOnlyList<Dados<Objeto>>` (leitura incremental com `queryAll`) | Fase 3 |
+| `ICrmAtualizacaoEmLotePort` | `AtualizarPorCollectionsAsync(objeto, conteudo)`; `CriarJobAsync(objeto)`, `EnviarCsvAsync(jobIdCrm, conteudo)`, `FecharJobAsync(jobIdCrm)`, `AbortarJobAsync(jobIdCrm)`, `ObterSituacaoAsync(jobIdCrm)`, `ObterFalhasAsync(jobIdCrm)`, `ObterNaoProcessadosAsync(jobIdCrm)` (sObject Collections e Bulk API 2.0) | Fase 4 |
+| `IFormatadorAtualizacaoEmLote` | `GerarConteudo(registros, via)` (uma sobrecarga por objeto, sem chamada externa) | Fase 4 |
 
 - **Tipos:**
-  - o que vira entidade sai como record do domínio (`DadosConta`, `FalhaAtualizacao`);
-  - o que só é exibido sai como DTO do hub (`LeadDto`, `ProdutoDto`);
+  - o que só é exibido sai como DTO do hub (`LeadDto`, `ProdutoDto`); o que vira entidade sairá como record do domínio
+    (`DadosConta`, `FalhaAtualizacao`);
   - nada do formato do Salesforce sai do conector.
-- **Leitura:** devolve `null` quando o registro não existe.
-- **Recusa do Salesforce** (registro inexistente, validation rule) é resultado: `ResultadoAtualizacaoRegistroDto`,
-  `ResultadoCriacaoJobDto` ou `FalhaAtualizacao`.
-- **Falha técnica** (rede, timeout, 5xx, cota estourada) é exceção.
+- **Leitura:** devolve `null` quando o registro não existe (inclusive o id de outro objeto).
+- **Recusa do Salesforce** (registro inexistente, validation rule) é resultado: `ResultadoAtualizacaoRegistroDto` (e,
+  nos lotes, `ResultadoCriacaoJobDto` ou `FalhaAtualizacao`).
+- **Falha técnica** (rede, tempo esgotado, erro de servidor, cota estourada) é exceção.
 
 ## 4. Estrutura e registro
 
 ```
 IntegrationHub.Connectors.Salesforce/
-├─ Adapters/        um adapter por port (IInjectScoped), mais o formatador (IInjectSingleton)
-├─ Authentication/  ISalesforceTokenProvider · SalesforceTokenProvider · SalesforceAutenticacaoHandler
+├─ Adapters/        um adapter por port (IInjectScoped): Lead, Caso, Produto, Conta, Contato e Oportunidade
+├─ Authentication/  ISalesforceTokenProvider · SalesforceTokenProvider (IInjectSingleton) · SalesforceAutenticacaoHandler
 ├─ Http/
-│  ├─ SalesforceClient.cs          (HttpClient tipado: query, queryAll, sobjects, composite/sobjects e Bulk API)
-│  └─ SalesforceUsoDaApiHandler.cs (lê o header Sforce-Limit-Info e atualiza a métrica de uso da API)
+│  ├─ SalesforceClient.cs               (HttpClient tipado: query e sobjects, e a tradução das respostas)
+│  ├─ SalesforceIndisponivelHandler.cs  (erro de servidor, 429, conexão, tempo, circuito e cota esgotada viram 503)
+│  └─ SalesforceUsoApiHandler.cs        (lê o header Sforce-Limit-Info e atualiza as métricas de uso da API)
 ├─ Options/         SalesforceOptions.cs
-├─ Helpers/         SoqlHelper.cs  (escape de valores, formato de datas e filtro da leitura incremental)
-├─ ExternalModels/  formato JSON do Salesforce (AccountRegistro, RespostaConsulta<T>, ResultadoColecao, JobIngest...)
-├─ Mappers/         ContaMapper · ContatoMapper · OportunidadeMapper · LeadMapper · ... · CsvMapper · ColecaoMapper
-└─ DependencyInjection.cs       (AddSalesforceConnector)
+├─ Helpers/         SoqlHelper.cs (escape dos valores) · DataHoraHelper.cs (datas do Salesforce, com +0000)
+├─ ExternalModels/  formato JSON do Salesforce (RespostaConsulta<T>, LeadRegistro, CaseRegistro, Product2Registro,
+│                   PricebookEntryRegistro, AccountCampos, ContactCampos, OpportunityCampos, ErroSalesforce, TokenResposta)
+├─ Mappers/         LeadMapper · CasoMapper · ProdutoMapper · ContaMapper · ContatoMapper · OportunidadeMapper
+└─ DependencyInjection.cs       (AddSalesforceConnector(configuracao))
 ```
+
+| O que entra depois | Fase |
+|---|---|
+| `ListarAlteradasAsync` nos adapters de conta, contato e oportunidade, com o `queryAll` no `SalesforceClient` e o `DataHora` no `SoqlHelper` | Fase 3 |
+| Adapter e formatador dos lotes (sObject Collections e Bulk API 2.0) e o CsvHelper | Fase 4 |
 
 ```csharp
 namespace IntegrationHub.Connectors.Salesforce;
@@ -192,59 +263,109 @@ public static class DependencyInjection
     public static IServiceCollection AddSalesforceConnector(this IServiceCollection services, IConfiguration configuracao)
     {
         services.AddOptions<SalesforceOptions>()
-            .Bind(configuracao.GetSection("Conectores:Salesforce"))
+            .Bind(configuracao.GetSection(SalesforceOptions.Secao))
             .ValidateDataAnnotations()
+            .Validate<IHostEnvironment>((opcoes, ambiente) => ambiente.IsDevelopment() || EhHttps(opcoes.UrlDoDominio),
+                $"{SalesforceOptions.Secao}:{nameof(SalesforceOptions.UrlDoDominio)} deve usar https fora do Development.")
             .ValidateOnStart();
 
         services.AddHybridCache();
+        services.AddTransient<SalesforceIndisponivelHandler>();
         services.AddTransient<SalesforceAutenticacaoHandler>();
-        services.AddTransient<SalesforceUsoDaApiHandler>();
+        services.AddTransient<SalesforceUsoApiHandler>();
 
-        services.AddHttpClient(SalesforceOptions.ClienteDeToken, ConfigurarEndereco);
+        // O pedido do token sai sem o handler de autenticação, mas com os mesmos limites de tempo.
+        services.AddHttpClient(SalesforceOptions.ClienteDeToken, (provedor, cliente) => cliente.BaseAddress = EnderecoRaiz(Opcoes(provedor)))
+            .AddStandardResilienceHandler(ConfigurarResiliencia);
 
-        services.AddHttpClient<SalesforceClient>(ConfigurarEndereco)
+        // De fora para dentro: indisponibilidade, autenticação, uso da API e resiliência.
+        services.AddHttpClient<SalesforceClient>((provedor, cliente) =>
+                cliente.BaseAddress = new Uri(EnderecoRaiz(Opcoes(provedor)), $"services/data/{Opcoes(provedor).VersaoApi}/"))
+            .AddHttpMessageHandler<SalesforceIndisponivelHandler>()
             .AddHttpMessageHandler<SalesforceAutenticacaoHandler>()
-            .AddHttpMessageHandler<SalesforceUsoDaApiHandler>()
-            .AddStandardResilienceHandler(resiliencia =>
-            {
-                resiliencia.Retry.MaxRetryAttempts = 2;
-                resiliencia.Retry.DisableForUnsafeHttpMethods();
-                resiliencia.AttemptTimeout.Timeout = TimeSpan.FromSeconds(30);
-                resiliencia.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(90);
-            });
+            .AddHttpMessageHandler<SalesforceUsoApiHandler>()
+            .AddStandardResilienceHandler(ConfigurarResiliencia);
 
-        services.AddInjectableServices(typeof(DependencyInjection).Assembly);
-
-        return services;
+        return services.AddInjectableServices(typeof(DependencyInjection).Assembly);
     }
 
-    private static void ConfigurarEndereco(IServiceProvider provedor, HttpClient cliente) =>
-        cliente.BaseAddress = new Uri(provedor.GetRequiredService<IOptions<SalesforceOptions>>().Value.UrlDoDominio);
+    // Só o GET é repetido: o PATCH e o pedido de token nunca vão duas vezes ao Salesforce.
+    private static void ConfigurarResiliencia(HttpStandardResilienceOptions resiliencia)
+    {
+        resiliencia.Retry.MaxRetryAttempts = 2;
+        resiliencia.Retry.DisableForUnsafeHttpMethods();
+        resiliencia.AttemptTimeout.Timeout = TimeSpan.FromSeconds(10);
+        resiliencia.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(30);
+    }
+
+    private static SalesforceOptions Opcoes(IServiceProvider provedor) => provedor.GetRequiredService<IOptions<SalesforceOptions>>().Value;
+
+    private static Uri EnderecoRaiz(SalesforceOptions opcoes) => new($"{opcoes.UrlDoDominio.TrimEnd('/')}/");
+
+    private static bool EhHttps(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
 }
 ```
 
 ```json
 "Conectores": {
   "Salesforce": {
-    "UrlDoDominio": "https://minhaempresa.my.salesforce.com/",
     "VersaoApi": "v68.0",
     "DuracaoDoToken": "00:50:00"
   }
 }
 ```
 
-- **Segredos:** `ClientId` e `ClientSecret` ficam na mesma seção, mas **não** no `appsettings`. Vêm de User Secrets no
-  dev e do cofre de segredos nos outros ambientes ([seção 12](#12-segredos-e-dados-pessoais)).
+- **Registro só na Api:** `AddSalesforceConnector(builder.Configuration)`, no `DependencyInjection.cs` da Api, que também
+  põe os seis `ICrm*Port` no `AlwaysUseServiceLocationFor` do Wolverine e a `AddMeter(IntegrationHubMetrics.Nome)` na
+  telemetria. O Jobs mantém a referência ao projeto e volta a registrar o conector na Fase 3, quando o primeiro job usar o
+  Salesforce: a validação na subida exigiria as credenciais num processo que não fala com ele.
+- **Opções** (`SalesforceOptions`, seção `Conectores:Salesforce`, validadas na subida): `UrlDoDominio` (obrigatória, URL
+  absoluta `http` ou `https`; `https` fora do `Development`), `VersaoApi` (formato `v68.0`), `ClientId` e `ClientSecret`
+  (obrigatórios, sem padrão) e `DuracaoDoToken` (de 1 min a 23 h, padrão 50 min). A mensagem de cada falha cita a chave
+  inteira ("Informe Conectores:Salesforce:ClientSecret."), nunca o valor, e a Api não sobe.
+- **Segredos:** `UrlDoDominio`, `ClientId` e `ClientSecret` ficam fora do `appsettings`. Vêm de User Secrets (ou do
+  AppHost, no modo WireMock) no dev e do cofre de segredos nos outros ambientes ([seção 12](#12-segredos-e-dados-pessoais)).
+- **Pipeline, de fora para dentro:** `SalesforceIndisponivelHandler` → `SalesforceAutenticacaoHandler` →
+  `SalesforceUsoApiHandler` → resiliência. A falha do pedido de token (erro de servidor, conexão, tempo) acontece dentro
+  do handler de autenticação e chega ao de indisponibilidade como exceção, então vira o mesmo 503.
+- **Tempos:** 10 s por tentativa e 30 s no total, nos dois clientes, com o disjuntor padrão da biblioteca. Só o `GET`
+  repete, até 2 vezes (erro de servidor, 408, 429 ou tempo esgotado); o `PATCH` e o pedido de token, não. Com o 401, a
+  segunda chamada passa de novo pela resiliência: no pior caso, duas janelas de 30 s mais o pedido do token.
 - **Resiliência padrão da Microsoft:** sem configuração, o `AddStandardResilienceHandler` repete **todos** os métodos,
   inclusive `POST` e `PATCH`. Por isso o `DisableForUnsafeHttpMethods()` é obrigatório.
+- **`SalesforceIndisponivelHandler`:** a `HttpRequestException` (conexão recusada, erro de servidor no token) e a
+  `ExecutionRejectedException` do Polly (tempo da tentativa ou total, circuito aberto) viram `Warning` com o método e o
+  tipo da exceção; a resposta ≥ 500 ou 429, `Warning` com o status e o método; o 403 com o `errorCode`
+  `REQUEST_LIMIT_EXCEEDED`, `Warning` "O Salesforce recusou por limite de uso da API (REQUEST_LIMIT_EXCEEDED)." (o corpo é
+  lido em bytes, e o outro 403 volta legível para o cliente). Todos viram
+  `ServiceUnavailableException("comum.salesforce_indisponivel", "Não foi possível falar com o Salesforce. Tente de novo em
+  alguns minutos.")`. O cancelamento de quem chamou passa sem mudança, e o log nunca leva corpo, SOQL nem endereço.
+- **`SalesforceUsoApiHandler`:** lê o `api-usage=N/M` do `Sforce-Limit-Info` (sozinho ou com outros limites, separados
+  por `;`) e publica `N` e `M` nas métricas; a resposta sem o cabeçalho (como o 401) ou com outro formato não muda nada.
+
+**Tradução no `SalesforceClient`** (o corpo nunca vai para exceção nem log; da recusa de uma consulta, só o código):
+
+| Chamada | Resposta do Salesforce | No conector | Resposta da Api |
+|---|---|---|---|
+| Consulta | 200 | Os registros (`records`) | 200 |
+| Consulta | 400 (`INVALID_FIELD`, `NUMBER_OUTSIDE_VALID_RANGE`...) | `InvalidOperationException("O Salesforce recusou a consulta (CODIGO).")` | 500 e `Error` |
+| Consulta ou `PATCH` | 401 depois da renovação | `InvalidOperationException("O Salesforce recusou o token do conector depois de renová-lo.")` | 500 e `Error` |
+| Consulta ou `PATCH` | 403 que não é de cota | `InvalidOperationException("O Salesforce negou a chamada (CODIGO).")` | 500 e `Error` |
+| `PATCH` | 2xx (204) | `ResultadoAtualizacaoRegistroDto.Atualizado` | 204 |
+| `PATCH` | 404 (`NOT_FOUND`, `ENTITY_IS_DELETED`, `INVALID_CROSS_REFERENCE_KEY`) | `NaoEncontrado`, pelo status | 404 do assunto |
+| `PATCH` | 400 | `Recusado("CODIGO: mensagem; CODIGO: mensagem")` | 422 `comum.rejeitado_pelo_crm` |
+| Qualquer | Erro de servidor, 429, conexão, tempo, circuito ou 403 de cota | `ServiceUnavailableException` (handler de fora) | 503 e `Warning` |
+| Qualquer | Outro status | `InvalidOperationException` com o status | 500 |
 
 ## 5. Consultas na hora (SOQL)
 
-Leads, casos e produtos/preços são consultados com SOQL a cada requisição.
+Leads, casos e produtos/preços são consultados com SOQL a cada requisição, uma chamada por rota, sem `COUNT()`.
 
 ```csharp
 namespace IntegrationHub.Connectors.Salesforce.Adapters;
 
+// Campos, filtros e ordem fixos; os valores de quem chama só entram pelo SoqlHelper.
 public sealed class SalesforceLeadAdapter(SalesforceClient cliente) : ICrmLeadPort, IInjectScoped
 {
     private const string Campos = "Id, Name, Company, Email, Phone, Status, LeadSource, CreatedDate";
@@ -258,7 +379,7 @@ public sealed class SalesforceLeadAdapter(SalesforceClient cliente) : ICrmLeadPo
         if (!string.IsNullOrWhiteSpace(status))
             filtros.Add($"Status = {SoqlHelper.Texto(status)}");
 
-        var onde = filtros.Count == 0 ? "" : $" WHERE {string.Join(" AND ", filtros)}";
+        var onde = filtros.Count == 0 ? string.Empty : $" WHERE {string.Join(" AND ", filtros)}";
         var soql = $"SELECT {Campos} FROM Lead{onde} ORDER BY Name, Id LIMIT {quantidade} OFFSET {pular}";
 
         var registros = await cliente.ConsultarAsync<LeadRegistro>(soql, cancellationToken);
@@ -268,44 +389,44 @@ public sealed class SalesforceLeadAdapter(SalesforceClient cliente) : ICrmLeadPo
     public async Task<LeadDto?> ObterAsync(string idCrm, CancellationToken cancellationToken)
     {
         var soql = $"SELECT {Campos} FROM Lead WHERE Id = {SoqlHelper.Texto(idCrm)}";
+
         var registros = await cliente.ConsultarAsync<LeadRegistro>(soql, cancellationToken);
         return registros.Select(LeadMapper.ParaDto).FirstOrDefault();
     }
 }
 ```
 
+| Adapter | SOQL (os valores entram pelo `SoqlHelper`) |
+|---|---|
+| `SalesforceLeadAdapter` | `SELECT Id, Name, Company, Email, Phone, Status, LeadSource, CreatedDate FROM Lead [WHERE Name LIKE '<nome>%' AND Status = '<status>'] ORDER BY Name, Id LIMIT <q> OFFSET <p>`; um lead: `... WHERE Id = '<idCrm>'` |
+| `SalesforceCasoAdapter` | `SELECT Id, CaseNumber, Subject, Status, Priority, Origin, AccountId, CreatedDate, ClosedDate FROM Case [WHERE AccountId = '<contaIdCrm>' AND Status = '<status>'] ORDER BY CreatedDate DESC, Id DESC LIMIT <q> OFFSET <p>`; nunca a `Description` |
+| `SalesforceProdutoAdapter` | `SELECT Id, Name, ProductCode, Family, IsActive FROM Product2 [WHERE Name LIKE '<nome>%' AND IsActive = true] ORDER BY Name, Id LIMIT <q> OFFSET <p>` |
+| `SalesforceProdutoAdapter` (preços) | `SELECT Id, (SELECT Id, Pricebook2.Name, UnitPrice, IsActive FROM PricebookEntries WHERE IsActive = true AND Pricebook2.IsActive = true ORDER BY Pricebook2.Name, Id) FROM Product2 WHERE Id = '<idCrm>'`: o produto e os preços numa chamada só; zero registros é produto inexistente (`null`), e `PricebookEntries` nulo é lista vazia |
+
 **Segurança do SOQL** (o SOQL é montado como texto, então estas regras são obrigatórias):
 
 | Regra | Como |
 |---|---|
 | **Campos fixos** | A lista de campos e a ordenação são constantes do adapter. O cliente da API nunca escolhe campo |
-| **Filtros fixos** | Só os filtros que o endpoint oferece (`nome`, `status`...), cada um com o seu operador |
-| **Valores sempre escapados** | Todo valor do usuário passa por `SoqlHelper.Texto` ou `SoqlHelper.ComecaCom` |
-| **IDs validados antes** | O validator exige 18 caracteres alfanuméricos; mesmo assim o ID passa por `SoqlHelper.Texto` |
-| **Números e datas formatados pelo hub** | `LIMIT`, `OFFSET` e datas vêm de `int` e `DateTimeOffset`, nunca de texto do usuário |
+| **Filtros fixos** | Só os filtros que o endpoint oferece (`nome`, `status`, `contaIdCrm`, `ativo`), cada um com o seu operador; filtro vazio ou só com espaços é ignorado |
+| **Valores sempre escapados** | Todo valor do usuário passa por `SoqlHelper.Texto` ou `SoqlHelper.ComecaCom`; o booleano, por `SoqlHelper.Booleano` |
+| **IDs validados antes** | O validator exige exatamente 18 letras ou dígitos; mesmo assim o ID passa por `SoqlHelper.Texto` |
+| **Números formatados pelo hub** | `LIMIT` e `OFFSET` vêm de `int` calculados pelo handler (`tamanhoPagina + 1` e `(pagina − 1) × tamanhoPagina`), nunca de texto do usuário |
 
 ```csharp
 namespace IntegrationHub.Connectors.Salesforce.Helpers;
 
-internal static class SoqlHelper
+// Todo valor que vem de quem chama entra no SOQL por aqui, entre aspas e escapado.
+public static class SoqlHelper
 {
     public static string Texto(string valor) => $"'{Escapar(valor)}'";
 
-    // No LIKE, % e _ digitados pelo usuário também precisam virar literais.
+    // No LIKE, % e _ digitados por quem chama também viram texto.
     public static string ComecaCom(string valor) => $"'{Escapar(valor).Replace("%", "\\%").Replace("_", "\\_")}%'";
 
-    // O formato de data e hora do SOQL vai até os segundos e não leva aspas.
-    public static string DataHora(DateTimeOffset valor) =>
-        valor.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+    public static string Booleano(bool valor) => valor ? "true" : "false";
 
-    // Paginação por chave: continua depois do último (SystemModstamp, Id) lido.
-    public static string FiltroAlteracao(DateTimeOffset? desde, string? depoisDoIdCrm) => (desde, depoisDoIdCrm) switch
-    {
-        ({ } data, { } id) => $" WHERE SystemModstamp >= {DataHora(data)} AND (SystemModstamp > {DataHora(data)} OR Id > {Texto(id)})",
-        ({ } data, null) => $" WHERE SystemModstamp >= {DataHora(data)}",
-        _ => ""
-    };
-
+    // A barra vem primeiro, para não escapar de novo as barras que as outras trocas acrescentam.
     private static string Escapar(string valor) => valor
         .Replace("\\", "\\\\")
         .Replace("'", "\\'")
@@ -316,24 +437,40 @@ internal static class SoqlHelper
 }
 ```
 
+- **Escape comprovado na org:** `Name LIKE 'O\'Brien\\ \"x\"\n\t\%\_%'` é aceito, junto de `OFFSET 2000`.
+- **Datas do Salesforce:** `CreatedDate` e `ClosedDate` chegam como `2026-12-14T17:43:58.000+0000`, offset sem
+  dois-pontos que o System.Text.Json não lê. Os modelos externos guardam a data como texto, e o `DataHoraHelper` a
+  converte (`ParseExact` com `yyyy-MM-dd'T'HH:mm:ss.fffzzz`) para `DateTimeOffset` em UTC; o JSON da Api sai com
+  `+00:00`.
+- **Campo vazio** no Salesforce (um lead sem e-mail) sai `null` no JSON.
+- **Id de outro objeto ou que não existe:** a consulta `WHERE Id =` devolve zero registros, e o handler responde 404; não
+  é preciso conferir o prefixo do id antes.
+- **Preços em partes:** se a subconsulta vier com `done: false` (centenas de preços ativos num produto), o adapter
+  devolve o que veio e registra um `Warning` só com o idCrm do produto e a quantidade recebida.
+- **Recusa de uma consulta:** a mensagem do 400 traz o próprio SOQL; por isso só o código do erro vai para a exceção.
+
 **Paginação na hora:**
 - O handler pede `tamanhoPagina + 1` registros (`LIMIT`) a partir de `(pagina − 1) × tamanhoPagina` (`OFFSET`). O
   registro a mais só indica que há próxima página. Não há contagem total, que custaria outra chamada.
 - O Salesforce aceita `OFFSET` de no máximo **2.000**; acima disso responde `NUMBER_OUTSIDE_VALID_RANGE`. O validator
   recusa essas páginas antes, e o cliente refina os filtros.
+- **Página inteira:** com `LIMIT` de até 101 ou um id, a resposta vem inteira (`done: true`), e o cliente não segue o
+  `nextRecordsUrl`.
 - **Tamanho da URL:** URL e cabeçalhos somados não podem passar de 16.384 bytes. Com campos fixos, o SOQL fica bem
   abaixo disso.
 
 | Situação | Resposta |
 |---|---|
-| Encontrado | 200 |
-| Não existe no Salesforce | 404 com o código do assunto (`leads.lead_nao_encontrado`) |
-| Salesforce indisponível, lento ou com circuito aberto | 503 com o código e o texto do Salesforce: um `DelegatingHandler` do conector traduz a falha em `ServiceUnavailableException`, como o `KeycloakIndisponivelHandler` do `Identity` ([PADROES-API.md](PADROES-API.md#5-erros-problemdetails-rfc-9457)) |
+| Encontrado (inclusive lista vazia) | 200 |
+| Não existe no Salesforce, ou o id é de outro objeto | 404 com o código do assunto (`leads.lead_nao_encontrado`) |
+| Salesforce indisponível, lento, com circuito aberto ou com a cota esgotada | 503 `comum.salesforce_indisponivel`: o `SalesforceIndisponivelHandler` traduz a falha em `ServiceUnavailableException`, como o `KeycloakIndisponivelHandler` do `Identity` ([PADROES-API.md](PADROES-API.md#5-erros-problemdetails-rfc-9457)) |
+| SOQL recusado (campo sem permissão de leitura, `OFFSET` acima do limite) | 500 `comum.erro_interno`, com o código do erro no log |
 
 ## 6. Leitura incremental (sincronismo)
 
-O sincronismo pede ao Salesforce só os registros alterados, **incluindo os excluídos** (`queryAll`), em ordem de
-`SystemModstamp` e `Id`.
+**Fase 3.** O sincronismo pede ao Salesforce só os registros alterados, **incluindo os excluídos** (`queryAll`), em
+ordem de `SystemModstamp` e `Id`. O `ListarAlteradasAsync`, o `ConsultarIncluindoExcluidosAsync` e o `SoqlHelper.DataHora`
+entram com ele.
 
 ```csharp
 namespace IntegrationHub.Connectors.Salesforce.Adapters;
@@ -378,31 +515,53 @@ O SOQL gerado em cada momento:
 
 ## 7. Atualização imediata (um registro)
 
-`PATCH /services/data/v68.0/sobjects/Contact/{id}` com o JSON **só dos campos informados**:
+`PATCH /services/data/v68.0/sobjects/Contact/{id}` com o JSON **só dos campos informados**, uma chamada só, sem ler o
+registro antes:
 
 ```json
 { "Email": "maria@exemplo.com", "Title": "Gerente de Compras" }
 ```
 
+```csharp
+namespace IntegrationHub.Connectors.Salesforce.Adapters;
+
+public sealed class SalesforceContatoAdapter(SalesforceClient cliente) : ICrmContatoPort, IInjectScoped
+{
+    public Task<ResultadoAtualizacaoRegistroDto> AtualizarAsync(string idCrm, CamposContatoDto campos, CancellationToken cancellationToken) =>
+        cliente.AtualizarAsync("Contact", idCrm, ContatoMapper.ParaSalesforce(campos), cancellationToken);
+}
+```
+
 | Resposta do Salesforce | `ResultadoAtualizacaoRegistroDto` | Resposta do hub |
 |---|---|---|
-| 204 | `Encontrado: true, Erro: null` | 204 |
-| 404, com `ENTITY_IS_DELETED` (registro na lixeira, ou apagado de vez há pouco) ou `INVALID_CROSS_REFERENCE_KEY` (Id que nunca existiu); o adapter decide pelo status 404, não pelo código | `Encontrado: false` | 404 |
-| 400 com erro de regra (`FIELD_CUSTOM_VALIDATION_EXCEPTION`, `REQUIRED_FIELD_MISSING`, `INVALID_FIELD`...) | `Encontrado: true, Erro: "<código>: <mensagem>"` | 422 com a mensagem do Salesforce (a exceção da recusa entra na Fase 2) |
-| 401 | O handler de autenticação renova o token e repete uma vez | — |
-| 403 `REQUEST_LIMIT_EXCEEDED`, 5xx, timeout, rede | `ServiceUnavailableException` | 503 com o código do Salesforce |
+| 204 | `Atualizado` (`Encontrado: true, Erro: null`) | 204 |
+| 404, com `NOT_FOUND` (id de outro objeto), `ENTITY_IS_DELETED` (registro na lixeira, ou apagado de vez há pouco) ou `INVALID_CROSS_REFERENCE_KEY` (id que nunca existiu); o cliente decide pelo status 404, não pelo código | `NaoEncontrado` (`Encontrado: false`) | 404 do assunto |
+| 400 com erro de regra (`FIELD_CUSTOM_VALIDATION_EXCEPTION`, `REQUIRED_FIELD_MISSING`, `INVALID_EMAIL_ADDRESS`, `INVALID_FIELD_FOR_INSERT_UPDATE`...) | `Recusado("<código>: <mensagem>; ...")` | 422 "Recusado pelo CRM" (`comum.rejeitado_pelo_crm`), com os erros no `detail` |
+| 401 | O handler de autenticação renova o token e repete uma vez; o segundo 401 vira `InvalidOperationException` | 500 |
+| 403 `REQUEST_LIMIT_EXCEEDED`, 429, erro de servidor, tempo esgotado, rede | `ServiceUnavailableException` | 503 `comum.salesforce_indisponivel` |
 
 - **Nulo nunca é enviado:** um campo com `null` no JSON (`"Phone": null`) responde 204 e **apaga** o campo no
-  Salesforce, o que o guia da REST não descreve. Por isso o mapper (`ContaMapper.ParaSalesforce`) só escreve os campos
-  preenchidos do `CamposContaDto`.
+  Salesforce, o que o guia da REST não descreve. O `SalesforceClient` serializa com `JsonIgnoreCondition.WhenWritingNull`,
+  e o mapper (`ContatoMapper.ParaSalesforce`) só preenche os campos informados do `CamposContatoDto`.
+- **Nomes dos campos:** os modelos externos (`AccountCampos`, `ContactCampos`, `OpportunityCampos`) levam
+  `[JsonPropertyName]` com o nome da API (`Name`, `Phone`, `Website`, `Industry`, `Email`, `Title`, `StageName`, `Amount`,
+  `CloseDate`). O `Amount` vai como número, e o `CloseDate` como `yyyy-MM-dd`. O System.Text.Json escreve o `+` do telefone
+  como `\u002B`, o que é JSON válido.
+- **Id no caminho:** escapado com `Uri.EscapeDataString`, depois de o validator exigir 18 letras ou dígitos.
+- **A recusa repete o valor enviado** (`Email: invalid email address: nao-e-um-email`). Por isso a
+  `RejeitadoPeloCrmException` tem mensagem fixa, e os erros vão só no `detail` do 422, nunca para o log.
 - **Campo sem permissão de edição:** 400 `INVALID_FIELD_FOR_INSERT_UPDATE`, convertido em 422 como os demais erros de
-  regra.
+  regra. As picklists padrão `Industry` e `StageName` não são restritas: um valor fora da lista é gravado.
+- **Sem repetição:** o `PATCH` não repete por falha; depois de enviado, o handler espera a resposta mesmo se quem chamou
+  desistir (até os 30 s) e grava o resultado na auditoria. No tempo esgotado, o Salesforce pode ter aplicado a alteração,
+  e repetir o mesmo `PATCH` é seguro.
 - **Custo:** 1 chamada à API.
 
 ## 8. Lote pequeno: sObject Collections
 
-O lote pedido em `POST /api/v1/<objeto>/atualizacoes-em-lote` (até `MaximoDeRegistrosCollections`, 2.000 registros) vai
-pela API REST síncrona, **até 200 registros por chamada**, cada chamada contando como uma só no limite de API.
+**Fase 4.** O lote pedido em `POST /api/v1/<objeto>/atualizacoes-em-lote` (até `MaximoDeRegistrosCollections`, 2.000
+registros) vai pela API REST síncrona, **até 200 registros por chamada**, cada chamada contando como uma só no limite de
+API.
 
 ```
 PATCH /services/data/v68.0/composite/sobjects
@@ -433,9 +592,9 @@ PATCH /services/data/v68.0/composite/sobjects
 
 ## 9. Lote grande: Bulk API 2.0
 
-O lote pedido em `POST /api/v1/<objeto>/atualizacoes-em-massa` (até `MaximoDeRegistrosBulk`, 10.000 registros) vai pelo
-**Bulk API 2.0**, que processa de forma assíncrona e em paralelo no Salesforce. É a via indicada para lotes acima de
-2.000 registros.
+**Fase 4.** O lote pedido em `POST /api/v1/<objeto>/atualizacoes-em-massa` (até `MaximoDeRegistrosBulk`, 10.000
+registros) vai pelo **Bulk API 2.0**, que processa de forma assíncrona e em paralelo no Salesforce. É a via indicada para
+lotes acima de 2.000 registros.
 
 ### Passo a passo no Salesforce
 
@@ -601,31 +760,43 @@ Id,Email,Phone,Title
 | Lote por Bulk | 3 no envio, mais 1 por minuto enquanto o Salesforce processa, mais 1 ou 2 no fim |
 
 **Uso medido:** as respostas REST trazem o header `Sforce-Limit-Info: api-usage=18/15000`, às vezes seguido de outras
-partes (`; api-bursts=1/750`). O `SalesforceUsoDaApiHandler` lê só a parte `api-usage` e atualiza a métrica de uso, que
-tem alerta em 80% ([OBSERVABILIDADE.md](OBSERVABILIDADE.md#6-alertas-grafana)).
+partes (`; api-bursts=1/750`). O `SalesforceUsoApiHandler` lê só a parte `api-usage` e atualiza as métricas
+`integrationhub.salesforce.api_usada` e `integrationhub.salesforce.api_limite`, com alerta em 80%
+([OBSERVABILIDADE.md](OBSERVABILIDADE.md#6-alertas-grafana)). O número não é monotônico: chamadas seguidas podem ser
+atendidas por servidores diferentes e devolver valores menores que o anterior (na org de desenvolvimento, de
+`api-usage=1/15000` a `4/15000` na mesma execução). A métrica guarda o último valor; o alerta olha a média do período.
 
 ## 11. Resiliência
 
 | Camada | Ferramenta | Para quê |
 |---|---|---|
-| 1. Chamada HTTP | Polly (`AddStandardResilienceHandler`) | Retry curto só em `GET`, timeouts e circuit breaker |
-| 2. Mensagem | Políticas de erro do Wolverine | Reagendar e mandar para a DLQ quando esgotar |
-| 3. Fila | Circuit breaker no consumidor | Pausar as filas que chamam o Salesforce quando a taxa de falhas passa do limite |
+| 1. Chamada HTTP | Polly (`AddStandardResilienceHandler`) | Até 2 repetições só em `GET`, 10 s por tentativa, 30 s no total e circuit breaker |
+| 2. Mensagem (Fase 3) | Políticas de erro do Wolverine | Reagendar e mandar para a DLQ quando esgotar |
+| 3. Fila (Fase 3) | Circuit breaker no consumidor | Pausar as filas que chamam o Salesforce quando a taxa de falhas passa do limite |
 
 - **Não multiplicar tentativas:** o Polly não repete `POST`, `PUT` nem `PATCH`; quem repete o envio é o Wolverine, e o
   envio foi desenhado para poder ser repetido ([seção 9](#9-lote-grande-bulk-api-20)).
-- **Requisição síncrona** (consulta na hora, atualização imediata): só a camada 1. Se falhar, a API responde 503 e o
-  cliente tenta depois.
+- **Requisição síncrona** (consulta na hora, atualização imediata): só a camada 1. Se falhar, a Api responde 503
+  `comum.salesforce_indisponivel` e o cliente tenta depois.
+- **Políticas do Wolverine só nos `Command`:** elas valem também para o `InvokeAsync` local; na Fase 3, uma política de
+  repetição registrada para todas as mensagens repetiria o `PATCH`. Por isso entram só nos `Command` de fila.
 
 ## 12. Segredos e dados pessoais
 
 - **Credenciais:** `Conectores:Salesforce:ClientId` e `Conectores:Salesforce:ClientSecret`, vindos de User Secrets no
-  dev e do cofre de segredos nos outros ambientes. A Api e o Jobs precisam das duas.
+  dev e do cofre de segredos nos outros ambientes. Hoje só a Api as tem; o Jobs, a partir da Fase 3, quando registrar o
+  conector. O AppHost passa as credenciais do WireMock só para a Api.
 - **Token:** só na memória do processo (HybridCache com `DisableDistributedCache`).
 - **Logs:**
-  - nunca registram o SOQL com valores, o CSV, o JSON enviado nem o corpo das respostas;
-  - a instrumentação HTTP do OpenTelemetry mascara os valores da query string (onde vai o SOQL) por padrão; essa
-    máscara não é desligada.
+  - nunca registram o token, o `ClientSecret`, o SOQL com valores, o CSV, o JSON enviado nem o corpo das respostas;
+  - de `Information` para cima, nenhum dado pessoal: nem o filtro `nome`, nem os valores do `PATCH`, nem os campos dos
+    leads e dos casos, inclusive quando o Wolverine escreve a mensagem que falhou (os `Request` e DTOs com esses dados
+    sobrescrevem o `ToString()`);
+  - a instrumentação HTTP do OpenTelemetry e os logs do `IHttpClientFactory` mascaram os valores da query string (onde
+    vai o SOQL) por padrão; o hub nunca desliga essa máscara. Só no dev local o Aspire define, nos projetos que sobe, as
+    variáveis `OTEL_DOTNET_EXPERIMENTAL_ASPNETCORE_DISABLE_URL_QUERY_REDACTION` e
+    `OTEL_DOTNET_EXPERIMENTAL_HTTPCLIENT_DISABLE_URL_QUERY_REDACTION`, e o painel dele mostra a URL inteira; o deploy não
+    leva essas variáveis.
 - **Conteúdo do lote:** apagado da `AtualizacaoEmLote` assim que o lote é enviado ou finalizado. Só os `IdsCrm`, sem
   outros campos, ficam até a finalização ([ADR-0034](adr/0034-nao-processados-de-job-bulk-abortado.md)).
 
@@ -639,7 +810,7 @@ tem alerta em 80% ([OBSERVABILIDADE.md](OBSERVABILIDADE.md#6-alertas-grafana)).
 | Criar registros (`insert`/`upsert`) | `POST /composite/sobjects` e operação `upsert` no Bulk, com um campo de ID externo no Salesforce |
 | Evitar sobrescrever alteração mais nova | Cabeçalho condicional `If-Unmodified-Since` na atualização imediata |
 | Carga inicial muito grande | Bulk API 2.0 Query (`/jobs/query`, operação `queryAll`) no adapter, sem mudar o port |
-| Outro sistema externo | Novo projeto `IntegrationHub.Connectors.<Sistema>`, referenciando só o `Application`; registrado na Api e no Jobs |
+| Outro sistema externo | Novo projeto `IntegrationHub.Connectors.<Sistema>`, referenciando só o `Application`; registrado em cada processo que o usa |
 
 ## 14. Pontos validados no spike da Fase 0
 
@@ -673,7 +844,36 @@ Validados na org Developer Edition, API v68.0, como o usuário de integração (
       15 mil por 24 h da Developer Edition. O pedido de token e o `userinfo` não são `/services/data`. O cabeçalho
       `Sforce-Limit-Info` não serve para medir chamada a chamada: o número dele não muda a cada chamada.
 
-## 15. Referências
+## 15. Pontos validados na Fase 2
+
+Conferidos na org Developer Edition, API v68.0, com o usuário de integração, antes das consultas na hora e da
+atualização imediata: 1 pedido de token e 24 chamadas a `/services/data`.
+
+- [x] **Token:** a resposta não traz `expires_in`, como no spike da Fase 0.
+- [x] **Tamanhos do `PATCH`** (descrição dos objetos): conta com `Name` 255, `Phone` 40, `Website` 255 e `Industry` 255
+      (picklist); contato com `Email` 80, `Phone` 40 e `Title` 128; oportunidade com `StageName` 255 (picklist),
+      `Amount` (moeda, 18 dígitos com 2 casas) e `CloseDate` (data). `Industry` e `StageName` vêm sem
+      `restrictedPicklist`, e o Salesforce não deixa restringir esses campos padrão.
+- [x] **SOQL de Lead:** `LIKE 'lara%'` não diferencia maiúsculas; `Status` compara com o valor da API
+      (`Open - Not Contacted`); `ORDER BY Name` ordena pelo nome como exibido (nome antes do sobrenome).
+- [x] **Escape e limite:** o `LIKE` com `\'`, `\\`, `\"`, `\n`, `\t`, `\%` e `\_` é aceito com `OFFSET 2000`;
+      `OFFSET 2001` responde 400 `NUMBER_OUTSIDE_VALID_RANGE`.
+- [x] **Id de outro objeto ou inexistente:** `WHERE Id =` responde 200 com zero registros (também na consulta de preços
+      com subconsulta); o `PATCH` com o id de outro objeto responde 404 `NOT_FOUND`.
+- [x] **Recusa real:** o `PATCH` com `Email` inválido responde 400 `INVALID_EMAIL_ADDRESS`, com o valor enviado na
+      mensagem.
+- [x] **400 numa consulta:** a mensagem traz o texto do SOQL; o campo sem permissão de leitura dá `INVALID_FIELD`. Por
+      isso o usuário de integração precisa de leitura nos campos lidos de `Case` e `Product2`
+      ([SEGURANCA.md](SEGURANCA.md#4-acesso-ao-salesforce)).
+- [x] **401:** `INVALID_SESSION_ID`, sem o cabeçalho `Sforce-Limit-Info`.
+- [x] **Datas:** `CreatedDate` vem como `2026-12-09T16:21:33.000+0000`, que o System.Text.Json não lê sem o
+      `DataHoraHelper`.
+- [x] **`Sforce-Limit-Info`:** variou entre `api-usage=1/15000` e `4/15000` na mesma execução, sem crescer a cada
+      chamada.
+- [ ] **Não provocados:** o 403 `REQUEST_LIMIT_EXCEEDED`, o erro de servidor, o `done: false` na subconsulta de preços e
+      uma validation rule (a org não tem): seguem o formato da documentação e do erro gravado, nos testes com o WireMock.
+
+## 16. Referências
 
 | Tema | Link oficial |
 |---|---|

@@ -26,7 +26,7 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0016](0016-sem-gateway.md) | Sem gateway | Aceita |
 | [0017](0017-aspire-ambiente-local.md) | Aspire para o ambiente local | Substituída por ADR-0032 |
 | [0018](0018-conectores-um-projeto-por-sistema.md) | Um projeto de conector por sistema externo; na v1, só o Salesforce | Aceita (complementada pelo 0041: Keycloak no projeto Identity) |
-| [0019](0019-consultas-copia-local-ou-na-hora.md) | Consultas na cópia local para objetos sincronizados e na hora para os demais | Aceita |
+| [0019](0019-consultas-copia-local-ou-na-hora.md) | Consultas na cópia local para objetos sincronizados e na hora para os demais | Aceita (503 com o código de cada sistema pelo 0041) |
 | [0020](0020-sincronismo-incremental-por-systemmodstamp.md) | Sincronismo incremental por `SystemModstamp` | Aceita |
 | [0021](0021-atualizacoes-rest-e-bulk.md) | Atualização imediata pela REST e lotes em endpoints separados (sObject Collections e Bulk API 2.0) | Aceita (não processados de job abortado: ADR-0034) |
 | [0022](0022-organizacao-do-codigo.md) | Organização do código e nomes Command e Request | Aceita (complementada pelo 0036) |
@@ -38,7 +38,7 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0028](0028-observabilidade-opentelemetry-grafana.md) | OpenTelemetry com Grafana, Loki, Tempo e Prometheus | Aceita |
 | [0029](0029-cache-do-token-do-salesforce.md) | Cache do token do Salesforce com HybridCache | Aceita |
 | [0030](0030-salesforce-fora-da-transacao.md) | Salesforce fora da transação: handler `[NonTransactional]` e gravação por `Request` | Aceita |
-| [0031](0031-exportacao-assincrona-com-arquivo-no-postgresql.md) | Exportação assíncrona pela fila, com o arquivo no PostgreSQL | Aceita |
+| [0031](0031-exportacao-assincrona-com-arquivo-no-postgresql.md) | Exportação assíncrona pela fila, com o arquivo no PostgreSQL | Aceita (papel das exportações: `hub.analista`, pelo 0041) |
 | [0032](0032-aspire-17-ambiente-local.md) | Aspire 17 para o ambiente local | Aceita |
 | [0033](0033-wolverinefx-6-67.md) | WolverineFx 6.67 | Aceita |
 | [0034](0034-nao-processados-de-job-bulk-abortado.md) | Não processados de job Bulk abortado calculados pelo hub (substitui um trecho do ADR-0021) | Aceita |
@@ -49,6 +49,7 @@ para mudar a decisão. Cria-se um novo, que o substitui, e o antigo recebe o sta
 | [0039](0039-regras-de-nomes.md) | Regras de nomes: papel técnico como sufixo em inglês, peça genérica em inglês e compostos sem "de/da/do" | Aceita (R9, de nomes do Blazor, substituída pelo 0040) |
 | [0040](0040-front-end-angular-com-bff.md) | Front-end em Angular com BFF: app Angular (`IntegrationHub.Web`) com Angular Material e host sem telas (`IntegrationHub.Bff`) com o login, a sessão e o repasse; o token fica no servidor | Aceita |
 | [0041](0041-gestao-de-usuarios-papeis-e-auditoria.md) | Gestão de usuários, dois papéis e auditoria: `hub.analista` e `hub.admin` (composto), usuários geridos pela Api com a conta de serviço restrita do Keycloak no projeto `IntegrationHub.Identity`, primeiro administrador na subida, auditoria em tabela única e transação do Wolverine em uso | Aceita |
+| [0042](0042-conector-salesforce-sincrono.md) | Conector Salesforce síncrono na Api: 10 s por tentativa e 30 s no total, só o `GET` repete, 503 `comum.salesforce_indisponivel` (também na cota esgotada e no 429), 422 "Recusado pelo CRM" com mensagem fixa, limite de 30 requisições por minuto por usuário, atualizações e consultas na auditoria sem os valores e o Jobs sem o conector até a Fase 3 | Aceita |
 
 ## Modelo
 

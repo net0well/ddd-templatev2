@@ -39,7 +39,7 @@ acrescente-o aqui.
 | **Senha temporária** | Senha forte que o hub gera ao criar um usuário ou redefinir a senha, mostrada uma única vez ao administrador; o Keycloak obriga a troca no primeiro login. Nunca vai para log, banco ou auditoria |
 | **Administrador inicial** | O primeiro `hub.admin`, criado (ou reativado) pela Api na subida quando o realm não tem nenhum `hub.admin` ativo, com o e-mail de `Bootstrap:EmailAdministrador` e a senha temporária de `Bootstrap:SenhaTemporaria`. O autor na auditoria é "Sistema (subida)" |
 | **Trava de acesso** | Regra que recusa (422) tirar o próprio acesso ou tirar, desativar ou excluir o último `hub.admin` ativo |
-| **Auditoria** | Trilha de quem fez o quê no hub: a tabela `registros_auditoria` (quando, ação, autor, alvo como estava na hora, resultado `Sucesso` ou `Falha`, campos alterados sem valores, perfil dado e `traceId`), gravada só pelo `RegistrarAuditoriaRequest`, e a tela "Auditoria" do app, só para `hub.admin` |
+| **Auditoria** | Trilha de quem fez o quê no hub: a tabela `registros_auditoria` (quando, ação, objeto, autor, alvo como estava na hora, resultado `Sucesso` ou `Falha`, campos alterados sem valores, perfil dado e `traceId`), com as ações de usuário, a atualização imediata e as consultas ao Salesforce, gravada só pelo `RegistrarAuditoriaRequest`, e a tela "Auditoria" do app, só para `hub.admin` |
 | **Login pelo e-mail** | No realm, o e-mail é o login (`registrationEmailAsUsername`): trocar o e-mail troca o login, e os usuários de teste entram como `admin.teste@integrationhub.local` e `consulta.teste@integrationhub.local` |
 
 ## Mensageria e processamento
@@ -76,7 +76,9 @@ acrescente-o aqui.
 | **`SystemModstamp`** | Data e hora da última alteração do registro, incluindo as feitas pelo sistema. É a base do sincronismo |
 | **`IsDeleted`** | Indica que o registro está na lixeira do Salesforce (só aparece com `queryAll`) |
 | **Lixeira** | Onde o registro excluído fica por 15 dias antes de sumir de vez |
-| **Atualização imediata** | Alteração de um registro pela REST (`PATCH /sobjects/...`), com resposta na hora |
+| **Atualização imediata** | Alteração de um registro pela REST (`PATCH /sobjects/...`), com resposta na hora (204, 404, 422 ou 503), pelos `PATCH` de contas, contatos e oportunidades da Api; cada uma vai para a auditoria com a ação `Atualizar` |
+| **Recusado pelo CRM** | O 422 (`comum.rejeitado_pelo_crm`) de quando o Salesforce recusa a atualização imediata (validation rule, campo obrigatório, campo sem permissão, picklist restrita); o `detail` traz os erros dele |
+| **`Sforce-Limit-Info`** | Cabeçalho das respostas do Salesforce com o uso da cota (`api-usage=18/15000`); o hub o publica nas métricas `integrationhub.salesforce.api_usada` e `api_limite` |
 | **sObject Collections** | Recurso REST que altera até 200 registros numa chamada, de forma síncrona, com resultado por registro. Usado pelo endpoint `atualizacoes-em-lote` (até 2.000) |
 | **Bulk API 2.0** | API assíncrona para gravar muitos registros: cria um **job de ingestão**, envia um CSV e consulta o resultado depois. Usada pelo endpoint `atualizacoes-em-massa` (até 10.000) |
 | **Job de ingestão** | Trabalho do Bulk API no Salesforce (`JobIdCrm`). Não confundir com job do Hangfire |
@@ -92,7 +94,7 @@ acrescente-o aqui.
 | Termo | Significado no projeto |
 |---|---|
 | **Cópia local** | Tabela do hub com os registros de um objeto do Salesforce (`contas`, `contatos`, `oportunidades`). Só o sincronismo grava nela |
-| **Consulta na hora** | Consulta que vai ao Salesforce a cada requisição (leads, casos, produtos), sem cópia local |
+| **Consulta na hora** | Consulta que vai ao Salesforce a cada requisição (leads, casos, produtos e preços), sem cópia local; cada uma gasta uma chamada da cota e vai para a auditoria com a ação `Consultar`, sem os valores |
 | **Sincronismo incremental** | Trazer do Salesforce só o que mudou desde a última vez |
 | **Sincronização completa** | Ler o objeto inteiro, regravar até os registros iguais e marcar como excluído o que não veio. Manual (`?completa=true`); usada depois de campo novo ou de muito tempo parado |
 | **Reconciliação** | Marcar como excluídos os registros locais que não existem mais no Salesforce; feita no fim da sincronização completa |

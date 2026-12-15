@@ -406,7 +406,7 @@ registros.
 
 | Caminho | Endpoint | Como chega ao Salesforce | Resposta | Custo de API |
 |---|---|---|---|---|
-| **Imediata** (um registro) | `PATCH /api/v1/<objeto>/{idCrm}` | REST `PATCH /sobjects/<Objeto>/{id}`, na hora | 204, 404, 422 ou 503 | 1 chamada |
+| **Imediata** (um registro, desde a Fase 2) | `PATCH /api/v1/<objeto>/{idCrm}` | REST `PATCH /sobjects/<Objeto>/{id}`, na hora | 204, 404, 422 ou 503 | 1 chamada |
 | **Lote** (até 2.000) | `POST /api/v1/<objeto>/atualizacoes-em-lote` | Fila → **sObject Collections**, até 200 registros por chamada | 202 + acompanhamento; resultado em segundos | 1 chamada a cada 200 |
 | **Em massa** (até 10.000) | `POST /api/v1/<objeto>/atualizacoes-em-massa` | Fila → **Bulk API 2.0** (job, CSV, acompanhamento) | 202 + acompanhamento; resultado em minutos | ~5 a 10 chamadas por lote |
 
@@ -416,54 +416,85 @@ registros.
 
 ### Campos que podem ser atualizados
 
-Cada objeto tem um DTO `Campos<Objeto>Dto` com **só os campos permitidos**, usado nos três caminhos. Campo `null` não é
-alterado.
+Cada objeto tem um DTO `Campos<Objeto>Dto` com **só os campos permitidos**: é o corpo do `PATCH` e, na Fase 4, os
+campos de cada registro do lote. Campo `null` não é alterado.
 
-| Objeto | DTO | Campos |
+| Objeto | DTO | Campos (no Salesforce) |
 |---|---|---|
-| Conta | `CamposContaDto` | `Nome`, `Telefone`, `Site`, `Setor` |
-| Contato | `CamposContatoDto` | `Email`, `Telefone`, `Cargo` |
-| Oportunidade | `CamposOportunidadeDto` | `Etapa`, `Valor`, `DataFechamento` |
+| Conta | `CamposContaDto` | `Nome` (`Name`, 255), `Telefone` (`Phone`, 40), `Site` (`Website`, 255), `Setor` (`Industry`, 255) |
+| Contato | `CamposContatoDto` | `Email` (`Email`, 80), `Telefone` (`Phone`, 40), `Cargo` (`Title`, 128) |
+| Oportunidade | `CamposOportunidadeDto` | `Etapa` (`StageName`, 255), `Valor` (`Amount`), `DataFechamento` (`CloseDate`) |
 
-- **Item do lote:** `Atualizacao<Objeto>Dto(IdCrm, Campos)`.
-- **Validação** (`Campos<Objeto>Validator`, reaproveitado pela atualização imediata e pelo lote):
-  - pelo menos um campo preenchido;
-  - texto informado não pode ser vazio nem `#N/A` (no Bulk, `#N/A` apaga o campo);
-  - tamanho e formato de cada campo (e-mail válido, valor ≥ 0, data válida).
+- **Item do lote (Fase 4):** `Atualizacao<Objeto>Dto(IdCrm, Campos)`.
+- **Validação**, pelas regras compartilhadas do `RuleBuilderExtensions` (as mesmas valerão para os campos do lote):
+  - pelo menos um campo preenchido ("Informe pelo menos um campo para atualizar.");
+  - texto informado não pode ser vazio, só espaços nem `#N/A` (`TextoAlteravel`; no Bulk, `#N/A` apaga o campo);
+  - tamanho e formato de cada campo (`EmailAlteravel` para o e-mail, valor ≥ 0 com até 2 casas decimais, data em
+    `yyyy-MM-dd`).
 - **Só alteração na v1:** o registro precisa existir no Salesforce. Criar registros e **limpar** um campo ficam como
   evolução.
-- **Regras do Salesforce** (validation rules, campos obrigatórios, permissões) são aplicadas por ele. Na atualização
-  imediata, a recusa vira 422; no lote, vira uma falha por registro.
+- **Regras do Salesforce** (validation rules, campos obrigatórios, permissões, picklists restritas) são aplicadas por
+  ele. Na atualização imediata, a recusa vira 422; no lote, vira uma falha por registro. O setor (`Industry`) e a etapa
+  (`StageName`) padrão não são picklists restritas: o hub não confere os valores, e o Salesforce grava o que vier.
 
 ### Atualização imediata
 
-Desenho da Fase 2; a exceção da recusa do Salesforce (`RejeitadoPeloCrmException`) é criada com ela.
+Uma ação auditada ([ADR-0042](adr/0042-conector-salesforce-sincrono.md)), no padrão da gestão de usuários: o handler
+recebe o autor no `Request`, envia o `PATCH` sem ler o registro antes e grava `Sucesso` ou `Falha` na auditoria. O
+`Request` é plano (`AtualizarContaRequest(IdCrm, Nome, Telefone, Site, Setor, Autor)`), montado pelo controller a partir
+do `CamposContaDto` do corpo, e o `ToString()` dele não leva os valores.
 
 ```csharp
 namespace IntegrationHub.Application.Commands.Contas.AtualizarConta;
 
-public sealed class AtualizarContaHandler(ICrmContaPort crm)
+public sealed class AtualizarContaHandler(ICrmContaPort crm, IIntegrationHubMetrics metricas, IMessageBus bus)
 {
     [NonTransactional]
-    public async Task Handle(AtualizarContaRequest request, CancellationToken cancellationToken)
+    public async Task Handle(AtualizarContaRequest request)
     {
-        var resultado = await crm.AtualizarAsync(request.IdCrm, request.Campos, cancellationToken);
+        var campos = new CamposContaDto(request.Nome, request.Telefone, request.Site, request.Setor);
+        var registro = RegistrarAuditoriaRequest.Iniciar(
+                AcaoAuditoria.Atualizar, ObjetoAuditoria.Conta, request.Autor, AlvoAuditoriaDto.SoId(request.IdCrm))
+            with { CamposAlterados = CamposAlterados(campos) };
+        try
+        {
+            // Depois de enviado, o PATCH espera a resposta do Salesforce mesmo se quem chamou desistir.
+            var resultado = await crm.AtualizarAsync(request.IdCrm, campos, CancellationToken.None);
+            metricas.RegistrarAtualizacaoImediata(ObjetoAuditoria.Conta, resultado);
+            if (!resultado.Encontrado)
+                throw new NotFoundException("contas.conta_nao_encontrada", "Conta não encontrada no Salesforce.");
+            if (resultado.Erro is not null)
+                throw new RejeitadoPeloCrmException(resultado.Erro);
+        }
+        catch (Exception)
+        {
+            // A atualização falhou: o registro fica como Falha, mesmo se quem chamou desistir da requisição.
+            await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Falha }, CancellationToken.None);
+            throw;
+        }
 
-        if (!resultado.Encontrado)
-            throw new NotFoundException("contas.conta_nao_encontrada", $"Conta {request.IdCrm} não encontrada no CRM.");
-
-        if (resultado.Erro is not null)
-            throw new RejeitadoPeloCrmException(resultado.Erro);
+        // O Salesforce já mudou: o registro sai mesmo se quem chamou desistir da requisição.
+        await bus.InvokeAsync(registro with { Resultado = ResultadoAuditoria.Sucesso }, CancellationToken.None);
     }
+
+    // Os nomes dos campos enviados, nunca os valores ("nome", "telefone", "site", "setor").
+    private static List<string> CamposAlterados(CamposContaDto campos) => ...;
 }
 ```
 
-| Situação | Resposta |
-|---|---|
-| Atualizado | 204 |
-| Registro não existe (ou está excluído) no Salesforce | 404 `<assunto>.<objeto>_nao_encontrado(a)` |
-| Salesforce recusou (validation rule, campo obrigatório, permissão) | 422 `comum.rejeitado_pelo_crm`, com a mensagem do Salesforce no `detail` |
-| Salesforce indisponível | 503 com o código e o texto do Salesforce (`ServiceUnavailableException`, traduzida no conector; [PADROES-API.md](PADROES-API.md#5-erros-problemdetails-rfc-9457)) |
+| Situação | Resposta | Auditoria |
+|---|---|---|
+| Atualizado | 204 | `Sucesso` |
+| Registro não existe, está na lixeira ou o id é de outro objeto | 404 `contas.conta_nao_encontrada`, `contatos.contato_nao_encontrado` ou `oportunidades.oportunidade_nao_encontrada`, com "<Objeto> não encontrado(a) no Salesforce." | `Falha` |
+| Salesforce recusou (validation rule, campo obrigatório, permissão, picklist restrita) | 422 "Recusado pelo CRM" (`comum.rejeitado_pelo_crm`), com os erros do Salesforce no `detail` | `Falha` |
+| Salesforce indisponível ou tempo esgotado | 503 `comum.salesforce_indisponivel` (`ServiceUnavailableException`, traduzida no conector; [PADROES-API.md](PADROES-API.md#5-erros-problemdetails-rfc-9457)); a alteração pode ter sido aplicada | `Falha` |
+| Defeito ou configuração (401 depois de renovar o token, 403 que não é de cota) | 500 `comum.erro_interno` | `Falha` |
+| Corpo ou `idCrm` inválido, sem token, sem `hub.admin` ou acima do limite | 400, 401, 403 ou 429, sem chamar o Salesforce | Nenhum registro |
+
+- **Sem mudança real:** todo `PATCH` válido vai ao Salesforce e grava `Sucesso`, mesmo com os valores que o registro já
+  tem; saber que nada mudou custaria uma leitura a mais. Repetir o mesmo `PATCH` é seguro.
+- **Falha ao gravar o `Sucesso`:** fica fora do `try` e sobe como 500, sem registro de `Falha`; a alteração ficou no
+  Salesforce.
 
 ### Atualização em lote
 
@@ -704,10 +735,19 @@ Leads, casos e produtos/preços são consultados **direto no Salesforce** a cada
 | `GET /api/v1/leads`, `/leads/{idCrm}` | `Lead` |
 | `GET /api/v1/casos`, `/casos/{idCrm}` | `Case` |
 | `GET /api/v1/produtos`, `/produtos/{idCrm}` | `Product2` |
-| `GET /api/v1/produtos/{idCrm}/precos` | `PricebookEntry` (com o nome do catálogo de preços) |
+| `GET /api/v1/produtos/{idCrm}/precos` | `PricebookEntry` (com o nome do catálogo de preços), lido com o produto numa consulta só |
 
-- **Não encontrado:** 404 `leads.lead_nao_encontrado`, `casos.caso_nao_encontrado` ou `produtos.produto_nao_encontrado`.
-- **Salesforce indisponível:** 503 com o código e o texto do Salesforce (`ServiceUnavailableException`).
+- **Campos:** lead com `idCrm`, `nome`, `empresa`, `email`, `telefone`, `status`, `origem` e `criadoEm`; caso com `idCrm`,
+  `numero`, `assunto`, `status`, `prioridade`, `origem`, `contaIdCrm`, `criadoEm` e `fechadoEm`, sem a descrição;
+  produto com `idCrm`, `nome`, `codigo`, `familia` e `ativo`; preço com `idCrm`, `catalogo`, `precoUnitario` e `ativo`,
+  só das entradas ativas em catálogos ativos.
+- **Não encontrado:** 404 `leads.lead_nao_encontrado`, `casos.caso_nao_encontrado` ou `produtos.produto_nao_encontrado`,
+  com "<Objeto> não encontrado no Salesforce."; o id de outro objeto também dá 404.
+- **Salesforce indisponível:** 503 `comum.salesforce_indisponivel`, com "Não foi possível falar com o Salesforce. Tente
+  de novo em alguns minutos." (`ServiceUnavailableException`, também na cota de API esgotada).
+- **Auditoria:** cada consulta que passa da validação grava um registro com a ação `Consultar`, o objeto (`Lead`, `Caso`,
+  `Produto` ou `PrecoProduto`) e o idCrm quando a rota tem `{idCrm}`, com `Sucesso` (inclusive lista vazia) ou `Falha`
+  (404, 503 e 500), sem filtros, SOQL, paginação nem os valores lidos.
 - **Paginação limitada:** o Salesforce não pula mais de 2.000 registros (`OFFSET`), então páginas além disso devolvem 400
   (`comum.validacao`), pedindo filtros mais específicos ([PADROES-API.md](PADROES-API.md#3-paginação)).
 - **Cota:** cada consulta é uma chamada à API do Salesforce. Se um desses objetos passar a ser muito consultado, ele
@@ -718,8 +758,8 @@ Leads, casos e produtos/preços são consultados **direto no Salesforce** a cada
 | Enum | Valores |
 |---|---|
 | `PerfilUsuario` | `SemPerfil`, `Analista`, `Administrador` |
-| `AcaoAuditoria` | `Criar`, `Editar`, `TrocarPerfil`, `Desativar`, `Reativar`, `RedefinirSenha`, `Excluir` |
-| `ObjetoAuditoria` | `Usuario` |
+| `AcaoAuditoria` | `Criar`, `Editar`, `TrocarPerfil`, `Desativar`, `Reativar`, `RedefinirSenha`, `Excluir` (gestão de usuários), `Atualizar` (atualização imediata) e `Consultar` (consultas na hora) |
+| `ObjetoAuditoria` | `Usuario`, `Conta`, `Contato`, `Oportunidade`, `Lead`, `Caso`, `Produto`, `PrecoProduto` |
 | `ResultadoAuditoria` | `Sucesso`, `Falha` |
 | `ObjetoCrm` (Fase 3) | `Conta`, `Contato`, `Oportunidade` |
 | `GatilhoSincronizacao` | `Manual`, `Agendado` |
@@ -756,8 +796,9 @@ administrador, [seção 9](#9-usuários-e-auditoria)).
 
 ## 9. Usuários e auditoria
 
-Os usuários vivem no Keycloak; o hub os lê e altera pela Admin API e não guarda cópia ({A}). O que fica no domínio são o
-perfil, as travas de acesso e o registro de auditoria.
+Os usuários vivem no Keycloak; o hub os lê e altera pela Admin API e não guarda cópia
+([ADR-0041](adr/0041-gestao-de-usuarios-papeis-e-auditoria.md)). O que fica no domínio são o perfil, as travas de acesso
+e o registro de auditoria, que também guarda a atualização imediata e as consultas ao Salesforce.
 
 ### Perfil
 
@@ -797,13 +838,13 @@ criado, e a tabela não tem coluna de versão.
 | `Id` | `Guid` | `id` (PK) | `Guid.CreateVersion7(agora)` |
 | `Quando` | `DateTimeOffset` | `quando timestamptz` | O `TimeProvider`, em UTC |
 | `Acao` | `AcaoAuditoria` | `acao varchar(40)`, texto | A ação (a seção 7 lista os valores) |
-| `Objeto` | `ObjetoAuditoria` | `objeto varchar(40)`, texto | `Usuario`; as Fases 2 a 4 acrescentam os delas |
+| `Objeto` | `ObjetoAuditoria` | `objeto varchar(40)`, texto | `Usuario` nas ações de usuário; `Conta`, `Contato` ou `Oportunidade` na atualização imediata; `Lead`, `Caso`, `Produto` ou `PrecoProduto` nas consultas (a seção 7 lista os valores) |
 | `AutorId` | `string?` | `autor_id varchar(64)` | O `sub` do token; nulo na subida da Api |
-| `AutorNome` | `string` | `autor_nome varchar(255)` | A claim `name` (ou o `preferred_username`); "Sistema (subida)" no primeiro administrador |
-| `AlvoId` | `string?` | `alvo_id varchar(64)` | O id do Keycloak; nulo quando a criação falhou |
-| `AlvoNome`, `AlvoEmail` | `string?` | `alvo_nome varchar(255)`, `alvo_email varchar(254)` | Como estavam antes da ação, para o registro continuar legível depois de uma edição ou exclusão |
+| `AutorNome` | `string` | `autor_nome varchar(511)` | A claim `name` (ou o `preferred_username`); "Sistema (subida)" no primeiro administrador |
+| `AlvoId` | `string?` | `alvo_id varchar(64)` | O id do Keycloak nas ações de usuário (nulo quando a criação falhou); o idCrm do registro no Salesforce na atualização imediata e nas consultas com `{idCrm}` (nulo nas consultas de lista) |
+| `AlvoNome`, `AlvoEmail` | `string?` | `alvo_nome varchar(511)`, `alvo_email varchar(255)` | Como estavam antes da ação, para o registro continuar legível depois de uma edição ou exclusão; os tamanhos são os máximos do Keycloak (nome e sobrenome de até 255 cada, mais o espaço). Nulos no Salesforce, que guarda só o idCrm |
 | `Resultado` | `ResultadoAuditoria` | `resultado varchar(20)`, texto | `Sucesso` ou `Falha` |
-| `CamposAlterados` | `string[]` | `campos_alterados text[]` | Na edição, só os nomes (`nome`, `sobrenome`, `email`), nunca os valores |
+| `CamposAlterados` | `string[]` | `campos_alterados text[]` | Na edição e na atualização imediata, só os nomes (`nome`, `sobrenome`, `email`; `telefone`, `site`, `setor`, `cargo`, `etapa`, `valor`, `dataFechamento`), nunca os valores |
 | `Perfil` | `PerfilUsuario?` | `perfil varchar(20)`, texto | O perfil dado em `Criar` e `TrocarPerfil` |
 | `TraceId` | `string?` | `trace_id varchar(32)` | O trace id W3C da atividade atual, o que o Grafana procura |
 
@@ -817,19 +858,22 @@ public static RegistroAuditoria Registrar(
 - **Enums como texto** no banco: o registro continua legível e não depende da ordem do enum.
 - **Índices:** `quando` (lista do mais recente e período) e `(acao, quando)` (filtro por ação). O filtro "quem fez" é
   pelo começo do nome (`ILIKE` com `LikeHelper.ComecaCom`), sem índice próprio: o período já restringe.
-- **Sem chave estrangeira:** o alvo é o id do Keycloak, e o nome e o e-mail ficam guardados para depois da exclusão.
+- **Sem chave estrangeira:** o alvo é o id do Keycloak ou o idCrm do Salesforce, e o nome e o e-mail do usuário ficam
+  guardados para depois da exclusão.
 
 **Regras da gravação** (o código está em [CONVENCOES-CODIGO.md](CONVENCOES-CODIGO.md#7-application)):
 - quem grava é só o `RegistrarAuditoriaRequest`, com transação própria, chamado pelo handler `[NonTransactional]` da ação
   depois dela (`Sucesso`) ou no `catch` que relança a exceção (`Falha`);
 - viram registro as ações que passaram da validação e da autorização: o sucesso e as recusas 404, 409, 422, 503 e 500;
-  o 400 da validação, o 401 e o 403 não. A ação sem mudança não grava;
+  o 400 da validação, o 401, o 403 e o 429 não. A ação de usuário sem mudança não grava; o `PATCH` do Salesforce sem
+  mudança real grava, porque vai ao Salesforce;
 - na criação em que o perfil não pôde ser dado, ficam dois registros: `Criar` com `Sucesso` e `TrocarPerfil` com
   `Falha`;
 - a leitura (`GET /api/v1/auditoria`, só `hub.admin`) vem do `IRegistroAuditoriaQueries`, do mais recente ao mais
   antigo, com o id como desempate; sem período, os últimos 7 dias;
-- nas Fases 2 a 4, a atualização imediata, os lotes, o sincronismo manual e as exportações gravam as próprias ações no
-  mesmo padrão. A retenção fica para a Fase 5.
+- a atualização imediata (`Atualizar`) e as consultas ao Salesforce (`Consultar`) usam o mesmo padrão, com o alvo só pelo
+  idCrm; nas Fases 3 e 4, os lotes, o sincronismo manual e as exportações gravam as próprias ações do mesmo jeito. A
+  retenção fica para a Fase 5.
 
 ## Referências
 

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;
+using IntegrationHub.Connectors.Salesforce.Options;
 using IntegrationHub.Identity.Options;
 using IntegrationHub.IntegrationTests;
 
@@ -16,7 +17,7 @@ public sealed class RangeAttributesFixture
     public RangeAttributesFixture()
     {
         // IsValid(null) só converte os limites e aceita o nulo, sem rodar outra regra das options.
-        foreach (var atributo in Listar(typeof(KeycloakOptions).Assembly))
+        foreach (var atributo in new[] { typeof(KeycloakOptions).Assembly, typeof(SalesforceOptions).Assembly }.SelectMany(Listar))
             atributo.IsValid(null);
     }
 

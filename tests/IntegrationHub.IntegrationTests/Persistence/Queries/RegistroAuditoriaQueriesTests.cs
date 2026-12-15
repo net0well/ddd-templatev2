@@ -73,8 +73,30 @@ public sealed class RegistroAuditoriaQueriesTests(Infraestrutura infraestrutura)
 
         var item = pagina.Itens.ShouldHaveSingleItem();
         item.ShouldBeEquivalentTo(new RegistroAuditoriaDto(troca.Id, De.AddHours(2), AcaoAuditoria.TrocarPerfil, ObjetoAuditoria.Usuario,
-            "Admin Teste", "Ana Teste", "ana.teste@exemplo.com", ResultadoAuditoria.Falha, new[] { "nome" }, PerfilUsuario.Administrador,
-            "0af7651916cd43dd8448eb211c80319c"));
+            "Admin Teste", "0b9c2f4e-5d1a-4c7e-9a3b-2e8f6d1c4a77", "Ana Teste", "ana.teste@exemplo.com", ResultadoAuditoria.Falha,
+            new[] { "nome" }, PerfilUsuario.Administrador, "0af7651916cd43dd8448eb211c80319c"));
+    }
+
+    [Fact]
+    public async Task DeveTrazerSoAsConsultasComOObjetoEOAlvoId_QuandoFiltrarPorConsultar()
+    {
+        const string idCrmProduto = "01tgL00000Ab3CdQAJ";
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var banco = await GravarAsync(
+        [
+            RegistroSalesforce(AcaoAuditoria.Consultar, ObjetoAuditoria.Lead, null, De.AddHours(1)),
+            RegistroSalesforce(AcaoAuditoria.Atualizar, ObjetoAuditoria.Contato, "003gL00000Lw5S3QAJ", De.AddHours(2)),
+            RegistroSalesforce(AcaoAuditoria.Consultar, ObjetoAuditoria.PrecoProduto, idCrmProduto, De.AddHours(3)),
+            Registro("Ana Teste", AcaoAuditoria.Editar, "Admin Teste", De.AddHours(4)),
+        ], cancellationToken);
+        await using var contexto = Contexto(banco);
+
+        var pagina = await new RegistroAuditoriaQueries(contexto)
+            .ListarAsync(new FiltroAuditoriaDto(De, Ate, AcaoAuditoria.Consultar, null), 1, 50, cancellationToken);
+
+        pagina.Itens.Select(item => $"{item.Acao}|{item.Objeto}|{item.AlvoId}").ShouldBe(
+            [$"Consultar|PrecoProduto|{idCrmProduto}", "Consultar|Lead|"]);
+        pagina.Itens.ShouldAllBe(item => item.AlvoNome == null && item.AlvoEmail == null && item.CamposAlterados.Count == 0);
     }
 
     [Fact]
@@ -98,6 +120,10 @@ public sealed class RegistroAuditoriaQueriesTests(Infraestrutura infraestrutura)
 
     private static RegistroAuditoria Registro(string alvoNome, AcaoAuditoria acao, string autorNome, DateTimeOffset quando) =>
         RegistroAuditoria.Registrar(acao, ObjetoAuditoria.Usuario, "6f1d2c3b-4a59-4e8d-9c7b-1a2b3c4d5e6f", autorNome, null, alvoNome, null,
+            ResultadoAuditoria.Sucesso, [], null, null, quando);
+
+    private static RegistroAuditoria RegistroSalesforce(AcaoAuditoria acao, ObjetoAuditoria objeto, string? alvoId, DateTimeOffset quando) =>
+        RegistroAuditoria.Registrar(acao, objeto, "6f1d2c3b-4a59-4e8d-9c7b-1a2b3c4d5e6f", "Analista Teste", alvoId, null, null,
             ResultadoAuditoria.Sucesso, [], null, null, quando);
 
     private async Task<string> GravarAsync(IEnumerable<RegistroAuditoria> registros, CancellationToken cancellationToken)

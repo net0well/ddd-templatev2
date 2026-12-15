@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Alba;
+using IntegrationHub.Application.Common.Exceptions;
 using IntegrationHub.IntegrationTests.Api.Exemplos;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace IntegrationHub.IntegrationTests.Api;
 
@@ -39,6 +41,28 @@ public sealed class ProblemDetailsTests(AppTeste app, Infraestrutura infraestrut
         problema.GetProperty("codigo").GetString().ShouldBe(RegraExemplo.Codigo);
         problema.GetProperty("title").GetString().ShouldBe("Regra de negócio violada");
         problema.GetProperty("detail").GetString().ShouldBe(RegraExemplo.Mensagem);
+    }
+
+    // O Wolverine registra a falha do handler em Error com a exceção; os erros do Salesforce repetem o valor enviado e
+    // ficam só no detail.
+    [Fact]
+    public async Task DeveResponder422RecusadoPeloCrmSemOsErrosNoLog_QuandoLancarRejeitadoPeloCrmException()
+    {
+        var coletor = new ColetorLogs();
+        await using var host = await AppTeste.IniciarAsync(infraestrutura, builder => builder.ConfigureLogging(logging => logging.AddProvider(coletor)));
+
+        var problema = await ProblemaAsync(host, "/teste/erros/RejeitadoPeloCrm", 422);
+
+        problema.GetProperty("status").GetInt32().ShouldBe(422);
+        problema.GetProperty("title").GetString().ShouldBe("Recusado pelo CRM");
+        problema.GetProperty("codigo").GetString().ShouldBe("comum.rejeitado_pelo_crm");
+        problema.GetProperty("detail").GetString().ShouldBe(LancarErroHandler.ErrosRecusadoPeloCrm);
+        problema.GetProperty("traceId").GetString().ShouldNotBeNull().ShouldMatch(TraceIdW3C);
+        coletor.Erros.ShouldContain(registro =>
+            registro.Contains(nameof(RejeitadoPeloCrmException)) && registro.Contains("O Salesforce recusou a alteração."));
+        coletor.Registros.Where(registro =>
+                registro.Contains("INVALID_EMAIL_ADDRESS") || registro.Contains("nao-e-um-email") || registro.Contains("O telefone deve ter DDD"))
+            .ShouldBeEmpty();
     }
 
     [Fact]

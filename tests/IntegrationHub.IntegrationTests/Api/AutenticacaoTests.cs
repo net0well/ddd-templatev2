@@ -63,6 +63,9 @@ public sealed class AutenticacaoTests(AppTeste app, Infraestrutura infraestrutur
             builder.UseSetting("Autenticacao:Audience", TokenTeste.Audience);
             builder.UseSetting("Identidade:Keycloak:UrlBase", "https://127.0.0.1:1");
             builder.UseSetting("Identidade:Keycloak:ClientSecret", "segredo-de-teste");
+            builder.UseSetting("Conectores:Salesforce:UrlDoDominio", "https://127.0.0.1:1");
+            builder.UseSetting("Conectores:Salesforce:ClientId", "client-id-de-teste");
+            builder.UseSetting("Conectores:Salesforce:ClientSecret", "segredo-de-teste");
             builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", infraestrutura.EnderecoDoColetorDeTelemetria);
             builder.UseSetting("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf");
         });

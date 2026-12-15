@@ -1,5 +1,4 @@
 using IntegrationHub.Application;
-using IntegrationHub.Connectors.Salesforce;
 using IntegrationHub.Infrastructure;
 using IntegrationHub.Persistence;
 
@@ -14,8 +13,7 @@ public static class DependencyInjection
         builder.Services
             .AddApplication(builder.Configuration)
             .AddPersistence(builder.Configuration)
-            .AddInfrastructure()
-            .AddSalesforceConnector();
+            .AddInfrastructure();
 
         return builder;
     }

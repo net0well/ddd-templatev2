@@ -1,0 +1,55 @@
+{
+  "priority": 3,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/services/data/v[0-9.]+/(query|queryAll)/?",
+    "queryParameters": {
+      "q": {
+        "matches": ".*FROM Case WHERE AccountId = '001gL00002ICAD8QAP' ORDER BY .*"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=UTF-8",
+      "Sforce-Limit-Info": "api-usage=18/15000"
+    },
+    "jsonBody": {
+      "totalSize": 2,
+      "done": true,
+      "records": [
+        {
+          "attributes": {
+            "type": "Case",
+            "url": "/services/data/v68.0/sobjects/Case/500gL00001naJnRQAU"
+          },
+          "Id": "500gL00001naJnRQAU",
+          "CaseNumber": "00001030",
+          "Subject": "Caso Teste 05 - Atualização de cadastro",
+          "Status": "Closed",
+          "Priority": "Medium",
+          "Origin": "Web",
+          "AccountId": "001gL00002ICAD8QAP",
+          "CreatedDate": "2026-12-14T17:43:58.000+0000",
+          "ClosedDate": "2026-12-14T17:43:58.000+0000"
+        },
+        {
+          "attributes": {
+            "type": "Case",
+            "url": "/services/data/v68.0/sobjects/Case/500gL00001naJnQQAU"
+          },
+          "Id": "500gL00001naJnQQAU",
+          "CaseNumber": "00001029",
+          "Subject": "Caso Teste 04 - Integração parada",
+          "Status": "New",
+          "Priority": "High",
+          "Origin": "Email",
+          "AccountId": "001gL00002ICAD8QAP",
+          "CreatedDate": "2026-12-14T17:43:58.000+0000",
+          "ClosedDate": null
+        }
+      ]
+    }
+  }
+}

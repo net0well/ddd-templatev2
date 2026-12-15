@@ -3,12 +3,14 @@
 Aplicação em **.NET 10** que integra com o **Salesforce**, com **DDD**, **arquitetura hexagonal**, **CQRS com mediator**,
 **filas de comando no RabbitMQ** e **jobs agendados com Hangfire**. Um único PostgreSQL.
 
-> **Status:** Fase 0, base da Fase 1, página de status, front-end em Angular e gestão de usuários concluídos: Api com
-> autenticação pelo Keycloak, dois papéis (`hub.analista` e `hub.admin`), Swagger por ambiente, ProblemDetails, health
-> checks, `GET /api/v1/status`, gestão de usuários pela Admin API do Keycloak (projeto `IntegrationHub.Identity`) e
-> auditoria; app Angular com a `/rest`, usuários e auditoria, servido pelo Bff, que faz o login pelo Keycloak e serve a
-> tela do Swagger. A próxima é a Fase 2 (conector Salesforce). O que falta construir está em
-> [docs/ROADMAP.md](docs/ROADMAP.md) e o fluxo de desenvolvimento em [docs/SDD.md](docs/SDD.md).
+> **Status:** Fase 0, base da Fase 1, página de status, front-end em Angular, gestão de usuários e Fase 2 concluídos: Api
+> com autenticação pelo Keycloak, dois papéis (`hub.analista` e `hub.admin`), Swagger por ambiente, ProblemDetails,
+> health checks, `GET /api/v1/status`, gestão de usuários pela Admin API do Keycloak (projeto `IntegrationHub.Identity`)
+> e auditoria; conector do Salesforce (projeto `IntegrationHub.Connectors.Salesforce`) com as consultas na hora de leads,
+> casos, produtos e preços e a atualização imediata de contas, contatos e oportunidades, gravadas na auditoria; app
+> Angular com a `/rest`, usuários e auditoria, servido pelo Bff, que faz o login pelo Keycloak e serve a tela do Swagger.
+> A próxima é a Fase 3 (filas e sincronismo). O que falta construir está em [docs/ROADMAP.md](docs/ROADMAP.md) e o fluxo
+> de desenvolvimento em [docs/SDD.md](docs/SDD.md).
 
 ## Visão rápida
 
@@ -40,16 +42,17 @@ chamando a Api com o token do usuário, em `Development` e `Production`.
 | Recurso | Como |
 |---|---|
 | **Consultar** contas, contatos e oportunidades | Lidos da **cópia local**, mantida pelo sincronismo |
-| **Consultar** leads, casos e produtos/preços | Lidos **na hora** do Salesforce |
+| **Consultar** leads, casos e produtos/preços (hoje) | Lidos **na hora** do Salesforce, com o `hub.analista`, uma chamada da cota por requisição e o registro na auditoria |
 | **Sincronizar** contas, contatos e oportunidades | Incremental: busca só o que mudou (`SystemModstamp`), grava ou atualiza a cópia e marca quando sincronizou; excluídos no Salesforce ficam marcados. Por endpoint ou a cada 15 min. Completa (manual): relê tudo e reconcilia exclusões |
-| **Atualizar** um registro | Na hora, pela API REST do Salesforce |
+| **Atualizar** um registro (hoje) | Na hora, pela API REST do Salesforce: `PATCH` de contas, contatos e oportunidades, com o `hub.admin`, só com os campos informados e o registro na auditoria |
 | **Atualizar em lote** | Um endpoint por via: até 2.000 registros por sObject Collections (200 por chamada, resultado em segundos) ou até 10.000 pelo Bulk API 2.0 (atualização em massa, acompanhada a cada minuto). Resultado por registro |
 | **Exportar** em CSV | Da cópia local, em segundo plano; arquivo disponível por 24 h para quem pediu |
-| **Reaproveitar o token** do Salesforce | Em cache em memória (HybridCache), renovado quando expira |
+| **Reaproveitar o token** do Salesforce (hoje) | Em cache em memória (HybridCache), renovado quando expira |
 | **Gerenciar usuários** (hoje) | Pela Admin API do Keycloak, com uma conta de serviço restrita, só para `hub.admin`; travas contra tirar o próprio acesso e o último administrador; primeiro administrador criado na subida |
-| **Auditar** (hoje) | Cada ação na gestão de usuários (sucesso ou falha) vai para a tabela de auditoria, com a tela "Auditoria" no app |
+| **Auditar** (hoje) | Cada ação na gestão de usuários, cada atualização imediata e cada consulta ao Salesforce (sucesso ou falha) vão para a tabela de auditoria, com a tela "Auditoria" no app |
 
-As linhas de consulta, sincronismo, atualização e exportação chegam nas Fases 2 a 4.
+As linhas sem "(hoje)" chegam nas Fases 3 e 4: a consulta da cópia local e o sincronismo na Fase 3; a atualização em
+lote e a exportação na Fase 4.
 
 **Sem eventos:** todo trabalho assíncrono é um **comando** numa fila com nome próprio.
 
@@ -69,6 +72,7 @@ As linhas de consulta, sincronismo, atualização e exportação chegam nas Fase
 | Sincronismo | Incremental por `SystemModstamp`, com sincronização completa manual | [0020](docs/adr/0020-sincronismo-incremental-por-systemmodstamp.md) |
 | Atualizações | REST imediata; lote por sObject Collections ou Bulk API 2.0, cada via com o seu endpoint | [0021](docs/adr/0021-atualizacoes-rest-e-bulk.md) |
 | Token | Cache com HybridCache | [0029](docs/adr/0029-cache-do-token-do-salesforce.md) |
+| Conector síncrono | 10 s por tentativa e 30 s no total, 503 e 422 próprios, limite de 30 requisições por minuto por usuário, consultas e atualizações na auditoria | [0042](docs/adr/0042-conector-salesforce-sincrono.md) |
 | Exportação | Assíncrona, arquivo no PostgreSQL | [0031](docs/adr/0031-exportacao-assincrona-com-arquivo-no-postgresql.md) |
 | API | Controllers + mediator, Swagger com versões, ProblemDetails | [0012](docs/adr/0012-controllers-e-mediator.md), [0013](docs/adr/0013-swagger-e-versionamento.md), [0014](docs/adr/0014-problemdetails-excecoes-tipadas.md) |
 | Identidade | Keycloak (OIDC); dois papéis (`hub.analista` e `hub.admin`, composto); usuários geridos pela Api com conta de serviço restrita (projeto `IntegrationHub.Identity`) e auditoria | [0015](docs/adr/0015-keycloak-oidc.md), [0041](docs/adr/0041-gestao-de-usuarios-papeis-e-auditoria.md) |

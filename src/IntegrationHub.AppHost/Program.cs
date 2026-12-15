@@ -71,7 +71,7 @@ if (builder.ExecutionContext.IsRunMode)
         .WithEnvironment("Spa__UrlDesenvolvimento", web.GetEndpoint("http"));
 }
 
-var jobs = builder.AddDotnetProject("integrationhub-jobs", "../IntegrationHub.Jobs/IntegrationHub.Jobs.csproj")
+builder.AddDotnetProject("integrationhub-jobs", "../IntegrationHub.Jobs/IntegrationHub.Jobs.csproj")
     .WithReference(banco).WaitFor(banco)
     .WithReference(rabbitMq).WaitFor(rabbitMq);
 
@@ -81,11 +81,11 @@ if (builder.Configuration.GetValue("Salesforce:UsarWireMock", defaultValue: true
         .WithBindMount("./WireMock", "/home/wiremock")
         .WithHttpEndpoint(targetPort: 8080, name: "http");
 
-    foreach (var projeto in new[] { api, jobs })
-        projeto.WaitFor(wiremock)
-            .WithEnvironment("Conectores__Salesforce__UrlDoDominio", wiremock.GetEndpoint("http"))
-            .WithEnvironment("Conectores__Salesforce__ClientId", "wiremock")
-            .WithEnvironment("Conectores__Salesforce__ClientSecret", "wiremock");
+    // Só a Api fala com o Salesforce: as credenciais vão só para ela.
+    api.WaitFor(wiremock)
+        .WithEnvironment("Conectores__Salesforce__UrlDoDominio", wiremock.GetEndpoint("http"))
+        .WithEnvironment("Conectores__Salesforce__ClientId", "wiremock")
+        .WithEnvironment("Conectores__Salesforce__ClientSecret", "wiremock");
 }
 
 builder.Build().Run();

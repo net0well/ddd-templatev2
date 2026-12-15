@@ -1,0 +1,115 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/services/data/v[0-9.]+/(query|queryAll)/?",
+    "queryParameters": {
+      "q": {
+        "matches": ".*FROM Case(\\s.*)?"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=UTF-8",
+      "Sforce-Limit-Info": "api-usage=18/15000"
+    },
+    "jsonBody": {
+      "totalSize": 6,
+      "done": true,
+      "records": [
+        {
+          "attributes": {
+            "type": "Case",
+            "url": "/services/data/v68.0/sobjects/Case/500gL00001naJnSQAU"
+          },
+          "Id": "500gL00001naJnSQAU",
+          "CaseNumber": "00001031",
+          "Subject": "Caso Teste 06 - Pedido de treinamento",
+          "Status": "Escalated",
+          "Priority": "Low",
+          "Origin": "Phone",
+          "AccountId": "001gL00002ICAD9QAP",
+          "CreatedDate": "2026-12-14T17:43:58.000+0000",
+          "ClosedDate": null
+        },
+        {
+          "attributes": {
+            "type": "Case",
+            "url": "/services/data/v68.0/sobjects/Case/500gL00001naJnRQAU"
+          },
+          "Id": "500gL00001naJnRQAU",
+          "CaseNumber": "00001030",
+          "Subject": "Caso Teste 05 - Atualização de cadastro",
+          "Status": "Closed",
+          "Priority": "Medium",
+          "Origin": "Web",
+          "AccountId": "001gL00002ICAD8QAP",
+          "CreatedDate": "2026-12-14T17:43:58.000+0000",
+          "ClosedDate": "2026-12-14T17:43:58.000+0000"
+        },
+        {
+          "attributes": {
+            "type": "Case",
+            "url": "/services/data/v68.0/sobjects/Case/500gL00001naJnQQAU"
+          },
+          "Id": "500gL00001naJnQQAU",
+          "CaseNumber": "00001029",
+          "Subject": "Caso Teste 04 - Integração parada",
+          "Status": "New",
+          "Priority": "High",
+          "Origin": "Email",
+          "AccountId": "001gL00002ICAD8QAP",
+          "CreatedDate": "2026-12-14T17:43:58.000+0000",
+          "ClosedDate": null
+        },
+        {
+          "attributes": {
+            "type": "Case",
+            "url": "/services/data/v68.0/sobjects/Case/500gL00001naJnPQAU"
+          },
+          "Id": "500gL00001naJnPQAU",
+          "CaseNumber": "00001028",
+          "Subject": "Caso Teste 03 - Troca de equipamento",
+          "Status": "Closed",
+          "Priority": "Low",
+          "Origin": "Phone",
+          "AccountId": "001gL00002ICAD7QAP",
+          "CreatedDate": "2026-12-14T17:43:58.000+0000",
+          "ClosedDate": "2026-12-14T17:43:58.000+0000"
+        },
+        {
+          "attributes": {
+            "type": "Case",
+            "url": "/services/data/v68.0/sobjects/Case/500gL00001naJnOQAU"
+          },
+          "Id": "500gL00001naJnOQAU",
+          "CaseNumber": "00001027",
+          "Subject": "Caso Teste 02 - Dúvida sobre a fatura",
+          "Status": "Working",
+          "Priority": "Medium",
+          "Origin": "Email",
+          "AccountId": "001gL00002ICAD7QAP",
+          "CreatedDate": "2026-12-14T17:43:58.000+0000",
+          "ClosedDate": null
+        },
+        {
+          "attributes": {
+            "type": "Case",
+            "url": "/services/data/v68.0/sobjects/Case/500gL00001naJnNQAU"
+          },
+          "Id": "500gL00001naJnNQAU",
+          "CaseNumber": "00001026",
+          "Subject": "Caso Teste 01 - Falha no acesso ao portal",
+          "Status": "New",
+          "Priority": "High",
+          "Origin": "Web",
+          "AccountId": "001gL00002ICAD7QAP",
+          "CreatedDate": "2026-12-14T17:43:58.000+0000",
+          "ClosedDate": null
+        }
+      ]
+    }
+  }
+}

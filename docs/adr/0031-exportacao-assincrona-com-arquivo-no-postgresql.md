@@ -1,6 +1,6 @@
 # ADR-0031: Exportação assíncrona pela fila, com o arquivo guardado no PostgreSQL
 
-- **Status:** Aceita
+- **Status:** Aceita; o papel das exportações passou ao `hub.analista` pelo [ADR-0041](0041-gestao-de-usuarios-papeis-e-auditoria.md), que trocou os papéis por assunto por `hub.analista` e `hub.admin`
 - **Data:** 2026-12-03
 
 ## Contexto

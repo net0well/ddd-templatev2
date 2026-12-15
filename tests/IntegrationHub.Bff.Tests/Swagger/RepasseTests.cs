@@ -171,6 +171,27 @@ public sealed class RepasseTests(Infraestrutura infraestrutura)
         chamada.Path.ShouldBe("/api/v1/usuarios");
     }
 
+    // Só o hub.admin atualiza no Salesforce: o 403 da Api chega ao analista sem mudança.
+    [Fact]
+    public async Task DeveDevolverO403DaApiSemMudanca_QuandoUmAnalistaChamarUmPatchDoSalesforce()
+    {
+        const string DaApi = """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.4","title":"Acesso negado","status":403,"codigo":"comum.acesso_negado","traceId":"00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"}""";
+        using var api = new ApiFalsa(403, DaApi, "application/problem+json");
+        await using var host = await IniciarAsync(api.Url);
+        using var cliente = host.Server.CreateClient();
+
+        using var resposta = await EnviarAsync(cliente, HttpMethod.Patch, "/api/v1/contatos/003gL00001MkfZGQAZ",
+            SessaoTeste.Cookie(host, Analista, SessaoTeste.PapeisAnalista), """{"cargo":"Comprador"}""");
+
+        resposta.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        resposta.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe("application/problem+json");
+        (await resposta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe(DaApi);
+        var chamada = api.Chamadas.ShouldHaveSingleItem();
+        chamada.Method.ShouldBe("PATCH");
+        chamada.Path.ShouldBe("/api/v1/contatos/003gL00001MkfZGQAZ");
+        chamada.Body.ShouldBe("""{"cargo":"Comprador"}""");
+    }
+
     [Fact]
     public async Task DeveResponderPelaPolicy_QuandoOCaminhoTerminarComBarra()
     {
