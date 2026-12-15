@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Alba;
 using IntegrationHub.IntegrationTests.Api.Salesforce;
@@ -80,13 +81,15 @@ public sealed class RespostasAtualizacaoTests(Infraestrutura infraestrutura)
             Enumerable.Repeat($"PATCH {SalesforceFalso.CaminhoDaApi}{atualizacao.Caminho} {atualizacao.CorpoNoSalesforce}", 2)));
     }
 
-    // A tentativa tem 10 s: o Salesforce que demora 11 s não responde a tempo.
+    // A tentativa tem 10 s: o Salesforce que demora 11 s não responde a tempo, e o PATCH não é repetido. Cada chamada é
+    // contada quando chega ao Salesforce, antes da espera.
     [Fact]
     public async Task DeveResponder503EGravarFalha_QuandoOPatchPassarDoTempoLimite()
     {
         using var salesforce = new SalesforceFalso();
+        var chegadas = new ConcurrentQueue<string>();
         foreach (var atualizacao in Todas)
-            salesforce.Responder("PATCH", atualizacao.Caminho, 204, espera: TimeSpan.FromSeconds(11));
+            salesforce.ResponderDepoisDeAvisar("PATCH", atualizacao.Caminho, 204, TimeSpan.FromSeconds(11), () => chegadas.Enqueue(atualizacao.Objeto));
         await using var host = await AppTeste.IniciarAsync(infraestrutura, salesforce.Configurar);
 
         var respostas = new List<string>();
@@ -97,6 +100,7 @@ public sealed class RespostasAtualizacaoTests(Infraestrutura infraestrutura)
         }
 
         respostas.ShouldBe(Todas.Select(atualizacao => $"{atualizacao.Objeto}: comum.salesforce_indisponivel"));
+        chegadas.ShouldBe(Todas.Select(atualizacao => atualizacao.Objeto));
         (await RegistrosAuditoriaTeste.LinhasComObjetoAsync(host)).Select(linha => string.Join('|', linha.Split('|')[..3]))
             .ShouldBe(Todas.Select(atualizacao => $"Atualizar|{atualizacao.Objeto}|Falha"));
     }
