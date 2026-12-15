@@ -36,18 +36,30 @@ public sealed class ConsultarProdutosTests(Infraestrutura infraestrutura)
         salesforce.Consultas().ShouldHaveSingleItem().ShouldStartWith("SELECT Id, Name, ProductCode, Family, IsActive FROM Product2");
     }
 
+    // O binding do bool aceita true e false em qualquer caixa e com espaços nas pontas; qualquer outro valor é recusado.
     [Fact]
-    public async Task DeveResponder400SemChamarOSalesforce_QuandoAtivoNaoForTrueNemFalse()
+    public async Task DeveAplicarOFiltroEmQualquerCaixaERecusarOutroValor_QuandoFiltrarPorAtivo()
     {
+        const string select = "SELECT Id, Name, ProductCode, Family, IsActive FROM Product2";
         using var salesforce = new SalesforceFalso();
+        salesforce.ResponderConsulta(" FROM Product2", 200, Registros(ProdutoAtivo));
         await using var host = await AppTeste.IniciarAsync(infraestrutura, salesforce.Configurar);
 
+        await ChamarAsync(host, "/api/v1/produtos?ativo=TRUE", 200);
+        await ChamarAsync(host, "/api/v1/produtos?ativo=False", 200);
+        await ChamarAsync(host, "/api/v1/produtos?ativo=%20true%20", 200);
         var resultado = await ChamarAsync(host, "/api/v1/produtos?ativo=talvez", 400);
 
+        salesforce.Consultas().ShouldBe(
+        [
+            $"{select} WHERE IsActive = true ORDER BY Name, Id LIMIT 21 OFFSET 0",
+            $"{select} WHERE IsActive = false ORDER BY Name, Id LIMIT 21 OFFSET 0",
+            $"{select} WHERE IsActive = true ORDER BY Name, Id LIMIT 21 OFFSET 0",
+        ]);
+        salesforce.ChamadasApi().Count.ShouldBe(3);
         var problema = await resultado.ReadAsJsonAsync<JsonElement>();
         problema.GetProperty("codigo").GetString().ShouldBe("comum.validacao");
         Mensagens(problema, "ativo").ShouldBe(["Valor ausente ou em formato inválido."]);
-        salesforce.Chamadas().ShouldBeEmpty();
     }
 
     [Fact]

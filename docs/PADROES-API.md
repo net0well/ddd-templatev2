@@ -57,7 +57,8 @@ chegam nas Fases 3 e 4, com os papéis já definidos.
   ID do Salesforce com 18 caracteres.", sem chamar o Salesforce; o id de outro objeto dá 404.
 - **Filtros:** `nome` (leads e produtos) é "começa com", sem diferenciar maiúsculas; `status` compara com o valor da API
   do Salesforce (`Open - Not Contacted`, `New`); `nome` e `status` aceitam até 80 caracteres; filtro vazio ou só com
-  espaços é ignorado; `ativo` aceita só `true` ou `false`; `contaIdCrm` segue a regra do `idCrm`.
+  espaços é ignorado; `ativo` aceita `true` ou `false` em qualquer caixa e com espaços nas pontas (`TRUE`, `False`,
+  ` true `), e qualquer outro valor dá 400 sem chamar o Salesforce; `contaIdCrm` segue a regra do `idCrm`.
 - **Ordem:** leads e produtos por nome, casos do mais recente ao mais antigo (`criadoEm`) e preços pelo nome do catálogo,
   sempre com desempate pelo `idCrm`.
 - **Preços:** só as entradas ativas em catálogos ativos, lidas com o produto numa chamada só; o produto sem preço
