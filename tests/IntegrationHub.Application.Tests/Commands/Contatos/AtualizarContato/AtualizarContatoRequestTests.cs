@@ -20,4 +20,15 @@ public sealed class AtualizarContatoRequestTests
         texto.ShouldNotContain("Compradora");
         texto.ShouldNotContain("Admin Teste");
     }
+
+    // O idCrm vem da rota e chega ao log antes da validação: o retorno de carro e a quebra de linha saem como texto.
+    [Fact]
+    public void DeveEscreverOIdCrmNumaLinhaSo_QuandoConverterEmTexto()
+    {
+        const string id = "x\r\nfail: forjada";
+        var autor = new AutorDto("6f1d2c3b-4a59-4e8d-9c7b-1a2b3c4d5e6f", "Admin Teste");
+
+        $"{new AtualizarContatoRequest(id, "nina.ficticia@example.com", null, null, autor)}".ShouldBe(
+            @"AtualizarContatoRequest { IdCrm = x\r\nfail: forjada, Autor = AutorDto { Id = 6f1d2c3b-4a59-4e8d-9c7b-1a2b3c4d5e6f } }");
+    }
 }

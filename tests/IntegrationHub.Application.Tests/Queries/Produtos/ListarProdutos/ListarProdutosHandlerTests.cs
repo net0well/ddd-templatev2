@@ -101,6 +101,15 @@ public sealed class ListarProdutosHandlerTests
             "Pagina = 2, TamanhoPagina = 10 }");
     }
 
+    // O texto da query chega ao log antes da validação: o retorno de carro e a quebra de linha saem como texto.
+    [Fact]
+    public void DeveEscreverOTextoDaRotaNumaLinhaSo_QuandoConverterEmTexto()
+    {
+        $"{new ListarProdutosRequest("Pro\r\nfail: forjada", true, Autor, 2, 10)}".ShouldBe(
+            @"ListarProdutosRequest { Nome = Pro\r\nfail: forjada, Ativo = True, " +
+            "Autor = AutorDto { Id = 6f1d2c3b-4a59-4e8d-9c7b-1a2b3c4d5e6f }, Pagina = 2, TamanhoPagina = 10 }");
+    }
+
     private ListarProdutosHandler Handler() => new(_crm, _bus);
 
     private List<RegistrarAuditoriaRequest> Capturar()

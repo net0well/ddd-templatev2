@@ -441,6 +441,12 @@ IntegrationHub.Application/
   Salesforce: o `ListarLeadsRequest` sem o filtro `nome`, os três `Atualizar<Objeto>Request` e os `Campos<Objeto>Dto`
   sem os valores, o `LeadDto` e o `CasoDto` só com o `IdCrm` e o `ResultadoAtualizacaoRegistroDto` sem o erro do
   Salesforce.
+- **Texto da rota e da query numa linha só:** o texto livre que vem da rota ou da query e entra no `ToString()` passa pelo
+  `LogHelper.UmaLinha` (`Application/Common/Logging`), que escreve o retorno de carro e a quebra de linha como o texto
+  `\r` e `\n`. Assim um valor com quebra não abre linha nova no log de texto quando a validação ou o handler falha.
+  Valem para o `IdCrm` dos `Obter<Objeto>Request`, do `ListarPrecosProdutoRequest` e dos `Atualizar<Objeto>Request`, o
+  `ContaIdCrm` e o `Status` do `ListarCasosRequest`, o `Nome` do `ListarProdutosRequest` e o `Status` do
+  `ListarLeadsRequest`. O id da rota de usuários tem a restrição `{id:guid}`, e os enums e as datas passam pelo binding.
 - **Handler com port que usa `HttpClient` tipado:** o código que o Wolverine gera não monta um serviço que vem de uma
   fábrica (como o `KeycloakAdminClient` e o `SalesforceClient`). A Api registra cada port no `AlwaysUseServiceLocationFor`
   (`opts.CodeGeneration.AlwaysUseServiceLocationFor<IUsuarioPort>()`,

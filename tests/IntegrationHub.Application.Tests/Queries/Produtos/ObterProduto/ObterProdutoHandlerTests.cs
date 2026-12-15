@@ -89,6 +89,14 @@ public sealed class ObterProdutoHandlerTests
             $"ObterProdutoRequest {{ IdCrm = {IdCrm}, Autor = AutorDto {{ Id = 6f1d2c3b-4a59-4e8d-9c7b-1a2b3c4d5e6f }} }}");
     }
 
+    // O idCrm da rota chega ao log antes da validação: o retorno de carro e a quebra de linha saem como texto.
+    [Fact]
+    public void DeveEscreverOTextoDaRotaNumaLinhaSo_QuandoConverterEmTexto()
+    {
+        $"{new ObterProdutoRequest("x\r\nfail: forjada", Autor)}".ShouldBe(
+            @"ObterProdutoRequest { IdCrm = x\r\nfail: forjada, Autor = AutorDto { Id = 6f1d2c3b-4a59-4e8d-9c7b-1a2b3c4d5e6f } }");
+    }
+
     private ObterProdutoHandler Handler() => new(_crm, _bus);
 
     private List<RegistrarAuditoriaRequest> Capturar()
