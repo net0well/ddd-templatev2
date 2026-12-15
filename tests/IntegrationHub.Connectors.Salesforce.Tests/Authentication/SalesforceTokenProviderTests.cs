@@ -1,10 +1,14 @@
 using System.Diagnostics.Metrics;
 using IntegrationHub.Application.Common.Metrics;
 using IntegrationHub.Connectors.Salesforce.Authentication;
+using IntegrationHub.Connectors.Salesforce.Options;
 using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
+using Microsoft.Extensions.Internal;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 
 namespace IntegrationHub.Connectors.Salesforce.Tests.Authentication;
 
@@ -69,6 +73,18 @@ public sealed class SalesforceTokenProviderTests
         obtidos.Length.ShouldBe(10);
         obtidos.ShouldAllBe(token => token == Token);
         salesforce.ChamadasAoToken().ShouldHaveSingleItem().ShouldBe(PedidoEsperado, ignoreOrder: true);
+    }
+
+    // Com a duração padrão (50 min) e com uma configurada (20 min): nenhum pedido novo 1 s antes do fim, um pedido novo
+    // 1 s depois.
+    [Fact]
+    public async Task DevePedirOutroTokenSoDepoisDaDuracaoDoToken_QuandoOTokenEstiverGuardado()
+    {
+        var padrao = await PedidosAoRedorDoFimAsync(duracaoConfigurada: null, fim: TimeSpan.FromMinutes(50));
+        var vinteMinutos = await PedidosAoRedorDoFimAsync(TimeSpan.FromMinutes(20), TimeSpan.FromMinutes(20));
+
+        padrao.ShouldBe((AntesDoFim: 1, DepoisDoFim: 2));
+        vinteMinutos.ShouldBe((AntesDoFim: 1, DepoisDoFim: 2));
     }
 
     [Fact]
@@ -172,5 +188,37 @@ public sealed class SalesforceTokenProviderTests
         var falha = await Should.ThrowAsync<InvalidOperationException>(() => tokens.ObterAsync(TestContext.Current.CancellationToken).AsTask());
 
         falha.Message.ShouldBe("O Salesforce não devolveu o token de acesso.");
+    }
+
+    // Pede o token, avança o relógio até 1 s antes do fim e pede de novo, avança até 1 s depois do fim e pede outra vez.
+    // Devolve quantos pedidos de token o Salesforce tinha recebido antes e depois do fim.
+    private static async Task<(int AntesDoFim, int DepoisDoFim)> PedidosAoRedorDoFimAsync(TimeSpan? duracaoConfigurada, TimeSpan fim)
+    {
+        var relogio = new FakeTimeProvider(new DateTimeOffset(2026, 12, 15, 12, 0, 0, TimeSpan.Zero));
+        using var salesforce = new SalesforceFalso();
+        salesforce.ResponderAoToken(Token);
+        using var host = salesforce.CriarHost(configurar: servicos =>
+        {
+            // O HybridCache guarda o token no MemoryCache, que mede a validade pelo relógio das MemoryCacheOptions, e não
+            // pelo TimeProvider: o teste avança esse relógio em vez de esperar.
+            servicos.Configure<MemoryCacheOptions>(opcoes => opcoes.Clock = new RelogioMemoryCache(relogio));
+            if (duracaoConfigurada is not null)
+                servicos.Configure<SalesforceOptions>(opcoes => opcoes.DuracaoDoToken = duracaoConfigurada.Value);
+        });
+        var tokens = host.Services.GetRequiredService<ISalesforceTokenProvider>();
+
+        await tokens.ObterAsync(TestContext.Current.CancellationToken);
+        relogio.Advance(fim - TimeSpan.FromSeconds(1));
+        await tokens.ObterAsync(TestContext.Current.CancellationToken);
+        var antesDoFim = salesforce.ChamadasAoToken().Count;
+        relogio.Advance(TimeSpan.FromSeconds(2));
+        await tokens.ObterAsync(TestContext.Current.CancellationToken);
+
+        return (antesDoFim, salesforce.ChamadasAoToken().Count);
+    }
+
+    private sealed class RelogioMemoryCache(TimeProvider relogio) : ISystemClock
+    {
+        public DateTimeOffset UtcNow => relogio.GetUtcNow();
     }
 }
