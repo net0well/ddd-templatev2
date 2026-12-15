@@ -33,14 +33,24 @@ public sealed class ResilienciaTests
                 done = true,
                 records = new[] { new { attributes = new { type = "Lead" }, Id = "00QgL00000m8lSjUAI", Name = "Lara Teste" } }
             }));
+        // Com 503 em toda tentativa, o conector desiste depois da segunda repetição.
+        using var semResposta = new SalesforceFalso();
+        semResposta.ResponderAoToken("token-de-teste");
+        semResposta.Responder("GET", "query", 503, new[] { new { message = "Server is unavailable", errorCode = "SERVER_UNAVAILABLE" } });
         using var host = salesforce.CriarHost();
+        using var hostSemResposta = semResposta.CriarHost();
         var cliente = host.Services.GetRequiredService<SalesforceClient>();
 
         var registros = await cliente.ConsultarAsync<LeadTeste>("SELECT Id, Name FROM Lead LIMIT 1", TestContext.Current.CancellationToken);
+        var falha = await Should.ThrowAsync<ServiceUnavailableException>(() => hostSemResposta.Services.GetRequiredService<SalesforceClient>()
+            .ConsultarAsync<LeadTeste>("SELECT Id, Name FROM Lead LIMIT 1", TestContext.Current.CancellationToken));
 
         registros.ShouldBe([new LeadTeste("00QgL00000m8lSjUAI", "Lara Teste")]);
         salesforce.ChamadasApi().Count.ShouldBe(3);
         salesforce.ChamadasApi().ShouldAllBe(chamada => chamada.Method == "GET");
+        falha.Codigo.ShouldBe("comum.salesforce_indisponivel");
+        semResposta.ChamadasApi().Count.ShouldBe(3);
+        semResposta.ChamadasApi().ShouldAllBe(chamada => chamada.Method == "GET");
     }
 
     // A consulta poderia ser repetida, mas o pedido de token que falha antes dela não é.
